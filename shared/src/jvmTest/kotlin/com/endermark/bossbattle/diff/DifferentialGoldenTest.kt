@@ -517,5 +517,14 @@ class DifferentialGoldenTest {
         assertTrue("Solar shots should damage the Giant Statue", st.state.boss.hp < initialBossHp)
         assertTrue("A new Solar Relic should spawn for the next cycle", st.state.pickups.isNotEmpty())
         assertTrue("Next Solar Relic should be at a new location", st.state.pickups.first().x != firstRelicX)
+
+        // Level 29: Bonus Selene Phase 4 direct dagger duel (90 HP, no platforms, no barriers, Phase 4 immediately)
+        val bonus = BossBattleEngine(level = LevelCatalog.LEVEL_29)
+        bonus.handleTapOrRestart()
+        assertEquals("Level 29 should start directly in Phase 4", 4, bonus.state.boss.phase)
+        assertEquals("Level 29 should have 90 HP (already reduced)", 90, bonus.state.boss.maxHp)
+        assertTrue("Level 29 should have no platforms", bonus.state.platforms.isEmpty())
+        assertTrue("Level 29 should have no barriers", bonus.state.barriers.isEmpty())
+        assertTrue("Level 29 should skip intro dialog", !bonus.state.isIntroDialogActive)
     }
 }

@@ -119,6 +119,9 @@ object BossSoundtracks {
             28 -> { // Giant Statue (ancient temple colossus)
                 rootMidi = 58; scaleIdx = 4; stepMs = 180; leadWave = WaveKind.SQUARE; bassWave = WaveKind.SAW
             }
+            29 -> { // Bonus Selene Phase 4 (high-tempo lunar dagger duel!)
+                rootMidi = 66; scaleIdx = 5; stepMs = 132; leadWave = WaveKind.SAW; bassWave = WaveKind.TRIANGLE
+            }
             3, 14 -> { // Hanoi / Spa (pentatonic Eastern)
                 rootMidi = 64 - (id % 3); scaleIdx = 3; stepMs = 165; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE
             }

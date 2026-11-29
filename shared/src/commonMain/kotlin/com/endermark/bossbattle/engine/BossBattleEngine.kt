@@ -313,7 +313,7 @@ class BossBattleEngine(
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
-        state.introDialogTimer = if (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon) 4.8f else 0f
+        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon)) 4.8f else 0f
         state.cameraX = 0f
         state.cameraY = 0f
         pendingSoundEvents.clear()
@@ -414,7 +414,18 @@ class BossBattleEngine(
                 defeatTime = 0f
             }
             if (level.enableGlassCannon) {
-                enterSelenePhase1(0)
+                if (level.startInFinalPhase) {
+                    state.boss.phase = 4
+                    state.boss.x = state.worldWidth * 0.76f
+                    state.boss.y = state.groundY - state.boss.radius
+                    state.boss.attackCooldown = 0.85f
+                    state.internal.sniperExhausted = true
+                    state.internal.sniperIsFalling = false
+                    state.internal.sniperParryCounter = 0
+                    state.internal.sniperDashCooldown = 0.8f
+                } else {
+                    enterSelenePhase1(0)
+                }
             }
             if (level.enableGiantStatue) {
                 state.cameraX = (state.player.x - state.worldWidth * 0.5f).coerceIn(0f, STATUE_WORLD_WIDTH - state.worldWidth)

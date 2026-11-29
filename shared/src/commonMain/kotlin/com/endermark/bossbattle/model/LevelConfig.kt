@@ -53,6 +53,7 @@ class BossLevel(
     val enableEclipseBoss: Boolean = false,
     val enableGlassCannon: Boolean = false,
     val enableGiantStatue: Boolean = false,
+    val startInFinalPhase: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -592,6 +593,27 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_29 = BossLevel(
+        id = 29,
+        title = "LIVELLO BONUS • SELENE (FASE 4)",
+        bossName = "SELENE • PUGNALI LUNARI",
+        subtitle = "Sfida Bonus • Duello diretto contro Selene nell'ultima fase coi pugnali (90 HP)!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.CRYSTAL_TERRACE,
+        hasShield = false,
+        bossMaxHp = 90,
+        multiPhase = false,
+        enablePlatforms = false,
+        enableGlassCannon = true,
+        startInFinalPhase = true,
+        bossBaseSpeed = 190f,
+        bossAttackInterval = 1.0f,
+        bossEnragedAttackInterval = 0.88f,
+        bossProjectileSpeed = 660f,
+        bossEnragedProjectileSpeed = 720f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -620,7 +642,8 @@ object LevelCatalog {
         LEVEL_25,
         LEVEL_26,
         LEVEL_27,
-        LEVEL_28
+        LEVEL_28,
+        LEVEL_29
     )
 
     fun findById(id: Int): BossLevel {
