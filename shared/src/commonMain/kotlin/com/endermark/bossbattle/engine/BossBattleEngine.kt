@@ -2471,7 +2471,7 @@ class BossBattleEngine(
                             isHorizontal = true,
                             position = player.y.coerceIn(280f, state.worldHeight - 280f),
                             thickness = 46f,
-                            telegraphTimer = 0.85f,
+                            telegraphTimer = 1.10f,
                             activeTimer = 0.55f
                         )
                     )
@@ -2481,7 +2481,7 @@ class BossBattleEngine(
                                 isHorizontal = false,
                                 position = player.x.coerceIn(140f, state.worldWidth - 140f),
                                 thickness = 46f,
-                                telegraphTimer = 0.85f,
+                                telegraphTimer = 1.10f,
                                 activeTimer = 0.55f
                             )
                         )
@@ -2492,7 +2492,7 @@ class BossBattleEngine(
             boss.attackCooldown = when (phase) {
                 1 -> level.bossAttackInterval
                 2 -> level.bossEnragedAttackInterval
-                else -> level.bossEnragedAttackInterval * 0.82f
+                else -> level.bossEnragedAttackInterval * 0.88f
             }
         }
     }

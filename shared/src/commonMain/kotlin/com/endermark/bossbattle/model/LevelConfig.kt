@@ -497,11 +497,11 @@ object LevelCatalog {
         multiPhase = true,
         enableLasers = true,
         enablePlayerSpecial = true,
-        bossBaseSpeed = 200f,
-        bossAttackInterval = 1.25f,
-        bossEnragedAttackInterval = 0.85f,
-        bossProjectileSpeed = 460f,
-        bossEnragedProjectileSpeed = 580f,
+        bossBaseSpeed = 165f,
+        bossAttackInterval = 1.75f,
+        bossEnragedAttackInterval = 1.30f,
+        bossProjectileSpeed = 340f,
+        bossEnragedProjectileSpeed = 420f,
         isUnlocked = true
     )
 

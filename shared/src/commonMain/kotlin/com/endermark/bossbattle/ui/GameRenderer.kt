@@ -3540,6 +3540,15 @@ class GameRenderer {
         }
         val cy = y + crouchY
 
+        // Visible cyan-pale armor barrier when Phase 2/3 armor is active!
+        if (boss.hasArmor) {
+            val armorPulse = 1.28f + 0.05f * sin(t * 10f)
+            scratchStrokePaint.color = Color.argb(205, 38, 198, 218)
+            scratchStrokePaint.strokeWidth = 11f
+            canvas.drawCircle(x, cy, r * armorPulse, scratchStrokePaint)
+            canvas.drawCircle(x, cy, r * (armorPulse - 0.12f), shieldAuraPaint)
+        }
+
         // 1. Flowing dark-slate cape with crisp silver trim (high contrast against dark sanctum)
         val wave = sin(t * 11f) * 14f
         bossArmorPaint.color = if (isHit) Color.WHITE else 0xFF37474F.toInt()
@@ -3762,6 +3771,23 @@ class GameRenderer {
         val t = state.elapsedTime
         val isHit = boss.hitFlashTimer > 0f
         val wingFlap = sin(t * 4.5f) * 24f
+
+        // Visible cyan energy armor shield when Phase 2/3 armor is active!
+        if (boss.hasArmor) {
+            val pulse = 1.0f + 0.04f * sin(t * 10f)
+            val rx = r * 1.72f * pulse
+            val ry = r * 1.24f * pulse
+            scratchFillPaint.color = Color.argb(55, 0, 229, 255)
+            tempRect.set(x - rx, y - ry, x + rx, y + ry)
+            canvas.drawOval(tempRect, scratchFillPaint)
+            scratchStrokePaint.color = Color.argb(215, 38, 198, 218)
+            scratchStrokePaint.strokeWidth = 10f
+            canvas.drawOval(tempRect, scratchStrokePaint)
+            scratchStrokePaint.color = Color.argb(140, 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 4f
+            tempRect.set(x - rx * 0.92f, y - ry * 0.92f, x + rx * 0.92f, y + ry * 0.92f)
+            canvas.drawOval(tempRect, scratchStrokePaint)
+        }
 
         // Cosmic energy wings / fins
         bossArmorPaint.color = when {
