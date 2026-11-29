@@ -48,6 +48,7 @@ class BossLevel(
     val enableHollowKnight: Boolean = false,
     val enablePlayerSpecial: Boolean = false,
     val enableStaggerBoss: Boolean = false,
+    val enableEclipseBoss: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -510,19 +511,39 @@ object LevelCatalog {
         id = 25,
         title = "LIVELLO 25 • FORGIA SPENTA",
         bossName = "IL CUSTODE DI CENERE",
-        subtitle = "Stile Hollow Knight • Ritmo lento, boss corazzato: stunnalo per infliggere danno x2.5!",
+        subtitle = "Hollow Knight Pesante • 620 HP, spazzate, meteore e combo/spalle per stunnarlo!",
         mode = BattleMode.MELEE_PLATFORMER,
         arenaTheme = ArenaTheme.HOLLOW_SANCTUM,
         hasShield = false,
-        bossMaxHp = 460,
+        bossMaxHp = 620,
         multiPhase = true,
         enablePlatforms = true,
         enableStaggerBoss = true,
-        bossBaseSpeed = 120f,
-        bossAttackInterval = 2.25f,
-        bossEnragedAttackInterval = 1.75f,
-        bossProjectileSpeed = 350f,
-        bossEnragedProjectileSpeed = 430f,
+        bossBaseSpeed = 115f,
+        bossAttackInterval = 2.15f,
+        bossEnragedAttackInterval = 1.65f,
+        bossProjectileSpeed = 330f,
+        bossEnragedProjectileSpeed = 410f,
+        isUnlocked = true
+    )
+
+    val LEVEL_26 = BossLevel(
+        id = 26,
+        title = "LIVELLO 26 • ECLISSI",
+        bossName = "L'ARALDO DELL'ECLISSI",
+        subtitle = "Navicella 2D 360° • Ritmo tattico, 4 pattern, Nova-Burst e Stagger per spezzare l'Eclissi!",
+        mode = BattleMode.FREE_FLIGHT_SHOOTER,
+        arenaTheme = ArenaTheme.DEEP_SPACE,
+        bossMaxHp = 560,
+        multiPhase = true,
+        enableLasers = true,
+        enablePlayerSpecial = true,
+        enableEclipseBoss = true,
+        bossBaseSpeed = 140f,
+        bossAttackInterval = 1.95f,
+        bossEnragedAttackInterval = 1.50f,
+        bossProjectileSpeed = 310f,
+        bossEnragedProjectileSpeed = 390f,
         isUnlocked = true
     )
 
@@ -551,7 +572,8 @@ object LevelCatalog {
         LEVEL_22,
         LEVEL_23,
         LEVEL_24,
-        LEVEL_25
+        LEVEL_25,
+        LEVEL_26
     )
 
     fun findById(id: Int): BossLevel {

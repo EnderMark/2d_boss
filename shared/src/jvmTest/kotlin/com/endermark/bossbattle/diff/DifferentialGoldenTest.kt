@@ -345,24 +345,50 @@ class DifferentialGoldenTest {
         assertTrue("Nearby enemy projectile should be cleared", sn.state.projectiles.none { !it.fromPlayer })
         assertEquals("Nova-Burst should fire 12 player bolts", 12, sn.state.projectiles.count { it.fromPlayer })
 
-        // Level 25: Ashen Warden staggers into STUN after 6 melee hits and takes 2.5x damage while stunned
+        // Level 25: Ashen Warden has heavy damage reduction, decaying stagger, backstab bonus (+2), and 2.2x crit when stunned
         val aw = BossBattleEngine(level = LevelCatalog.LEVEL_25)
         aw.handleTapOrRestart()
         aw.state.introDialogTimer = 0f
+        // Hit from behind while boss is locked in an attack telegraph (+2 stagger -> 4 backstabs reach threshold 8!)
+        aw.state.boss.facingDir = 1
+        aw.state.boss.action = com.endermark.bossbattle.model.BossAction.TELEGRAPH_SHOCKWAVE
+        aw.state.boss.actionTimer = 0.9f
         aw.state.player.x = aw.state.boss.x - 95f
         aw.state.player.facingDir = 1
-        for (hit in 1..BossBattleEngine.STAGGER_HITS_THRESHOLD) {
+        for (hit in 1..4) {
             aw.state.player.meleeCooldown = 0f
             aw.triggerMeleeAttack()
             aw.update(0.05f)
             aw.state.player.meleeTimer = 0f
         }
-        assertTrue("Ashen Warden should be stunned after 6 hits", aw.state.boss.isStunned)
+        assertTrue("Ashen Warden should be stunned after 4 rapid backstab hits", aw.state.boss.isStunned)
         val hpBeforeCrit = aw.state.boss.hp
         aw.state.player.meleeCooldown = 0f
         aw.triggerMeleeAttack()
         aw.update(0.05f)
         val critDamage = hpBeforeCrit - aw.state.boss.hp
-        assertTrue("Stunned Ashen Warden should take 2.5x critical melee damage (>= 25), got $critDamage", critDamage >= 25)
+        assertTrue("Stunned Ashen Warden should take 2.2x critical melee damage (>= 22), got $critDamage", critDamage >= 22)
+
+        // Level 26: Eclipse Herald starts with intro dialog, supports Nova-Burst, and staggers on sustained fire
+        val ec = BossBattleEngine(level = LevelCatalog.LEVEL_26)
+        ec.handleTapOrRestart()
+        assertTrue("Level 26 should start with intro dialog", ec.state.isIntroDialogActive)
+        ec.state.introDialogTimer = 0f
+        for (i in 0 until BossBattleEngine.ECLIPSE_STAGGER_THRESHOLD) {
+            ec.state.projectiles.add(
+                com.endermark.bossbattle.model.Projectile(
+                    x = ec.state.boss.x,
+                    y = ec.state.boss.y,
+                    vx = 0f,
+                    vy = 0f,
+                    radius = 16f,
+                    fromPlayer = true,
+                    damage = 8,
+                    kind = com.endermark.bossbattle.model.ProjectileKind.PLAYER_BOLT
+                )
+            )
+            ec.update(0.02f)
+        }
+        assertTrue("Eclipse Herald should be stunned after sustained rapid fire", ec.state.boss.isStunned)
     }
 }

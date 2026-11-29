@@ -171,6 +171,7 @@ private fun initApp() {
         val card = document.createElement("button") as HTMLButtonElement
         card.className = "level-card"
         val badge = when {
+            level.enableEclipseBoss -> "ECLISSI • STAGGER"
             level.enablePlayerSpecial -> "SPAZIO + NOVA"
             level.mode == BattleMode.FREE_FLIGHT_SHOOTER -> "SPAZIO 360°"
             level.enableStaggerBoss -> "HOLLOW • STAGGER"

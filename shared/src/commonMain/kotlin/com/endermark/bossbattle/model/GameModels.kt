@@ -231,7 +231,8 @@ class Boss(
     var vanishTimer: Float = 0f,
     var hitsSinceVanish: Int = 0,
     var defeatTime: Float = 0f,
-    var staggerCounter: Int = 0
+    var staggerCounter: Int = 0,
+    var staggerDecayTimer: Float = 0f
 ) {
     val hpRatio: Float
         get() = (hp.toFloat() / maxHp.toFloat()).coerceIn(0f, 1f)
@@ -304,7 +305,9 @@ class EngineInternalState(
     var furiousLaserToggle: Boolean = false,
     var hollowAttackIndex: Int = 0,
     var hollowDiveTargetX: Float = 500f,
-    var leviathanAttackIndex: Int = 0
+    var leviathanAttackIndex: Int = 0,
+    var wardenSlamCount: Int = 0,
+    var eclipseAttackIndex: Int = 0
 )
 
 class FrameInput(
