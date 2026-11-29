@@ -392,54 +392,71 @@ class DifferentialGoldenTest {
         }
         assertTrue("Eclipse Herald should be stunned after sustained rapid fire", ec.state.boss.isStunned)
 
-        // Level 27: Selene Glass Cannon has 7 high terraces, solid twin barriers, and sword reflection knocks her down!
+        // Level 27: Selene 4-phase boss (360 HP, impassable barrier, timed parkour, selective reflection, falling anim, chase, dagger parry)
         val sel = BossBattleEngine(level = LevelCatalog.LEVEL_27)
         sel.handleTapOrRestart()
+        assertEquals("Level 27 Selene should have 360 HP (doubled)", 360, sel.state.boss.maxHp)
         assertTrue("Level 27 should start with intro dialog", sel.state.isIntroDialogActive)
-        assertEquals("Level 27 should have 7 crystal terrace platforms", 7, sel.state.platforms.size)
-        assertEquals("Level 27 should spawn twin crystal barriers", 2, sel.state.barriers.size)
+        assertEquals("Phase 1 starts with only Selene's high balcony", 1, sel.state.platforms.size)
+        assertEquals("Phase 1 spawns impassable ceiling-to-platform barrier", 1, sel.state.barriers.size)
         sel.state.introDialogTimer = 0f
 
-        // Verify crystal barrier is SOLID (cannot walk through it!)
+        // Verify impassable barrier blocks walking AND cannot be stepped on
         val barrier = sel.state.barriers.first()
         sel.state.player.x = barrier.x - 45f
-        sel.state.player.y = barrier.y
+        sel.state.player.y = barrier.y + 100f
         sel.setMoveInput(1)
         repeat(15) { sel.update(0.02f) }
-        assertTrue("Solid crystal barrier should block player from walking through", sel.state.player.x < barrier.x)
+        assertTrue("Impassable barrier should block player horizontally", sel.state.player.x < barrier.x)
         sel.setMoveInput(0)
 
-        // Shatter the crystal barrier in 3 melee hits (30 HP)
-        sel.state.player.x = barrier.x - 56f
-        sel.state.player.y = barrier.y
-        sel.state.player.facingDir = 1
-        repeat(3) {
-            sel.state.player.meleeCooldown = 0f
-            sel.triggerMeleeAttack()
-            sel.update(0.02f)
-            sel.state.player.meleeTimer = 0f
-        }
-        assertTrue("Crystal barrier should shatter after 3 melee hits", barrier.isDestroyed)
-
-        // Reflect an incoming shot with sword -> knocks Selene down stunned onto the arena floor!
-        val incoming = com.endermark.bossbattle.model.Projectile(
-            x = sel.state.player.x + 35f,
-            y = sel.state.player.y,
-            vx = -500f,
-            vy = 0f,
-            radius = 18f,
-            fromPlayer = false,
-            damage = 1
+        // Regular BOSS_ORB cannot be reflected, only REFLECTABLE_ORB can!
+        val normalOrb = com.endermark.bossbattle.model.Projectile(
+            x = sel.state.player.x + 30f, y = sel.state.player.y, vx = -400f, vy = 0f,
+            radius = 15f, fromPlayer = false, damage = 1, kind = com.endermark.bossbattle.model.ProjectileKind.BOSS_ORB
         )
-        sel.state.projectiles.add(incoming)
+        val goldOrb = com.endermark.bossbattle.model.Projectile(
+            x = sel.state.player.x + 30f, y = sel.state.player.y, vx = -400f, vy = 0f,
+            radius = 22f, fromPlayer = false, damage = 1, kind = com.endermark.bossbattle.model.ProjectileKind.REFLECTABLE_ORB
+        )
+        sel.state.projectiles.add(normalOrb)
+        sel.state.projectiles.add(goldOrb)
         sel.state.player.facingDir = 1
         sel.state.player.meleeCooldown = 0f
         sel.triggerMeleeAttack()
         sel.update(0.02f)
-        assertTrue("Melee swing should reflect Selene's shot back", incoming.fromPlayer)
-        repeat(60) { sel.update(0.02f) }
-        assertTrue("Reflected shot should knock Selene down stunned onto the ground", sel.state.boss.isStunned)
-        assertTrue("Knocked-down Selene should be on the arena floor", sel.state.boss.y >= sel.state.groundY - sel.state.boss.radius - 2f)
+        assertTrue("Regular crystal shot must NOT be reflectable", !normalOrb.fromPlayer)
+        assertTrue("Special REFLECTABLE_ORB must be reflectable", goldOrb.fromPlayer)
+
+        // Phase 2: 2 reflected orbs shatter platform and trigger real falling animation -> stunned on floor!
+        sel.state.projectiles.clear()
+        sel.state.boss.hp = 260
+        sel.state.boss.phase = 2
+        sel.state.internal.sniperPlatformHp = 1
+        val p2Orb = com.endermark.bossbattle.model.Projectile(
+            x = sel.state.boss.x, y = sel.state.boss.y, vx = 0f, vy = -100f,
+            radius = 22f, fromPlayer = true, damage = 1, kind = com.endermark.bossbattle.model.ProjectileKind.REFLECTABLE_ORB
+        )
+        sel.state.projectiles.add(p2Orb)
+        sel.update(0.02f)
+        assertTrue("Shattering Selene's platform should trigger real falling animation", sel.state.internal.sniperIsFalling)
+        repeat(80) { sel.update(0.02f) }
+        assertTrue("Selene should land stunned on the arena floor after falling", sel.state.boss.isStunned)
+
+        // Phase 4: Dagger parry blocks 2 of 3 melee hits (0 damage), 3rd hit deals damage!
+        sel.state.boss.phase = 4
+        sel.state.boss.stunTimer = 0f
+        sel.state.internal.sniperIsFalling = false
+        sel.state.internal.sniperParryCounter = 0
+        sel.state.boss.y = sel.state.groundY - sel.state.boss.radius
+        val hpBeforeP4 = sel.state.boss.hp
+        sel.state.player.x = sel.state.boss.x - 50f
+        sel.state.player.y = sel.state.boss.y
+        sel.state.player.facingDir = 1
+        sel.state.player.meleeCooldown = 0f
+        sel.triggerMeleeAttack()
+        sel.update(0.02f)
+        assertEquals("Phase 4 first melee hit should be parried (0 damage)", hpBeforeP4, sel.state.boss.hp)
 
         // Level 28: Giant Statue scrolling temple, breakable platforms, Solar Relic -> 6 shots -> respawn cycle
         val st = BossBattleEngine(level = LevelCatalog.LEVEL_28)

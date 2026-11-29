@@ -36,7 +36,9 @@ enum class ProjectileKind {
     COMPUTER,
     SOFA,
     TV,
-    FART_CLOUD
+    FART_CLOUD,
+    REFLECTABLE_ORB,
+    LUNAR_BOMB
 }
 
 enum class WeaponType(val displayName: String) {
@@ -318,6 +320,20 @@ class EngineInternalState(
     var sniperPerchIndex: Int = 0,
     var sniperHitsOnPerch: Int = 0,
     var sniperAimAngle: Float = 3.1416f,
+    var sniperPhaseTimer: Float = 0f,
+    var sniperParkourTimer: Float = 0f,
+    var sniperPlatformHp: Int = 2,
+    var sniperFallVy: Float = 0f,
+    var sniperIsFalling: Boolean = false,
+    var sniperLeapTimer: Float = 0f,
+    var sniperLeapStartX: Float = 500f,
+    var sniperLeapStartY: Float = 560f,
+    var sniperLeapEndX: Float = 500f,
+    var sniperLeapEndY: Float = 560f,
+    var sniperChaseReflects: Int = 0,
+    var sniperExhausted: Boolean = false,
+    var sniperParryCounter: Int = 0,
+    var sniperDashCooldown: Float = 0f,
     var statueRelicIndex: Int = 0,
     var statueSafeX: Float = 1100f,
     var statueSafeY: Float = 1320f,

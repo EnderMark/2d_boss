@@ -509,7 +509,7 @@ class GameRenderer {
 
         val isMelee = state.level.mode == BattleMode.MELEE_PLATFORMER
         val isFreeFlight = state.level.mode == BattleMode.FREE_FLIGHT_SHOOTER
-        val useCamera = state.level.enableGiantStatue
+        val useCamera = state.level.enableGiantStatue || (state.level.enableGlassCannon && state.cameraY != 0f)
 
         if (useCamera) {
             canvas.save()
@@ -530,7 +530,7 @@ class GameRenderer {
             ArenaTheme.GOOGLE_ZURICH -> drawGoogleCampusBackground(canvas, state)
             else -> drawArenaGrid(canvas, state.worldWidth, if (isMelee) state.groundY else state.worldHeight)
         }
-        if (!useCamera && (isMelee || (state.level.arenaTheme != ArenaTheme.SPACE && state.level.arenaTheme != ArenaTheme.DEEP_SPACE))) {
+        if (!state.level.enableGiantStatue && (isMelee || (state.level.arenaTheme != ArenaTheme.SPACE && state.level.arenaTheme != ArenaTheme.DEEP_SPACE))) {
             drawGroundArena(canvas, state)
         }
 
@@ -1344,6 +1344,26 @@ class GameRenderer {
     private fun drawProjectiles(canvas: Canvas, state: GameState) {
         for (projectile in state.projectiles) {
             when (projectile.kind) {
+                ProjectileKind.REFLECTABLE_ORB -> {
+                    val pulse = 0.88f + 0.14f * sin(state.elapsedTime * 22f)
+                    scratchFillPaint.color = if (projectile.fromPlayer) 0xFF00E5FF.toInt() else 0xFFFFD54F.toInt()
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.15f * pulse, scratchFillPaint)
+                    scratchFillPaint.color = 0xFF69F0AE.toInt()
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 0.65f, scratchFillPaint)
+                    scratchStrokePaint.color = Color.WHITE
+                    scratchStrokePaint.strokeWidth = 4f
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.32f * pulse, scratchStrokePaint)
+                }
+                ProjectileKind.LUNAR_BOMB -> {
+                    val pulse = 0.5f + 0.5f * sin(state.elapsedTime * 28f)
+                    scratchFillPaint.color = 0xFF3E1025.toInt()
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius, scratchFillPaint)
+                    scratchStrokePaint.color = Color.argb((160 + pulse * 95).toInt(), 255, 87, 34)
+                    scratchStrokePaint.strokeWidth = 5f
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.05f, scratchStrokePaint)
+                    scratchFillPaint.color = 0xFFFFAB40.toInt()
+                    canvas.drawCircle(projectile.x, projectile.y - projectile.radius * 0.5f, 6f + pulse * 4f, scratchFillPaint)
+                }
                 ProjectileKind.PLAYER_BOLT -> {
                     tempRect.set(
                         projectile.x - projectile.radius * 0.55f,
@@ -4791,11 +4811,12 @@ class GameRenderer {
     }
 
     private fun drawCrystalTerraceBackground(canvas: Canvas, state: GameState) {
+        val skyTop = min(0f, state.cameraY - 220f)
         skyGradientPaint.shader = LinearGradient(
-            0f, 0f, 0f, state.groundY,
+            0f, skyTop, 0f, state.groundY,
             0xFF1A1038.toInt(), 0xFF3E1E56.toInt(), Shader.TileMode.CLAMP
         )
-        canvas.drawRect(0f, 0f, state.worldWidth, state.groundY, skyGradientPaint)
+        canvas.drawRect(0f, skyTop, state.worldWidth, state.groundY, skyGradientPaint)
         skyGradientPaint.shader = null
 
         // Glowing crescent moon in upper left
@@ -4835,42 +4856,56 @@ class GameRenderer {
     }
 
     private fun drawBarriers(canvas: Canvas, state: GameState) {
+        val t = state.elapsedTime
         for (b in state.barriers) {
             if (b.isDestroyed) continue
             val halfW = b.width * 0.5f
             val halfH = b.height * 0.5f
             val isHit = b.hitFlashTimer > 0f
+            val ratio = (b.hp.toFloat() / b.maxHp.toFloat()).coerceIn(0f, 1f)
+            val pulse = 0.5f + 0.5f * sin(t * 10f)
 
-            // Faceted crystal prism wall
-            scratchFillPaint.color = if (isHit) Color.WHITE else Color.argb(190, 128, 222, 234)
-            tempPath.reset()
-            tempPath.moveTo(b.x, b.y - halfH - 12f)
-            tempPath.lineTo(b.x + halfW, b.y - halfH + 14f)
-            tempPath.lineTo(b.x + halfW, b.y + halfH)
-            tempPath.lineTo(b.x - halfW, b.y + halfH)
-            tempPath.lineTo(b.x - halfW, b.y - halfH + 14f)
-            tempPath.close()
-            canvas.drawPath(tempPath, scratchFillPaint)
+            // Impassable floor-to-ceiling Lunar Prism Force-Wall
+            scratchFillPaint.color = if (isHit) Color.WHITE else Color.argb((125 + pulse * 45).toInt(), 0, 229, 255)
+            tempRect.set(b.x - halfW, b.y - halfH, b.x + halfW, b.y + halfH)
+            canvas.drawRect(tempRect, scratchFillPaint)
 
-            scratchStrokePaint.color = 0xFFFCE4EC.toInt()
-            scratchStrokePaint.strokeWidth = 3.5f
-            canvas.drawPath(tempPath, scratchStrokePaint)
+            // Inner glowing magenta-violet energy core column
+            scratchFillPaint.color = if (isHit) Color.WHITE else Color.argb(175, 224, 64, 251)
+            tempRect.set(b.x - halfW * 0.38f, b.y - halfH, b.x + halfW * 0.38f, b.y + halfH)
+            canvas.drawRect(tempRect, scratchFillPaint)
 
-            // Crack lines when damaged
-            if (b.hp < b.maxHp) {
-                scratchStrokePaint.color = 0xFFFFFFFF.toInt()
-                scratchStrokePaint.strokeWidth = 3f
-                canvas.drawLine(b.x - 10f, b.y - 24f, b.x + 8f, b.y + 4f, scratchStrokePaint)
-                canvas.drawLine(b.x + 8f, b.y + 4f, b.x - 6f, b.y + 28f, scratchStrokePaint)
+            // Horizontal prism lattice ribs showing it is an impassable barrier
+            scratchStrokePaint.color = 0xFFE0F7FA.toInt()
+            scratchStrokePaint.strokeWidth = 3f
+            var ry = b.y - halfH + 28f
+            while (ry < b.y + halfH) {
+                canvas.drawLine(b.x - halfW, ry, b.x + halfW, ry, scratchStrokePaint)
+                ry += 44f
             }
 
-            // Mini HP bar above crystal barrier
-            val ratio = (b.hp.toFloat() / b.maxHp.toFloat()).coerceIn(0f, 1f)
-            tempRect.set(b.x - 24f, b.y - halfH - 26f, b.x + 24f, b.y - halfH - 18f)
-            canvas.drawRoundRect(tempRect, 4f, 4f, barBgPaint)
-            scratchFillPaint.color = 0xFF80DEEA.toInt()
-            tempRect.set(b.x - 24f, b.y - halfH - 26f, b.x - 24f + 48f * ratio, b.y - halfH - 18f)
-            canvas.drawRoundRect(tempRect, 4f, 4f, scratchFillPaint)
+            // Outer bright crystal wall borders
+            scratchStrokePaint.color = 0xFFFFFFFF.toInt()
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawLine(b.x - halfW, b.y - halfH, b.x - halfW, b.y + halfH, scratchStrokePaint)
+            canvas.drawLine(b.x + halfW, b.y - halfH, b.x + halfW, b.y + halfH, scratchStrokePaint)
+
+            // Dramatic fracture cracks when damaged
+            if (b.hp < b.maxHp) {
+                scratchStrokePaint.color = 0xFFFFD54F.toInt()
+                scratchStrokePaint.strokeWidth = 4f
+                val crackY = b.y + halfH - 95f
+                canvas.drawLine(b.x - halfW, crackY - 35f, b.x + 8f, crackY, scratchStrokePaint)
+                canvas.drawLine(b.x + 8f, crackY, b.x - 10f, crackY + 42f, scratchStrokePaint)
+            }
+
+            // Barrier HP bar near player eye level
+            val barY = b.y + halfH - 145f
+            tempRect.set(b.x - 28f, barY, b.x + 28f, barY + 10f)
+            canvas.drawRoundRect(tempRect, 5f, 5f, barBgPaint)
+            scratchFillPaint.color = 0xFF00E5FF.toInt()
+            tempRect.set(b.x - 28f, barY, b.x - 28f + 56f * ratio, barY + 10f)
+            canvas.drawRoundRect(tempRect, 5f, 5f, scratchFillPaint)
         }
     }
 
@@ -4882,23 +4917,23 @@ class GameRenderer {
         val dir = boss.facingDir.toFloat()
         val t = state.elapsedTime
         val isHit = boss.hitFlashTimer > 0f
+        val isFalling = state.internal.sniperIsFalling
+        val isStunned = boss.isStunned
         val aim = state.internal.sniperAimAngle.toDouble()
         val ca = cos(aim).toFloat()
         val sa = sin(aim).toFloat()
 
-        val isStunned = boss.isStunned
-
-        // --- PURE VISUAL SNIPER TELEGRAPHING (NO TEXT) ---
-        if (!isStunned) {
+        // --- PURE VISUAL TELEGRAPHING (NO TEXT) ---
+        if (!isStunned && !isFalling) {
             if (boss.action == BossAction.TELEGRAPH_CHARGE) {
                 val pulse = 0.5f + 0.5f * sin(t * 40f)
-                val locked = boss.actionTimer <= 0.28f
-                scratchStrokePaint.color = if (locked) {
-                    Color.argb(235, 255, 64, 129)
+                val isReflectPhase = boss.phase == 2 || boss.phase == 3
+                scratchStrokePaint.color = if (isReflectPhase) {
+                    Color.argb((170 + pulse * 85).toInt(), 255, 213, 79)
                 } else {
-                    Color.argb((120 + pulse * 100).toInt(), 128, 222, 234)
+                    Color.argb((140 + pulse * 100).toInt(), 255, 64, 129)
                 }
-                scratchStrokePaint.strokeWidth = if (locked) 6f else 3f
+                scratchStrokePaint.strokeWidth = if (isReflectPhase) 6.5f else 4.5f
                 canvas.drawLine(x + ca * 44f, y + sa * 44f, x + ca * 1300f, y + sa * 1300f, scratchStrokePaint)
             } else if (boss.action == BossAction.TELEGRAPH_VOLLEY) {
                 val pulse = 0.5f + 0.5f * sin(t * 30f)
@@ -4909,12 +4944,19 @@ class GameRenderer {
                 canvas.drawArc(tempRect, aimDeg - 32f, 64f, false, scratchStrokePaint)
             } else if (boss.action == BossAction.TELEGRAPH_DIVE) {
                 val pulse = 0.5f + 0.5f * sin(t * 32f)
-                scratchStrokePaint.color = Color.argb((120 + pulse * 120).toInt(), 128, 222, 234)
-                scratchStrokePaint.strokeWidth = 4.5f
-                canvas.drawCircle(x, y - r * 0.6f, r * (0.95f + pulse * 0.25f), scratchStrokePaint)
+                scratchStrokePaint.color = Color.argb((130 + pulse * 120).toInt(), 255, 112, 67)
+                scratchStrokePaint.strokeWidth = 5f
+                canvas.drawCircle(x, y, r * (1.05f + pulse * 0.22f), scratchStrokePaint)
+            }
+        } else if (isFalling) {
+            // Falling speed lines & spinning crystal shards!
+            scratchStrokePaint.color = Color.argb(180, 128, 222, 234)
+            scratchStrokePaint.strokeWidth = 4f
+            for (sx in floatArrayOf(-38f, 0f, 38f)) {
+                canvas.drawLine(x + sx, y - r * 1.6f, x + sx, y - r * 0.4f, scratchStrokePaint)
             }
         } else {
-            // Knocked down on the floor: shimmering shattered crystal rings
+            // Stunned / Exhausted golden halo
             val pulse = 0.5f + 0.5f * sin(t * 22f)
             scratchStrokePaint.color = Color.argb((150 + pulse * 95).toInt(), 255, 213, 79)
             scratchStrokePaint.strokeWidth = 6f
@@ -4922,6 +4964,14 @@ class GameRenderer {
         }
 
         val floatY = if (isStunned) y + 14f else y + sin(t * 4.5f) * 4f
+
+        canvas.save()
+        if (isFalling) {
+            // Tumbling falling rotation animation!
+            canvas.translate(x, floatY)
+            canvas.rotate(sin(t * 18f) * 40f + 16f)
+            canvas.translate(-x, -floatY)
+        }
 
         // 1. Long flowing silver-lilac hair behind her
         val hairWave = sin(t * 7f) * 10f
@@ -4968,22 +5018,46 @@ class GameRenderer {
         tempRect.set(x - 16f, floatY - r * 0.86f, x + 16f, floatY - r * 0.58f)
         canvas.drawArc(tempRect, 15f, 150f, false, scratchStrokePaint)
 
-        // 4. Aimed Crystal Sniper Bow rotated toward target!
-        canvas.save()
-        canvas.translate(x + ca * 14f, floatY + sa * 14f)
-        canvas.rotate((aim * 180.0 / kotlin.math.PI).toFloat())
-        scratchStrokePaint.color = 0xFF80DEEA.toInt()
-        scratchStrokePaint.strokeWidth = 6f
-        tempRect.set(-16f, -44f, 38f, 44f)
-        canvas.drawArc(tempRect, -75f, 150f, false, scratchStrokePaint)
-        scratchStrokePaint.color = 0xFFF48FB1.toInt()
-        scratchStrokePaint.strokeWidth = 4f
-        canvas.drawLine(-4f, 0f, 52f, 0f, scratchStrokePaint)
+        // 4. Weapon: Phase 4 Twin Lunar Daggers vs Phase 1-3 Crystal Sniper Bow!
+        if (boss.phase == 4) {
+            for (side in floatArrayOf(-1f, 1f)) {
+                val dx = x + side * r * 0.56f
+                val dy = floatY + r * 0.10f
+                scratchFillPaint.color = 0xFFE0F7FA.toInt()
+                tempPath.reset()
+                tempPath.moveTo(dx, dy - 8f)
+                tempPath.lineTo(dx + dir * 48f, dy - 16f)
+                tempPath.lineTo(dx + dir * 14f, dy + 8f)
+                tempPath.close()
+                canvas.drawPath(tempPath, scratchFillPaint)
+                scratchStrokePaint.color = 0xFF00E5FF.toInt()
+                scratchStrokePaint.strokeWidth = 3f
+                canvas.drawPath(tempPath, scratchStrokePaint)
+            }
+        } else {
+            canvas.save()
+            canvas.translate(x + ca * 14f, floatY + sa * 14f)
+            canvas.rotate((aim * 180.0 / kotlin.math.PI).toFloat())
+            scratchStrokePaint.color = 0xFF80DEEA.toInt()
+            scratchStrokePaint.strokeWidth = 6f
+            tempRect.set(-16f, -44f, 38f, 44f)
+            canvas.drawArc(tempRect, -75f, 150f, false, scratchStrokePaint)
+            scratchStrokePaint.color = 0xFFF48FB1.toInt()
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawLine(-4f, 0f, 52f, 0f, scratchStrokePaint)
+            canvas.restore()
+        }
+
         canvas.restore()
 
-        val statusLabel = "FASE ${boss.phase}/3 • GLASS CANNON"
+        val statusLabel = when (boss.phase) {
+            1 -> if (state.internal.sniperParkourTimer > 0f) "FASE 1/4 • PARKOUR!" else "FASE 1/4 • CECCHINO"
+            2 -> "FASE 2/4 • RIFLETTI ORO"
+            3 -> "FASE 3/4 • RIFLESSI ${state.internal.sniperChaseReflects}/5"
+            else -> "FASE 4/4 • PUGNALI LUNARI"
+        }
         phaseBadgePaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        canvas.drawText(statusLabel, state.worldWidth - 52f, 162f + state.cameraY, phaseBadgePaint)
         phaseBadgePaint.textAlign = Paint.Align.LEFT
     }
 
