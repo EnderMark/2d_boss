@@ -26,7 +26,7 @@ import kotlin.math.sin
 class GameRenderer {
 
     private val backgroundPaint = Paint().apply {
-        color = Color.parseColor("#0D0F1A")
+        color = 0xFF0D0F1A.toInt()
         style = Paint.Style.FILL
     }
 
@@ -35,42 +35,42 @@ class GameRenderer {
     }
 
     private val hanoiSilhouettePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1D1328")
+        color = 0xFF1D1328.toInt()
         style = Paint.Style.FILL
     }
 
     private val hanoiLakePaint = Paint().apply {
-        color = Color.parseColor("#241933")
+        color = 0xFF241933.toInt()
         style = Paint.Style.FILL
     }
 
     private val hanoiLanternCordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#6D4C41")
+        color = 0xFF6D4C41.toInt()
         strokeWidth = 3f
     }
 
     private val hanoiLanternRedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#E53935")
+        color = 0xFFE53935.toInt()
         style = Paint.Style.FILL
     }
 
     private val hanoiLanternGoldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFD54F")
+        color = 0xFFFFD54F.toInt()
         style = Paint.Style.FILL
     }
 
     private val zurichMountainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1C2C42")
+        color = 0xFF1C2C42.toInt()
         style = Paint.Style.FILL
     }
 
     private val zurichSnowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#CFD8DC")
+        color = 0xFFCFD8DC.toInt()
         style = Paint.Style.FILL
     }
 
     private val zurichCityPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#121D2E")
+        color = 0xFF121D2E.toInt()
         style = Paint.Style.FILL
     }
 
@@ -80,7 +80,7 @@ class GameRenderer {
     }
 
     private val studioBuildingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1B1726")
+        color = 0xFF1B1726.toInt()
         style = Paint.Style.FILL
     }
 
@@ -90,47 +90,47 @@ class GameRenderer {
     }
 
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#181D33")
+        color = 0xFF181D33.toInt()
         strokeWidth = 2f
     }
 
     private val groundFillPaint = Paint().apply {
-        color = Color.parseColor("#15192B")
+        color = 0xFF15192B.toInt()
         style = Paint.Style.FILL
     }
 
     private val hanoiGroundFillPaint = Paint().apply {
-        color = Color.parseColor("#2B2130")
+        color = 0xFF2B2130.toInt()
         style = Paint.Style.FILL
     }
 
     private val zurichGroundFillPaint = Paint().apply {
-        color = Color.parseColor("#1A2433")
+        color = 0xFF1A2433.toInt()
         style = Paint.Style.FILL
     }
 
     private val studioGroundFillPaint = Paint().apply {
-        color = Color.parseColor("#26202C")
+        color = 0xFF26202C.toInt()
         style = Paint.Style.FILL
     }
 
     private val groundLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#4A5378")
+        color = 0xFF4A5378.toInt()
         strokeWidth = 6f
     }
 
     private val hanoiGroundLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#D4A373")
+        color = 0xFFD4A373.toInt()
         strokeWidth = 6f
     }
 
     private val zurichGroundLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#90CAF9")
+        color = 0xFF90CAF9.toInt()
         strokeWidth = 6f
     }
 
     private val studioGroundLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFAB91")
+        color = 0xFFFFAB91.toInt()
         strokeWidth = 6f
     }
 
@@ -139,7 +139,7 @@ class GameRenderer {
     }
 
     private val bossOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF8A80")
+        color = 0xFFFF8A80.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 6f
     }
@@ -155,12 +155,12 @@ class GameRenderer {
     }
 
     private val chanHairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#141118")
+        color = 0xFF141118.toInt()
         style = Paint.Style.FILL
     }
 
     private val skinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F5CBA7")
+        color = 0xFFF5CBA7.toInt()
         style = Paint.Style.FILL
     }
 
@@ -170,30 +170,30 @@ class GameRenderer {
     }
 
     private val darkDetailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1E1E24")
+        color = 0xFF1E1E24.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 5f
         strokeCap = Paint.Cap.ROUND
     }
 
     private val mouthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#B71C1C")
+        color = 0xFFB71C1C.toInt()
         style = Paint.Style.FILL
     }
 
     private val chanHatPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#E6C27A")
+        color = 0xFFE6C27A.toInt()
         style = Paint.Style.FILL
     }
 
     private val chanHatOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#A67C52")
+        color = 0xFFA67C52.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 4f
     }
 
     private val chanGoldTrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFD54F")
+        color = 0xFFFFD54F.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 5f
     }
@@ -204,32 +204,32 @@ class GameRenderer {
     }
 
     private val speechBubbleBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#E53935")
+        color = 0xFFE53935.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 5f
     }
 
     private val speechBubbleTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1A1A22")
+        color = 0xFF1A1A22.toInt()
         textSize = 24f
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
 
     private val droneBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#263238")
+        color = 0xFF263238.toInt()
         style = Paint.Style.FILL
     }
 
     private val droneRotorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#80DEEA")
+        color = 0xFF80DEEA.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 5f
         strokeCap = Paint.Cap.ROUND
     }
 
     private val droneLedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF1744")
+        color = 0xFFFF1744.toInt()
         style = Paint.Style.FILL
     }
 
@@ -244,36 +244,36 @@ class GameRenderer {
     }
 
     private val playerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#29B6F6")
+        color = 0xFF29B6F6.toInt()
         style = Paint.Style.FILL
     }
 
     private val playerLimbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#81D4FA")
+        color = 0xFF81D4FA.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 8f
         strokeCap = Paint.Cap.ROUND
     }
 
     private val playerAccentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#E1F5FE")
+        color = 0xFFE1F5FE.toInt()
         style = Paint.Style.FILL
     }
 
     private val swordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#ECEFF1")
+        color = 0xFFECEFF1.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 8f
         strokeCap = Paint.Cap.ROUND
     }
 
     private val shieldFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1565C0")
+        color = 0xFF1565C0.toInt()
         style = Paint.Style.FILL
     }
 
     private val shieldBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFD54F")
+        color = 0xFFFFD54F.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 6f
     }
@@ -285,34 +285,34 @@ class GameRenderer {
     }
 
     private val slashArcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#80DEEA")
+        color = 0xFF80DEEA.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 16f
         strokeCap = Paint.Cap.ROUND
     }
 
     private val playerShotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#4FC3F7")
+        color = 0xFF4FC3F7.toInt()
         style = Paint.Style.FILL
     }
 
     private val bossShotOuterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF5252")
+        color = 0xFFFF5252.toInt()
         style = Paint.Style.FILL
     }
 
     private val bossShotInnerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFEB3B")
+        color = 0xFFFFEB3B.toInt()
         style = Paint.Style.FILL
     }
 
     private val shockwavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF7043")
+        color = 0xFFFF7043.toInt()
         style = Paint.Style.FILL
     }
 
     private val shockwaveCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFF176")
+        color = 0xFFFFF176.toInt()
         style = Paint.Style.FILL
     }
 
@@ -321,12 +321,12 @@ class GameRenderer {
     }
 
     private val barBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1E2235")
+        color = 0xFF1E2235.toInt()
         style = Paint.Style.FILL
     }
 
     private val barTrailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFB74D")
+        color = 0xFFFFB74D.toInt()
         style = Paint.Style.FILL
     }
 
@@ -335,7 +335,7 @@ class GameRenderer {
     }
 
     private val barBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#4A5378")
+        color = 0xFF4A5378.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 4f
     }
@@ -347,63 +347,63 @@ class GameRenderer {
     }
 
     private val hpTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#CFD8DC")
+        color = 0xFFCFD8DC.toInt()
         textSize = 30f
         textAlign = Paint.Align.RIGHT
         isFakeBoldText = true
     }
 
     private val phaseBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFAB40")
+        color = 0xFFFFAB40.toInt()
         textSize = 26f
         isFakeBoldText = true
     }
 
     private val playerHpLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#90A4AE")
+        color = 0xFF90A4AE.toInt()
         textSize = 28f
         isFakeBoldText = true
     }
 
     private val heartActivePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#29B6F6")
+        color = 0xFF29B6F6.toInt()
         style = Paint.Style.FILL
     }
 
     private val heartEmptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#263238")
+        color = 0xFF263238.toInt()
         style = Paint.Style.FILL
     }
 
     private val controlBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1E2540")
+        color = 0xFF1E2540.toInt()
         style = Paint.Style.FILL
     }
 
     private val controlAccentBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#2A2038")
+        color = 0xFF2A2038.toInt()
         style = Paint.Style.FILL
     }
 
     private val controlShieldBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1B2D48")
+        color = 0xFF1B2D48.toInt()
         style = Paint.Style.FILL
     }
 
     private val controlBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#5C6BC0")
+        color = 0xFF5C6BC0.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 4f
     }
 
     private val controlAttackBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF7043")
+        color = 0xFFFF7043.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 4f
     }
 
     private val controlShieldBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFD54F")
+        color = 0xFFFFD54F.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 4f
     }
@@ -428,25 +428,25 @@ class GameRenderer {
     }
 
     private val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#B0BEC5")
+        color = 0xFFB0BEC5.toInt()
         textSize = 32f
         textAlign = Paint.Align.CENTER
     }
 
     private val promptPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFCA28")
+        color = 0xFFFFCA28.toInt()
         textSize = 40f
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
 
     private val menuButtonBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#232946")
+        color = 0xFF232946.toInt()
         style = Paint.Style.FILL
     }
 
     private val menuButtonBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#5C6BC0")
+        color = 0xFF5C6BC0.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 4f
     }
@@ -463,7 +463,7 @@ class GameRenderer {
     private val scratchFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val scratchStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val bambooPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#2E1D21")
+        color = 0xFF2E1D21.toInt()
         strokeWidth = 18f
     }
 
@@ -606,9 +606,9 @@ class GameRenderer {
             0f,
             state.groundY,
             intArrayOf(
-                Color.parseColor("#161029"),
-                Color.parseColor("#351C3A"),
-                Color.parseColor("#6B2D3E")
+                0xFF161029.toInt(),
+                0xFF351C3A.toInt(),
+                0xFF6B2D3E.toInt()
             ),
             null,
             Shader.TileMode.CLAMP
@@ -652,9 +652,9 @@ class GameRenderer {
             0f,
             state.groundY,
             intArrayOf(
-                Color.parseColor("#0E1726"),
-                Color.parseColor("#1B2D45"),
-                Color.parseColor("#2A4463")
+                0xFF0E1726.toInt(),
+                0xFF1B2D45.toInt(),
+                0xFF2A4463.toInt()
             ),
             null,
             Shader.TileMode.CLAMP
@@ -713,9 +713,9 @@ class GameRenderer {
             0f,
             state.groundY,
             intArrayOf(
-                Color.parseColor("#181326"),
-                Color.parseColor("#3B234A"),
-                Color.parseColor("#8A463B")
+                0xFF181326.toInt(),
+                0xFF3B234A.toInt(),
+                0xFF8A463B.toInt()
             ),
             null,
             Shader.TileMode.CLAMP
@@ -818,8 +818,8 @@ class GameRenderer {
 
         val fillWidth = barWidth * boss.hpRatio
         if (fillWidth > 0f) {
-            val startColor = if (boss.isEnraged) Color.parseColor("#FF5722") else Color.parseColor("#E53935")
-            val endColor = if (boss.isEnraged) Color.parseColor("#FFAB00") else Color.parseColor("#FF5252")
+            val startColor = if (boss.isEnraged) 0xFFFF5722.toInt() else 0xFFE53935.toInt()
+            val endColor = if (boss.isEnraged) 0xFFFFAB00.toInt() else 0xFFFF5252.toInt()
             barFillPaint.shader = LinearGradient(
                 marginX,
                 topY,
@@ -851,8 +851,8 @@ class GameRenderer {
                     armorTopY,
                     marginX + barWidth,
                     armorTopY,
-                    Color.parseColor("#26C6DA"),
-                    Color.parseColor("#FFD54F"),
+                    0xFF26C6DA.toInt(),
+                    0xFFFFD54F.toInt(),
                     Shader.TileMode.CLAMP
                 )
                 tempRect.set(marginX, armorTopY, marginX + armorWidth, armorTopY + armorHeight)
@@ -882,8 +882,8 @@ class GameRenderer {
 
         bossArmorPaint.color = when {
             isHit -> Color.WHITE
-            boss.isEnraged -> Color.parseColor("#BF360C")
-            else -> Color.parseColor("#C62828")
+            boss.isEnraged -> 0xFFBF360C.toInt()
+            else -> 0xFFC62828.toInt()
         }
 
         tempPath.reset()
@@ -899,9 +899,9 @@ class GameRenderer {
         canvas.drawPath(tempPath, bossOutlinePaint)
 
         bossCorePaint.color = when {
-            isHit -> Color.parseColor("#FFF9C4")
-            boss.isEnraged -> Color.parseColor("#FFD740")
-            else -> Color.parseColor("#FF8A65")
+            isHit -> 0xFFFFF9C4.toInt()
+            boss.isEnraged -> 0xFFFFD740.toInt()
+            else -> 0xFFFF8A65.toInt()
         }
         canvas.drawCircle(boss.x, boss.y + r * 0.05f, r * 0.36f, bossCorePaint)
     }
@@ -919,9 +919,9 @@ class GameRenderer {
 
         bossArmorPaint.color = when {
             isHit -> Color.WHITE
-            boss.action == BossAction.CHARGING -> Color.parseColor("#FF5722")
-            boss.isEnraged -> Color.parseColor("#8D2828")
-            else -> Color.parseColor("#546E7A")
+            boss.action == BossAction.CHARGING -> 0xFFFF5722.toInt()
+            boss.isEnraged -> 0xFF8D2828.toInt()
+            else -> 0xFF546E7A.toInt()
         }
 
         tempRect.set(boss.x - r * 0.78f, boss.y - r * 0.72f, boss.x + r * 0.78f, boss.y + r * 0.96f)
@@ -933,9 +933,9 @@ class GameRenderer {
         canvas.drawRoundRect(tempRect, 14f, 14f, bossOutlinePaint)
 
         bossCorePaint.color = when {
-            isHit -> Color.parseColor("#FFF9C4")
-            isTelegraphing || boss.isEnraged -> Color.parseColor("#FFD740")
-            else -> Color.parseColor("#FF5252")
+            isHit -> 0xFFFFF9C4.toInt()
+            isTelegraphing || boss.isEnraged -> 0xFFFFD740.toInt()
+            else -> 0xFFFF5252.toInt()
         }
         val visorOffsetX = boss.facingDir * r * 0.16f
         tempRect.set(
@@ -967,9 +967,9 @@ class GameRenderer {
 
         bossArmorPaint.color = when {
             isHit -> Color.WHITE
-            boss.action == BossAction.CHARGING -> Color.parseColor("#FF7043")
-            boss.isEnraged -> Color.parseColor("#AD1457")
-            else -> Color.parseColor("#C62828")
+            boss.action == BossAction.CHARGING -> 0xFFFF7043.toInt()
+            boss.isEnraged -> 0xFFAD1457.toInt()
+            else -> 0xFFC62828.toInt()
         }
         tempPath.reset()
         tempPath.moveTo(x - r * 0.34f, y - r * 0.32f)
@@ -1007,8 +1007,8 @@ class GameRenderer {
         // Smart Zurich blazer / jacket
         bossArmorPaint.color = when {
             isHit -> Color.WHITE
-            boss.isEnraged -> Color.parseColor("#37474F")
-            else -> Color.parseColor("#263238")
+            boss.isEnraged -> 0xFF37474F.toInt()
+            else -> 0xFF263238.toInt()
         }
         tempRect.set(x - r * 0.55f, y - r * 0.28f, x + r * 0.55f, y + r * 0.96f)
         canvas.drawRoundRect(tempRect, 20f, 20f, bossArmorPaint)
@@ -1051,7 +1051,7 @@ class GameRenderer {
         }
 
         // Legs (athletic stance)
-        bossArmorPaint.color = if (isHit) Color.WHITE else Color.parseColor("#212121")
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFF212121.toInt()
         canvas.drawRoundRect(
             RectF(x - r * 0.38f, y + r * 0.35f, x - r * 0.08f, y + r * 0.98f),
             12f,
@@ -1161,7 +1161,7 @@ class GameRenderer {
             val gunBaseX = x + dir * 20f + recoil
             val gunY = y - 10f
             val barrelTipX = gunBaseX + dir * 34f
-            bossArmorPaint.color = Color.parseColor("#37474F")
+            bossArmorPaint.color = 0xFF37474F.toInt()
             tempRect.set(
                 min(gunBaseX, barrelTipX),
                 gunY - 7f,
@@ -1216,9 +1216,9 @@ class GameRenderer {
                 y + shieldHalfH
             )
             shieldFillPaint.color = if (player.shieldFlashTimer > 0f) {
-                Color.parseColor("#FFF59D")
+                0xFFFFF59D.toInt()
             } else {
-                Color.parseColor("#1565C0")
+                0xFF1565C0.toInt()
             }
             canvas.drawRoundRect(tempRect, 10f, 10f, shieldFillPaint)
             canvas.drawRoundRect(tempRect, 10f, 10f, shieldBorderPaint)
@@ -1388,7 +1388,7 @@ class GameRenderer {
                     val x = projectile.x
                     val y = projectile.y
                     val r = projectile.radius
-                    scratchFillPaint.color = Color.parseColor("#EC407A")
+                    scratchFillPaint.color = 0xFFEC407A.toInt()
                     canvas.drawCircle(x - r * 0.38f, y - r * 0.2f, r * 0.52f, scratchFillPaint)
                     canvas.drawCircle(x + r * 0.38f, y - r * 0.2f, r * 0.52f, scratchFillPaint)
                     tempPath.reset()
@@ -1455,16 +1455,16 @@ class GameRenderer {
                     val y = projectile.y
                     val r = projectile.radius
                     // Laptop screen
-                    bossArmorPaint.color = Color.parseColor("#37474F")
+                    bossArmorPaint.color = 0xFF37474F.toInt()
                     tempRect.set(x - r, y - r * 0.82f, x + r, y + r * 0.25f)
                     canvas.drawRoundRect(tempRect, 6f, 6f, bossArmorPaint)
                     canvas.drawRoundRect(tempRect, 6f, 6f, bossOutlinePaint)
                     // Glowing blue display
-                    bossCorePaint.color = Color.parseColor("#40C4FF")
+                    bossCorePaint.color = 0xFF40C4FF.toInt()
                     tempRect.set(x - r * 0.82f, y - r * 0.65f, x + r * 0.82f, y + r * 0.12f)
                     canvas.drawRect(tempRect, bossCorePaint)
                     // Keyboard base
-                    bossArmorPaint.color = Color.parseColor("#78909C")
+                    bossArmorPaint.color = 0xFF78909C.toInt()
                     tempRect.set(x - r * 1.18f, y + r * 0.25f, x + r * 1.18f, y + r * 0.60f)
                     canvas.drawRoundRect(tempRect, 5f, 5f, bossArmorPaint)
                     canvas.drawRoundRect(tempRect, 5f, 5f, bossOutlinePaint)
@@ -1480,12 +1480,12 @@ class GameRenderer {
                     canvas.drawLine(x - 6f, y - r * 0.72f, x - r * 0.55f, y - r * 1.25f, bossOutlinePaint)
                     canvas.drawLine(x + 6f, y - r * 0.72f, x + r * 0.55f, y - r * 1.25f, bossOutlinePaint)
                     // TV cabinet
-                    bossArmorPaint.color = Color.parseColor("#263238")
+                    bossArmorPaint.color = 0xFF263238.toInt()
                     tempRect.set(x - r * 0.96f, y - r * 0.72f, x + r * 0.96f, y + r * 0.72f)
                     canvas.drawRoundRect(tempRect, 10f, 10f, bossArmorPaint)
                     canvas.drawRoundRect(tempRect, 10f, 10f, bossOutlinePaint)
                     // Screen
-                    bossCorePaint.color = if (projectile.fromPlayer) Color.parseColor("#00E5FF") else Color.parseColor("#90CAF9")
+                    bossCorePaint.color = if (projectile.fromPlayer) 0xFF00E5FF.toInt() else 0xFF90CAF9.toInt()
                     tempRect.set(x - r * 0.74f, y - r * 0.52f, x + r * 0.52f, y + r * 0.52f)
                     canvas.drawRoundRect(tempRect, 6f, 6f, bossCorePaint)
                     // Knobs
@@ -1499,12 +1499,12 @@ class GameRenderer {
                     val auraPaint = if (projectile.fromPlayer) controlShieldBorderPaint else controlAttackBorderPaint
                     canvas.drawCircle(x, y, r * 1.15f, auraPaint)
                     // Sofa backrest
-                    bossArmorPaint.color = if (projectile.fromPlayer) Color.parseColor("#00ACC1") else Color.parseColor("#C62828")
+                    bossArmorPaint.color = if (projectile.fromPlayer) 0xFF00ACC1.toInt() else 0xFFC62828.toInt()
                     tempRect.set(x - r * 0.98f, y - r * 0.65f, x + r * 0.98f, y + r * 0.15f)
                     canvas.drawRoundRect(tempRect, 12f, 12f, bossArmorPaint)
                     canvas.drawRoundRect(tempRect, 12f, 12f, bossOutlinePaint)
                     // Seat cushions
-                    bossCorePaint.color = if (projectile.fromPlayer) Color.parseColor("#26C6DA") else Color.parseColor("#E53935")
+                    bossCorePaint.color = if (projectile.fromPlayer) 0xFF26C6DA.toInt() else 0xFFE53935.toInt()
                     tempRect.set(x - r * 0.85f, y - r * 0.05f, x + r * 0.85f, y + r * 0.52f)
                     canvas.drawRoundRect(tempRect, 8f, 8f, bossCorePaint)
                     canvas.drawRoundRect(tempRect, 8f, 8f, bossOutlinePaint)
@@ -1553,9 +1553,9 @@ class GameRenderer {
             0f,
             state.groundY,
             intArrayOf(
-                Color.parseColor("#111827"),
-                Color.parseColor("#1E293B"),
-                Color.parseColor("#334155")
+                0xFF111827.toInt(),
+                0xFF1E293B.toInt(),
+                0xFF334155.toInt()
             ),
             null,
             Shader.TileMode.CLAMP
@@ -1567,10 +1567,10 @@ class GameRenderer {
         canvas.drawRect(140f, state.groundY - 420f, 860f, state.groundY, zurichCityPaint)
         // Four iconic Google color dots
         val dotColors = intArrayOf(
-            Color.parseColor("#4285F4"),
-            Color.parseColor("#EA4335"),
-            Color.parseColor("#FBBC05"),
-            Color.parseColor("#34A853")
+            0xFF4285F4.toInt(),
+            0xFFEA4335.toInt(),
+            0xFFFBBC05.toInt(),
+            0xFF34A853.toInt()
         )
         for (i in dotColors.indices) {
             scratchFillPaint.color = dotColors[i]
@@ -1605,7 +1605,7 @@ class GameRenderer {
         canvas.drawCircle(camX + dir * 8f, camY, 8f, cameraFlashOuterPaint)
 
         // White Porsche 911 coupe body
-        bossArmorPaint.color = if (isHit) Color.parseColor("#FFF59D") else Color.WHITE
+        bossArmorPaint.color = if (isHit) 0xFFFFF59D.toInt() else Color.WHITE
         tempPath.reset()
         tempPath.moveTo(x - r * 1.25f, y + r * 0.58f)
         tempPath.lineTo(x - r * 1.15f, y + r * 0.02f)
@@ -1636,9 +1636,9 @@ class GameRenderer {
             0f,
             state.groundY,
             intArrayOf(
-                Color.parseColor("#1D1433"),
-                Color.parseColor("#4A235A"),
-                Color.parseColor("#9B4B6B")
+                0xFF1D1433.toInt(),
+                0xFF4A235A.toInt(),
+                0xFF9B4B6B.toInt()
             ),
             null,
             Shader.TileMode.CLAMP
@@ -1675,12 +1675,12 @@ class GameRenderer {
         }
 
         // Flowing chestnut hair
-        bossArmorPaint.color = if (isHit) Color.WHITE else Color.parseColor("#5D4037")
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFF5D4037.toInt()
         tempRect.set(x - r * 0.46f, y - r * 0.85f, x + r * 0.46f, y + r * 0.16f)
         canvas.drawRoundRect(tempRect, 22f, 22f, bossArmorPaint)
 
         // Chic Parisian dress
-        bossCorePaint.color = if (isHit) Color.WHITE else Color.parseColor("#AD1457")
+        bossCorePaint.color = if (isHit) Color.WHITE else 0xFFAD1457.toInt()
         tempPath.reset()
         tempPath.moveTo(x - r * 0.34f, y - r * 0.28f)
         tempPath.lineTo(x + r * 0.34f, y - r * 0.28f)
@@ -1706,12 +1706,12 @@ class GameRenderer {
         for (pickup in state.pickups) {
             val bobY = pickup.y + sin(state.elapsedTime * 5f + pickup.x * 0.02f) * 8f
             val bgColor = when (pickup.kind) {
-                PickupKind.WEAPON_HAMMER -> Color.parseColor("#FF8F00")
-                PickupKind.WEAPON_KATANA -> Color.parseColor("#D81B60")
-                PickupKind.WEAPON_SPEAR -> Color.parseColor("#00ACC1")
-                PickupKind.HEAL -> Color.parseColor("#43A047")
-                PickupKind.SPEED_BOOST -> Color.parseColor("#039BE5")
-                PickupKind.POWER_SURGE -> Color.parseColor("#F4511E")
+                PickupKind.WEAPON_HAMMER -> 0xFFFF8F00.toInt()
+                PickupKind.WEAPON_KATANA -> 0xFFD81B60.toInt()
+                PickupKind.WEAPON_SPEAR -> 0xFF00ACC1.toInt()
+                PickupKind.HEAL -> 0xFF43A047.toInt()
+                PickupKind.SPEED_BOOST -> 0xFF039BE5.toInt()
+                PickupKind.POWER_SURGE -> 0xFFF4511E.toInt()
             }
             bossCorePaint.color = bgColor
             canvas.drawCircle(pickup.x, bobY, pickup.radius, bossCorePaint)
@@ -1730,9 +1730,9 @@ class GameRenderer {
             0f,
             state.groundY,
             intArrayOf(
-                Color.parseColor("#211219"),
-                Color.parseColor("#4E2428"),
-                Color.parseColor("#8A4733")
+                0xFF211219.toInt(),
+                0xFF4E2428.toInt(),
+                0xFF8A4733.toInt()
             ),
             null,
             Shader.TileMode.CLAMP
@@ -1785,9 +1785,9 @@ class GameRenderer {
         // Caramel-gold silk spa tunic
         bossArmorPaint.color = when {
             isHit -> Color.WHITE
-            boss.phase == 3 -> Color.parseColor("#D84315")
-            boss.phase == 2 -> Color.parseColor("#E65100")
-            else -> Color.parseColor("#C67C3B")
+            boss.phase == 3 -> 0xFFD84315.toInt()
+            boss.phase == 2 -> 0xFFE65100.toInt()
+            else -> 0xFFC67C3B.toInt()
         }
         tempPath.reset()
         tempPath.moveTo(x - r * 0.38f, y - r * 0.32f)
@@ -1817,19 +1817,19 @@ class GameRenderer {
         val phase = state.boss.phase
         val colors = when (phase) {
             1 -> intArrayOf(
-                Color.parseColor("#0B0C22"),
-                Color.parseColor("#1D1B4B"),
-                Color.parseColor("#0E4A6B")
+                0xFF0B0C22.toInt(),
+                0xFF1D1B4B.toInt(),
+                0xFF0E4A6B.toInt()
             )
             2 -> intArrayOf(
-                Color.parseColor("#1A080C"),
-                Color.parseColor("#5C1414"),
-                Color.parseColor("#B83B18")
+                0xFF1A080C.toInt(),
+                0xFF5C1414.toInt(),
+                0xFFB83B18.toInt()
             )
             else -> intArrayOf(
-                Color.parseColor("#140B24"),
-                Color.parseColor("#4A2B0E"),
-                Color.parseColor("#C78D1E")
+                0xFF140B24.toInt(),
+                0xFF4A2B0E.toInt(),
+                0xFFC78D1E.toInt()
             )
         }
         skyGradientPaint.shader = LinearGradient(0f, 0f, 0f, state.groundY, colors, null, Shader.TileMode.CLAMP)
@@ -1962,9 +1962,9 @@ class GameRenderer {
         // Armored cosmic body
         bossArmorPaint.color = when {
             isHit -> Color.WHITE
-            boss.phase == 3 -> Color.parseColor("#FFB300")
-            boss.phase == 2 -> Color.parseColor("#C62828")
-            else -> Color.parseColor("#283593")
+            boss.phase == 3 -> 0xFFFFB300.toInt()
+            boss.phase == 2 -> 0xFFC62828.toInt()
+            else -> 0xFF283593.toInt()
         }
         tempPath.reset()
         tempPath.moveTo(x, y - r * 1.10f)
@@ -1980,8 +1980,8 @@ class GameRenderer {
         bossCorePaint.color = when {
             isHit -> Color.WHITE
             boss.phase == 3 -> Color.WHITE
-            boss.phase == 2 -> Color.parseColor("#FFAB00")
-            else -> Color.parseColor("#00E5FF")
+            boss.phase == 2 -> 0xFFFFAB00.toInt()
+            else -> 0xFF00E5FF.toInt()
         }
         canvas.drawCircle(x, y, r * 0.36f, bossCorePaint)
 
@@ -2002,9 +2002,9 @@ class GameRenderer {
             0f,
             state.worldHeight,
             intArrayOf(
-                Color.parseColor("#050712"),
-                Color.parseColor("#0D1229"),
-                Color.parseColor("#140E26")
+                0xFF050712.toInt(),
+                0xFF0D1229.toInt(),
+                0xFF140E26.toInt()
             ),
             null,
             Shader.TileMode.CLAMP
@@ -2053,8 +2053,8 @@ class GameRenderer {
         // Massive Dreadnought hull
         bossArmorPaint.color = when {
             isHit -> Color.WHITE
-            boss.isEnraged -> Color.parseColor("#880E4F")
-            else -> Color.parseColor("#37474F")
+            boss.isEnraged -> 0xFF880E4F.toInt()
+            else -> 0xFF37474F.toInt()
         }
         tempPath.reset()
         tempPath.moveTo(x, y + r * 1.02f)
@@ -2077,9 +2077,9 @@ class GameRenderer {
         // Glowing central bridge / reactor core
         bossCorePaint.color = when {
             isHit -> Color.WHITE
-            isInvincible -> Color.parseColor("#00E5FF")
-            boss.isEnraged -> Color.parseColor("#FFAB00")
-            else -> Color.parseColor("#FF5252")
+            isInvincible -> 0xFF00E5FF.toInt()
+            boss.isEnraged -> 0xFFFFAB00.toInt()
+            else -> 0xFFFF5252.toInt()
         }
         canvas.drawCircle(x, y + r * 0.08f, r * 0.30f, bossCorePaint)
         canvas.drawCircle(x, y + r * 0.08f, r * 0.14f, swissCrossWhitePaint)
@@ -2098,7 +2098,7 @@ class GameRenderer {
             }
             remaining += 1
             val pulse = 1f + 0.12f * sin(state.elapsedTime * 10f)
-            bossCorePaint.color = if (wp.hitFlashTimer > 0f) Color.WHITE else Color.parseColor("#FF1744")
+            bossCorePaint.color = if (wp.hitFlashTimer > 0f) Color.WHITE else 0xFFFF1744.toInt()
             canvas.drawCircle(wx, wy, wp.radius * pulse, bossCorePaint)
             canvas.drawCircle(wx, wy, wp.radius * 0.45f, hanoiLanternGoldPaint)
             canvas.drawCircle(wx, wy, wp.radius * pulse, controlShieldBorderPaint)
@@ -2170,7 +2170,7 @@ class GameRenderer {
             }
 
             // Armored base plate
-            bossArmorPaint.color = if (turret.hitFlashTimer > 0f) Color.WHITE else Color.parseColor("#455A64")
+            bossArmorPaint.color = if (turret.hitFlashTimer > 0f) Color.WHITE else 0xFF455A64.toInt()
             canvas.drawCircle(tx, ty, r, bossArmorPaint)
             canvas.drawCircle(tx, ty, r, bossOutlinePaint)
 
@@ -2178,14 +2178,14 @@ class GameRenderer {
             canvas.save()
             canvas.translate(tx, ty)
             canvas.rotate((180.0 / kotlin.math.PI * turret.angle.toDouble()).toFloat())
-            bossCorePaint.color = if (turret.hitFlashTimer > 0f) Color.WHITE else Color.parseColor("#FF5252")
+            bossCorePaint.color = if (turret.hitFlashTimer > 0f) Color.WHITE else 0xFFFF5252.toInt()
             tempRect.set(0f, -9f, r * 1.25f, 9f)
             canvas.drawRoundRect(tempRect, 4f, 4f, bossCorePaint)
             canvas.drawRoundRect(tempRect, 4f, 4f, bossOutlinePaint)
             canvas.restore()
 
             // Glowing sensor core
-            bossCorePaint.color = if (turret.hitFlashTimer > 0f) Color.WHITE else Color.parseColor("#FFAB00")
+            bossCorePaint.color = if (turret.hitFlashTimer > 0f) Color.WHITE else 0xFFFFAB00.toInt()
             canvas.drawCircle(tx, ty, r * 0.42f, bossCorePaint)
             canvas.drawCircle(tx, ty, r * 0.18f, swissCrossWhitePaint)
 
@@ -2209,7 +2209,7 @@ class GameRenderer {
         val isHit = boss.hitFlashTimer > 0f
 
         // Heavy fortress wall mount behind top boss turret
-        bossArmorPaint.color = Color.parseColor("#263238")
+        bossArmorPaint.color = 0xFF263238.toInt()
         tempRect.set(x - r * 1.65f, y - r * 0.85f, x + r * 1.65f, y + r * 0.30f)
         canvas.drawRoundRect(tempRect, 18f, 18f, bossArmorPaint)
         canvas.drawRoundRect(tempRect, 18f, 18f, bossOutlinePaint)
@@ -2217,9 +2217,9 @@ class GameRenderer {
         // Main armored circular turret housing
         bossArmorPaint.color = when {
             isHit -> Color.WHITE
-            isSealed -> Color.parseColor("#37474F")
-            boss.isEnraged -> Color.parseColor("#880E4F")
-            else -> Color.parseColor("#4A148C")
+            isSealed -> 0xFF37474F.toInt()
+            boss.isEnraged -> 0xFF880E4F.toInt()
+            else -> 0xFF4A148C.toInt()
         }
         canvas.drawCircle(x, y, r, bossArmorPaint)
         canvas.drawCircle(x, y, r, bossOutlinePaint)
@@ -2235,7 +2235,7 @@ class GameRenderer {
             // Armored X-lock plates
             canvas.drawLine(x - r * 0.55f, y - r * 0.55f, x + r * 0.55f, y + r * 0.55f, controlShieldBorderPaint)
             canvas.drawLine(x + r * 0.55f, y - r * 0.55f, x - r * 0.55f, y + r * 0.55f, controlShieldBorderPaint)
-            bossCorePaint.color = Color.parseColor("#00E5FF")
+            bossCorePaint.color = 0xFF00E5FF.toInt()
             canvas.drawCircle(x, y, r * 0.28f, bossCorePaint)
         } else {
             // Unlocked mega-turret: twin heavy barrels tracking player + exposed core
@@ -2243,7 +2243,7 @@ class GameRenderer {
             canvas.save()
             canvas.translate(x, y)
             canvas.rotate((180.0 / kotlin.math.PI * aimAngle).toFloat())
-            bossCorePaint.color = if (isHit) Color.WHITE else Color.parseColor("#FF1744")
+            bossCorePaint.color = if (isHit) Color.WHITE else 0xFFFF1744.toInt()
             tempRect.set(12f, -34f, r * 1.32f, -12f)
             canvas.drawRoundRect(tempRect, 6f, 6f, bossCorePaint)
             canvas.drawRoundRect(tempRect, 6f, 6f, bossOutlinePaint)
@@ -2257,8 +2257,8 @@ class GameRenderer {
 
             bossCorePaint.color = when {
                 isHit -> Color.WHITE
-                boss.isEnraged -> Color.parseColor("#FFAB00")
-                else -> Color.parseColor("#FF5252")
+                boss.isEnraged -> 0xFFFFAB00.toInt()
+                else -> 0xFFFF5252.toInt()
             }
             canvas.drawCircle(x, y, r * 0.36f, bossCorePaint)
             canvas.drawCircle(x, y, r * 0.16f, swissCrossWhitePaint)
@@ -2288,7 +2288,7 @@ class GameRenderer {
             for (i in -2..2) {
                 val fx = x + i * (r * 0.30f)
                 val flicker = sin(state.elapsedTime * 16f + i * 1.4f) * 18f
-                bossCorePaint.color = if (i % 2 == 0) Color.parseColor("#FF3D00") else Color.parseColor("#FFAB00")
+                bossCorePaint.color = if (i % 2 == 0) 0xFFFF3D00.toInt() else 0xFFFFAB00.toInt()
                 tempPath.reset()
                 tempPath.moveTo(fx - 26f, y - r * 0.84f)
                 tempPath.lineTo(fx, y - r * 1.38f + flicker)
@@ -2305,9 +2305,9 @@ class GameRenderer {
         // Giant ears
         val skinColor = when {
             isHit -> Color.WHITE
-            ingolfato -> Color.parseColor("#FFAB91")
-            furious -> Color.parseColor("#FF8A65")
-            else -> Color.parseColor("#FFCC99")
+            ingolfato -> 0xFFFFAB91.toInt()
+            furious -> 0xFFFF8A65.toInt()
+            else -> 0xFFFFCC99.toInt()
         }
         bossArmorPaint.color = skinColor
         canvas.drawCircle(x - r * 0.92f, y + r * 0.05f, r * 0.22f, bossArmorPaint)
@@ -2360,7 +2360,7 @@ class GameRenderer {
             // Angry eyebrows & glaring eyes (blazing laser-red when Furious!)
             val eyeY = y - r * 0.12f
             if (furious) {
-                bossCorePaint.color = Color.parseColor("#FF1744")
+                bossCorePaint.color = 0xFFFF1744.toInt()
                 canvas.drawCircle(x - r * 0.34f, eyeY, 22f, bossCorePaint)
                 canvas.drawCircle(x + r * 0.34f, eyeY, 22f, bossCorePaint)
                 canvas.drawCircle(x - r * 0.34f, eyeY, 10f, hanoiLanternGoldPaint)
@@ -2377,7 +2377,7 @@ class GameRenderer {
             canvas.drawLine(x + r * 0.56f, eyeY - 26f, x + r * 0.14f, eyeY - 12f, bossOutlinePaint)
 
             // Wide yelling mouth
-            bossCorePaint.color = Color.parseColor("#B71C1C")
+            bossCorePaint.color = 0xFFB71C1C.toInt()
             tempRect.set(x - r * 0.38f, y + r * 0.30f, x + r * 0.38f, y + r * 0.68f)
             canvas.drawOval(tempRect, bossCorePaint)
             canvas.drawOval(tempRect, bossOutlinePaint)
@@ -2415,13 +2415,13 @@ class GameRenderer {
         }
 
         // Crisp white corporate shirt torso below head
-        bossArmorPaint.color = if (isHit) Color.WHITE else Color.parseColor("#ECEFF1")
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFFECEFF1.toInt()
         tempRect.set(x - r * 0.78f, y + r * 0.32f, x + r * 0.78f, y + r * 1.15f)
         canvas.drawRoundRect(tempRect, 22f, 22f, bossArmorPaint)
         canvas.drawRoundRect(tempRect, 22f, 22f, bossOutlinePaint)
 
         // Bright red Tech Lead tie (cravatta!)
-        bossCorePaint.color = if (isHit) Color.WHITE else Color.parseColor("#D50000")
+        bossCorePaint.color = if (isHit) Color.WHITE else 0xFFD50000.toInt()
         tempPath.reset()
         tempPath.moveTo(x - 14f, y + r * 0.42f)
         tempPath.lineTo(x + 14f, y + r * 0.42f)
@@ -2438,8 +2438,8 @@ class GameRenderer {
         // Bald head
         bossArmorPaint.color = when {
             isHit -> Color.WHITE
-            isPhase3 -> Color.parseColor("#DCE775")
-            else -> Color.parseColor("#FFCC99")
+            isPhase3 -> 0xFFDCE775.toInt()
+            else -> 0xFFFFCC99.toInt()
         }
         canvas.drawCircle(x, y - r * 0.10f, r * 0.66f, bossArmorPaint)
         canvas.drawCircle(x, y - r * 0.10f, r * 0.66f, bossOutlinePaint)
@@ -2460,7 +2460,7 @@ class GameRenderer {
         canvas.drawCircle(x + r * 0.24f, eyeY, 6f, chanHairPaint)
 
         // Mouth
-        bossCorePaint.color = Color.parseColor("#B71C1C")
+        bossCorePaint.color = 0xFFB71C1C.toInt()
         tempRect.set(x - r * 0.22f, y + r * 0.12f, x + r * 0.22f, y + r * 0.30f)
         canvas.drawOval(tempRect, bossCorePaint)
 
@@ -2520,8 +2520,8 @@ class GameRenderer {
             canvas.drawRoundRect(tempRect, cornerRadius, cornerRadius, barBorderPaint)
         }
 
-        drawOneBar(leftBoss, marginX, Color.parseColor("#E53935"), Color.parseColor("#FF7043"))
-        drawOneBar(rightBoss, marginX + barWidth + gap, Color.parseColor("#8E24AA"), Color.parseColor("#FFAB00"))
+        drawOneBar(leftBoss, marginX, 0xFFE53935.toInt(), 0xFFFF7043.toInt())
+        drawOneBar(rightBoss, marginX + barWidth + gap, 0xFF8E24AA.toInt(), 0xFFFFAB00.toInt())
 
         val currentPhase = kotlin.math.max(leftBoss.phase, rightBoss.phase)
         val statusText = if (multiPhase) {
@@ -2580,14 +2580,14 @@ class GameRenderer {
                 val x = minion.x
                 val y = minion.y
                 canvas.drawCircle(x, y, r * 1.15f, controlAttackBorderPaint)
-                bossArmorPaint.color = if (minion.hitFlashTimer > 0f) Color.WHITE else Color.parseColor("#263238")
+                bossArmorPaint.color = if (minion.hitFlashTimer > 0f) Color.WHITE else 0xFF263238.toInt()
                 canvas.drawCircle(x, y + 6f, r * 0.85f, bossArmorPaint)
-                bossArmorPaint.color = if (minion.hitFlashTimer > 0f) Color.WHITE else Color.parseColor("#FFCC99")
+                bossArmorPaint.color = if (minion.hitFlashTimer > 0f) Color.WHITE else 0xFFFFCC99.toInt()
                 canvas.drawCircle(x, y - 6f, r * 0.52f, bossArmorPaint)
                 // Tiny glasses + glowing code screen
                 canvas.drawRect(x - 11f, y - 10f, x - 2f, y - 3f, swissCrossWhitePaint)
                 canvas.drawRect(x + 2f, y - 10f, x + 11f, y - 3f, swissCrossWhitePaint)
-                bossCorePaint.color = Color.parseColor("#00E676")
+                bossCorePaint.color = 0xFF00E676.toInt()
                 canvas.drawRect(x - 10f, y + 8f, x + 10f, y + 18f, bossCorePaint)
                 continue
             }
@@ -2596,7 +2596,7 @@ class GameRenderer {
             canvas.translate(minion.x, minion.y)
             canvas.rotate((180.0 / kotlin.math.PI * minion.angle.toDouble()).toFloat() + 90f)
 
-            bossArmorPaint.color = if (minion.hitFlashTimer > 0f) Color.WHITE else Color.parseColor("#FF7043")
+            bossArmorPaint.color = if (minion.hitFlashTimer > 0f) Color.WHITE else 0xFFFF7043.toInt()
             tempPath.reset()
             tempPath.moveTo(0f, -r * 1.15f)
             tempPath.lineTo(r * 0.9f, r * 0.85f)

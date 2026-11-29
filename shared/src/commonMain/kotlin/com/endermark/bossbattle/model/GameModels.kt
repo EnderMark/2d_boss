@@ -70,7 +70,7 @@ enum class GameSoundEvent {
     DEFEAT
 }
 
-data class ArenaPickup(
+class ArenaPickup(
     val x: Float,
     val y: Float,
     val radius: Float = 32f,
@@ -78,7 +78,7 @@ data class ArenaPickup(
     var life: Float = 11f
 )
 
-data class MovingPlatform(
+class MovingPlatform(
     var x: Float,
     var y: Float,
     val width: Float,
@@ -88,7 +88,7 @@ data class MovingPlatform(
     val maxX: Float
 )
 
-data class LaserBeam(
+class LaserBeam(
     val isHorizontal: Boolean,
     val position: Float,
     val thickness: Float = 44f,
@@ -100,7 +100,7 @@ data class LaserBeam(
         get() = telegraphTimer <= 0f && activeTimer > 0f
 }
 
-data class MinionShip(
+class MinionShip(
     var x: Float,
     var y: Float,
     var vx: Float = 0f,
@@ -117,7 +117,7 @@ data class MinionShip(
     }
 }
 
-data class BossWeakPoint(
+class BossWeakPoint(
     val id: String,
     val offsetX: Float,
     val offsetY: Float,
@@ -137,7 +137,7 @@ data class BossWeakPoint(
     }
 }
 
-data class ArenaTurret(
+class ArenaTurret(
     val id: Int,
     val x: Float,
     val y: Float,
@@ -159,7 +159,7 @@ data class ArenaTurret(
     }
 }
 
-data class Player(
+class Player(
     var x: Float,
     var y: Float,
     val radius: Float = 36f,
@@ -201,7 +201,7 @@ data class Player(
     }
 }
 
-data class Boss(
+class Boss(
     val name: String = "GUARDIANO D'OMBRA",
     var x: Float,
     var y: Float,
@@ -248,7 +248,7 @@ data class Boss(
     }
 }
 
-data class Projectile(
+class Projectile(
     var x: Float,
     var y: Float,
     var vx: Float,
@@ -266,7 +266,7 @@ data class Projectile(
         get() = kind == ProjectileKind.TV || kind == ProjectileKind.SOFA
 }
 
-data class HitParticle(
+class HitParticle(
     var x: Float,
     var y: Float,
     val vx: Float,
@@ -276,7 +276,7 @@ data class HitParticle(
     val color: Int
 )
 
-data class EngineInternalState(
+class EngineInternalState(
     var targetPlayerX: Float = 500f,
     var moveInput: Int = 0,
     var isFiring: Boolean = false,
@@ -290,7 +290,7 @@ data class EngineInternalState(
     var furiousLaserToggle: Boolean = false
 )
 
-data class FrameInput(
+class FrameInput(
     val targetPlayerX: Float? = null,
     val moveInput: Int? = null,
     val joystickX: Float? = null,
@@ -302,12 +302,12 @@ data class FrameInput(
     val tapOrRestart: Boolean = false
 )
 
-data class StepResult(
+class StepResult(
     val state: GameState,
     val soundEvents: List<GameSoundEvent>
 )
 
-data class GameState(
+class GameState(
     val level: BossLevel,
     val worldWidth: Float,
     val worldHeight: Float,

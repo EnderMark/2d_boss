@@ -19,3 +19,7 @@ kotlin {
         }
     }
 }
+
+tasks.withType<org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrLink>().configureEach {
+    compilerOptions.freeCompilerArgs.add("-Xir-per-module=false")
+}

@@ -22,7 +22,7 @@ enum class ArenaTheme {
     DEEP_SPACE
 }
 
-data class BossLevel(
+class BossLevel(
     val id: Int,
     val title: String,
     val bossName: String,

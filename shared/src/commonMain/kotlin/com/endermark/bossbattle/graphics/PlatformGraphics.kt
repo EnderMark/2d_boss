@@ -43,8 +43,8 @@ class RectF(
 }
 
 sealed class PathOp {
-    data class MoveTo(val x: Float, val y: Float) : PathOp()
-    data class LineTo(val x: Float, val y: Float) : PathOp()
+    class MoveTo(val x: Float, val y: Float) : PathOp()
+    class LineTo(val x: Float, val y: Float) : PathOp()
     data object Close : PathOp()
 }
 

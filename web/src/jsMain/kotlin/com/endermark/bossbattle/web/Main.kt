@@ -40,10 +40,35 @@ private fun initApp() {
     var lastTimeMs = 0.0
     var muted = false
 
-    val activePointers = mutableMapOf<Int, Pair<Float, Float>>()
+    class PointerEntry(val id: Int, var x: Float, var y: Float)
+    val activePointers = ArrayList<PointerEntry>()
     var joyPointerId: Int? = null
     var firePointerId: Int? = null
-    val keysDown = mutableSetOf<String>()
+    val keysDown = ArrayList<String>()
+
+    fun findPointer(id: Int): PointerEntry? {
+        for (i in 0 until activePointers.size) {
+            val p = activePointers[i]
+            if (p.id == id) return p
+        }
+        return null
+    }
+
+    fun upsertPointer(id: Int, x: Float, y: Float) {
+        val existing = findPointer(id)
+        if (existing != null) {
+            existing.x = x
+            existing.y = y
+        } else {
+            activePointers.add(PointerEntry(id, x, y))
+        }
+    }
+
+    fun removePointer(id: Int) {
+        for (i in activePointers.size - 1 downTo 0) {
+            if (activePointers[i].id == id) activePointers.removeAt(i)
+        }
+    }
 
     fun resizeCanvas() {
         val dpr = window.devicePixelRatio.coerceIn(1.0, 2.0)
@@ -53,7 +78,9 @@ private fun initApp() {
     resizeCanvas()
     window.addEventListener("resize", { resizeCanvas() })
 
-    fun toWorld(clientX: Double, clientY: Double): Pair<Float, Float> {
+    var worldX = 0f
+    var worldY = 0f
+    fun computeWorld(clientX: Double, clientY: Double) {
         val dpr = window.devicePixelRatio.coerceIn(1.0, 2.0)
         val cx = clientX * dpr
         val cy = clientY * dpr
@@ -62,7 +89,8 @@ private fun initApp() {
         val scale = min(canvas.width / w, canvas.height / h)
         val offsetX = (canvas.width - w * scale) / 2.0
         val offsetY = (canvas.height - h * scale) / 2.0
-        return ((cx - offsetX) / scale).toFloat() to ((cy - offsetY) / scale).toFloat()
+        worldX = ((cx - offsetX) / scale).toFloat()
+        worldY = ((cy - offsetY) / scale).toFloat()
     }
 
     fun applyInputs() {
@@ -77,11 +105,11 @@ private fun initApp() {
                 val leftRect = renderer.leftButtonRect(lvl.hasShield)
                 val rightRect = renderer.rightButtonRect(lvl.hasShield)
                 val shieldRect = renderer.shieldButtonRect()
-                for ((_, pos) in activePointers) {
-                    val (wx, wy) = pos
-                    if (leftRect.contains(wx, wy)) dir -= 1
-                    if (rightRect.contains(wx, wy)) dir += 1
-                    if (lvl.hasShield && shieldRect.contains(wx, wy)) blocking = true
+                for (i in 0 until activePointers.size) {
+                    val p = activePointers[i]
+                    if (leftRect.contains(p.x, p.y)) dir -= 1
+                    if (rightRect.contains(p.x, p.y)) dir += 1
+                    if (lvl.hasShield && shieldRect.contains(p.x, p.y)) blocking = true
                 }
                 eng.setMoveInput(dir.coerceIn(-1, 1))
                 eng.setBlocking(blocking)
@@ -93,10 +121,10 @@ private fun initApp() {
                 if (keysDown.contains("ArrowRight") || keysDown.contains("KeyD")) jx += 1f
                 if (keysDown.contains("ArrowUp") || keysDown.contains("KeyW")) jy -= 1f
                 if (keysDown.contains("ArrowDown") || keysDown.contains("KeyS")) jy += 1f
-                val jp = joyPointerId?.let { activePointers[it] }
+                val jp = joyPointerId?.let { findPointer(it) }
                 if (jp != null) {
-                    jx = (jp.first - renderer.padCenterX()) / renderer.padRadius()
-                    jy = (jp.second - renderer.padCenterY()) / renderer.padRadius()
+                    jx = (jp.x - renderer.padCenterX()) / renderer.padRadius()
+                    jy = (jp.y - renderer.padCenterY()) / renderer.padRadius()
                 }
                 eng.setJoystickInput(jx, jy)
                 val firing = firePointerId != null ||
@@ -178,7 +206,9 @@ private fun initApp() {
         pe.preventDefault()
         sound.unlock()
         val eng = engine ?: return@addEventListener
-        val (wx, wy) = toWorld(pe.clientX.toDouble(), pe.clientY.toDouble())
+        computeWorld(pe.clientX.toDouble(), pe.clientY.toDouble())
+        val wx = worldX
+        val wy = worldY
         if (eng.state.status != GameStatus.PLAYING) {
             if (renderer.isMenuButtonHit(wx, wy, eng.state)) {
                 returnToMenu()
@@ -187,7 +217,7 @@ private fun initApp() {
             }
             return@addEventListener
         }
-        activePointers[pe.pointerId] = wx to wy
+        upsertPointer(pe.pointerId, wx, wy)
         when (eng.level.mode) {
             BattleMode.SHOOTER -> eng.setPlayerTargetX(wx)
             BattleMode.MELEE_PLATFORMER -> {
@@ -207,11 +237,13 @@ private fun initApp() {
 
     canvas.addEventListener("pointermove", { ev ->
         val pe = ev as PointerEvent
-        if (!activePointers.containsKey(pe.pointerId)) return@addEventListener
+        if (findPointer(pe.pointerId) == null) return@addEventListener
         pe.preventDefault()
         val eng = engine ?: return@addEventListener
-        val (wx, wy) = toWorld(pe.clientX.toDouble(), pe.clientY.toDouble())
-        activePointers[pe.pointerId] = wx to wy
+        computeWorld(pe.clientX.toDouble(), pe.clientY.toDouble())
+        val wx = worldX
+        val wy = worldY
+        upsertPointer(pe.pointerId, wx, wy)
         if (eng.level.mode == BattleMode.SHOOTER) {
             eng.setPlayerTargetX(wx)
         }
@@ -220,7 +252,7 @@ private fun initApp() {
 
     val releasePointer: (org.w3c.dom.events.Event) -> Unit = { ev ->
         val pe = ev as PointerEvent
-        activePointers.remove(pe.pointerId)
+        removePointer(pe.pointerId)
         if (joyPointerId == pe.pointerId) joyPointerId = null
         if (firePointerId == pe.pointerId) firePointerId = null
         applyInputs()
@@ -235,15 +267,16 @@ private fun initApp() {
             returnToMenu()
             return@addEventListener
         }
-        if (ke.code in setOf("ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space")) {
-            ke.preventDefault()
+        when (ke.code) {
+            "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space" -> ke.preventDefault()
         }
         sound.unlock()
         if (eng.state.status != GameStatus.PLAYING) {
             if (ke.code == "Space" || ke.code == "Enter") eng.handleTapOrRestart()
             return@addEventListener
         }
-        val firstPress = keysDown.add(ke.code)
+        val firstPress = !keysDown.contains(ke.code)
+        if (firstPress) keysDown.add(ke.code)
         if (firstPress && eng.level.mode == BattleMode.MELEE_PLATFORMER) {
             if (ke.code == "Space" || ke.code == "ArrowUp" || ke.code == "KeyW") eng.triggerJump()
             if (ke.code == "KeyZ" || ke.code == "KeyJ" || ke.code == "Enter") eng.triggerMeleeAttack()

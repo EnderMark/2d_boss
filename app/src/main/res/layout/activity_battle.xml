@@ -56,7 +56,7 @@
             android:layout_marginTop="6dp"
             android:max="100" />
 
-        <androidx.appcompat.widget.SwitchCompat
+        <Switch
             android:id="@+id/battleMusicSwitch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -65,7 +65,7 @@
             android:textColor="#CFD8DC"
             android:textSize="14sp" />
 
-        <androidx.appcompat.widget.SwitchCompat
+        <Switch
             android:id="@+id/battleSfxSwitch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

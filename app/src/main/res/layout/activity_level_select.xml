@@ -70,7 +70,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <androidx.appcompat.widget.SwitchCompat
+            <Switch
                 android:id="@+id/musicSwitch"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -79,7 +79,7 @@
                 android:textColor="#CFD8DC"
                 android:textSize="14sp" />
 
-            <androidx.appcompat.widget.SwitchCompat
+            <Switch
                 android:id="@+id/sfxSwitch"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"

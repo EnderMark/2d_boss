@@ -1,27 +1,27 @@
 package com.endermark.bossbattle.ui
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SwitchCompat
 import com.endermark.bossbattle.R
 import com.endermark.bossbattle.audio.AudioSettings
 import com.endermark.bossbattle.model.BossLevel
 import com.endermark.bossbattle.model.LevelCatalog
 import kotlin.math.roundToInt
 
-class LevelSelectActivity : AppCompatActivity() {
+class LevelSelectActivity : Activity() {
 
     private lateinit var audioSettings: AudioSettings
     private lateinit var volumeLabel: TextView
     private lateinit var volumeSeekBar: SeekBar
-    private lateinit var musicSwitch: SwitchCompat
-    private lateinit var sfxSwitch: SwitchCompat
+    private lateinit var musicSwitch: Switch
+    private lateinit var sfxSwitch: Switch
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

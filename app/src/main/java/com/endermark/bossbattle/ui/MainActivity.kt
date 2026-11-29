@@ -1,31 +1,31 @@
 package com.endermark.bossbattle.ui
 
+import android.app.Activity
+import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SwitchCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.endermark.bossbattle.R
 import com.endermark.bossbattle.audio.AudioSettings
 import com.endermark.bossbattle.model.LevelCatalog
 import kotlin.math.roundToInt
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
 
     private lateinit var gameSurfaceView: GameSurfaceView
     private lateinit var audioSettings: AudioSettings
     private lateinit var audioPanel: LinearLayout
     private lateinit var volumeLabel: TextView
     private lateinit var volumeSeekBar: SeekBar
-    private lateinit var musicSwitch: SwitchCompat
-    private lateinit var sfxSwitch: SwitchCompat
+    private lateinit var musicSwitch: Switch
+    private lateinit var sfxSwitch: Switch
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,7 +34,9 @@ class MainActivity : AppCompatActivity() {
         val selectedLevel = LevelCatalog.findById(levelId)
         audioSettings = AudioSettings(this)
 
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        }
         setContentView(R.layout.activity_battle)
 
         gameSurfaceView = GameSurfaceView(
@@ -129,11 +131,24 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    @Suppress("DEPRECATION")
     private fun hideSystemBars() {
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.systemBars())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.let { controller ->
+                controller.systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsets.Type.systemBars())
+            }
+        } else {
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+        }
     }
 
     companion object {
