@@ -96,6 +96,10 @@ class GameSurfaceView(
                         }
                     }
                 }
+            } else if (engine.state.isIntroDialogActive) {
+                if (action == MotionEvent.ACTION_DOWN) {
+                    engine.state.introDialogTimer = 0f
+                }
             } else if (level.mode == BattleMode.SHOOTER) {
                 when (action) {
                     MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {

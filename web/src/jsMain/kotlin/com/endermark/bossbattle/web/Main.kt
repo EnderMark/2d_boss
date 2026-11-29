@@ -219,6 +219,10 @@ private fun initApp() {
             }
             return@addEventListener
         }
+        if (eng.state.isIntroDialogActive) {
+            eng.state.introDialogTimer = 0f
+            return@addEventListener
+        }
         upsertPointer(pe.pointerId, wx, wy)
         when (eng.level.mode) {
             BattleMode.SHOOTER -> eng.setPlayerTargetX(wx)
