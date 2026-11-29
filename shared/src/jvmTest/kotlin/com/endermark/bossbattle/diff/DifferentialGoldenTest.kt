@@ -1,0 +1,272 @@
+package com.endermark.bossbattle.diff
+
+import com.endermark.bossbattle.engine.BossBattleEngine
+import com.endermark.bossbattle.graphics.Canvas
+import com.endermark.bossbattle.graphics.LinearGradient
+import com.endermark.bossbattle.graphics.Paint
+import com.endermark.bossbattle.graphics.Path
+import com.endermark.bossbattle.graphics.PathOp
+import com.endermark.bossbattle.graphics.RectF
+import com.endermark.bossbattle.model.BattleMode
+import com.endermark.bossbattle.model.Boss
+import com.endermark.bossbattle.model.GameSoundEvent
+import com.endermark.bossbattle.model.GameState
+import com.endermark.bossbattle.model.LevelCatalog
+import com.endermark.bossbattle.ui.GameRenderer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.security.MessageDigest
+import kotlin.math.cos
+import kotlin.math.sin
+
+class DifferentialGoldenTest {
+
+    private class RecordingCanvas(
+        override val width: Int = 1000,
+        override val height: Int = 1600
+    ) : Canvas {
+        private val md = MessageDigest.getInstance("SHA-256")
+        var opCount: Int = 0
+            private set
+
+        private fun record(s: String) {
+            opCount += 1
+            md.update(s.toByteArray())
+            md.update('\n'.code.toByte())
+        }
+
+        private fun paintSig(p: Paint): String {
+            val sh = p.shader
+            val shSig = if (sh is LinearGradient) {
+                "LG(${sh.x0.toBits()},${sh.y0.toBits()},${sh.x1.toBits()},${sh.y1.toBits()},${sh.colors.joinToString(",")})"
+            } else {
+                "N"
+            }
+            return "${p.color}|${p.style.ordinal}|${p.strokeWidth.toBits()}|${p.strokeCap.ordinal}|${p.textSize.toBits()}|${p.textAlign.ordinal}|${p.isFakeBoldText}|$shSig"
+        }
+
+        override fun save() = record("S")
+        override fun restore() = record("R")
+        override fun translate(dx: Float, dy: Float) = record("T:${dx.toBits()},${dy.toBits()}")
+        override fun scale(sx: Float, sy: Float) = record("SC:${sx.toBits()},${sy.toBits()}")
+        override fun rotate(degrees: Float) = record("RO:${degrees.toBits()}")
+
+        override fun drawRect(left: Float, top: Float, right: Float, bottom: Float, paint: Paint) =
+            record("DR:${left.toBits()},${top.toBits()},${right.toBits()},${bottom.toBits()}|${paintSig(paint)}")
+
+        override fun drawRoundRect(rect: RectF, rx: Float, ry: Float, paint: Paint) =
+            record("DRR:${rect.left.toBits()},${rect.top.toBits()},${rect.right.toBits()},${rect.bottom.toBits()},${rx.toBits()},${ry.toBits()}|${paintSig(paint)}")
+
+        override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) =
+            record("DC:${cx.toBits()},${cy.toBits()},${radius.toBits()}|${paintSig(paint)}")
+
+        override fun drawOval(oval: RectF, paint: Paint) =
+            record("DO:${oval.left.toBits()},${oval.top.toBits()},${oval.right.toBits()},${oval.bottom.toBits()}|${paintSig(paint)}")
+
+        override fun drawArc(oval: RectF, startAngle: Float, sweepAngle: Float, useCenter: Boolean, paint: Paint) =
+            record("DA:${oval.left.toBits()},${oval.top.toBits()},${oval.right.toBits()},${oval.bottom.toBits()},${startAngle.toBits()},${sweepAngle.toBits()},$useCenter|${paintSig(paint)}")
+
+        override fun drawLine(startX: Float, startY: Float, stopX: Float, stopY: Float, paint: Paint) =
+            record("DL:${startX.toBits()},${startY.toBits()},${stopX.toBits()},${stopY.toBits()}|${paintSig(paint)}")
+
+        override fun drawPath(path: Path, paint: Paint) {
+            val sb = StringBuilder("DP:")
+            for (op in path.ops) {
+                when (op) {
+                    is PathOp.MoveTo -> sb.append("M${op.x.toBits()},${op.y.toBits()};")
+                    is PathOp.LineTo -> sb.append("L${op.x.toBits()},${op.y.toBits()};")
+                    PathOp.Close -> sb.append("C;")
+                }
+            }
+            sb.append('|').append(paintSig(paint))
+            record(sb.toString())
+        }
+
+        override fun drawText(text: String, x: Float, y: Float, paint: Paint) =
+            record("DT:$text|${x.toBits()},${y.toBits()}|${paintSig(paint)}")
+
+        fun digestHex(): String = md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun serializeBoss(b: Boss?): String {
+        if (b == null) return "null"
+        return "${b.name}|${b.x.toBits()}|${b.y.toBits()}|${b.hp}|${b.armor}|${b.phase}|${b.stunTimer.toBits()}|${b.velocityX.toBits()}|${b.attackCooldown.toBits()}|${b.action.ordinal}|${b.vanishTimer.toBits()}|${b.hitsSinceVanish}"
+    }
+
+    private fun serializeState(state: GameState, sounds: List<GameSoundEvent>): String {
+        val sb = StringBuilder()
+        val p = state.player
+        sb.append("ST:${state.status.ordinal}|T:${state.elapsedTime.toBits()}|PF:${state.phaseFlashTimer.toBits()}|")
+        sb.append("P:${p.x.toBits()},${p.y.toBits()},${p.vx.toBits()},${p.vy.toBits()},${p.angle.toBits()},${p.hp},${p.facingDir},${p.jumpsRemaining},${p.weapon.ordinal},${p.isBlocking}|")
+        sb.append("B:${serializeBoss(state.boss)}|")
+        sb.append("B2:${serializeBoss(state.secondaryBoss)}|")
+        sb.append("GL:${state.lolloTvHit},${state.lolloSofaHit},${state.lolloIngolfatoTimer.toBits()}|")
+        sb.append("PR:${state.projectiles.size}:")
+        for (pr in state.projectiles) {
+            sb.append("${pr.kind.ordinal},${pr.fromPlayer},${pr.x.toBits()},${pr.y.toBits()},${pr.vx.toBits()},${pr.vy.toBits()};")
+        }
+        sb.append("|MN:${state.minions.size}:")
+        for (m in state.minions) {
+            sb.append("${m.hp},${m.x.toBits()},${m.y.toBits()};")
+        }
+        sb.append("|WP:${state.weakPoints.joinToString(",") { "${it.id}:${it.hp}" }}")
+        sb.append("|TU:${state.turrets.joinToString(",") { "${it.id}:${it.hp}" }}")
+        sb.append("|LA:${state.lasers.size}:${state.lasers.joinToString(",") { "${it.isHorizontal}:${it.position.toBits()}:${it.telegraphTimer.toBits()}:${it.activeTimer.toBits()}" }}")
+        sb.append("|PL:${state.platforms.joinToString(",") { "${it.x.toBits()}:${it.vx.toBits()}" }}")
+        sb.append("|PK:${state.pickups.size}:${state.pickups.joinToString(",") { "${it.kind.ordinal}:${it.x.toBits()}" }}")
+        sb.append("|PT:${state.particles.size}")
+        sb.append("|SND:${sounds.joinToString(",") { it.ordinal.toString() }}")
+        return sb.toString()
+    }
+
+    private fun sha256(text: String): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        return md.digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun runAllLevelsDigest(): Pair<Map<Int, String>, Long> {
+        val renderer = GameRenderer()
+        val results = linkedMapOf<Int, String>()
+        val checkpoints = setOf(1, 60, 180, 360, 600)
+        val dt = 1f / 60f
+        val startNs = System.nanoTime()
+
+        for (level in LevelCatalog.levels) {
+            val engine = BossBattleEngine(level = level)
+            engine.startGame()
+            val levelLog = StringBuilder()
+
+            for (frame in 1..600) {
+                when (level.mode) {
+                    BattleMode.SHOOTER -> {
+                        val targetX = 500f + sin(frame * 0.07f) * 360f
+                        engine.setPlayerTargetX(targetX)
+                    }
+                    BattleMode.MELEE_PLATFORMER -> {
+                        val move = when ((frame / 45) % 3) {
+                            0 -> 1
+                            1 -> -1
+                            else -> 0
+                        }
+                        engine.setMoveInput(move)
+                        engine.setBlocking(level.hasShield && (frame % 90 in 30..45))
+                        if (frame % 50 == 10 || frame % 50 == 22) engine.triggerJump()
+                        if (frame % 18 == 0) engine.triggerMeleeAttack()
+                    }
+                    BattleMode.FREE_FLIGHT_SHOOTER -> {
+                        val a = frame * 0.05f
+                        engine.setJoystickInput(cos(a), sin(a))
+                        engine.setFiring(frame % 4 != 0)
+                    }
+                }
+
+                engine.update(dt)
+                val sounds = engine.drainSoundEvents()
+                if (frame in checkpoints) {
+                    levelLog.append("F$frame=").append(sha256(serializeState(engine.state, sounds))).append(';')
+                }
+                if (frame == 1 || frame == 180) {
+                    val rec = RecordingCanvas()
+                    renderer.render(rec, engine.state)
+                    levelLog.append("R$frame=").append(rec.digestHex()).append(';')
+                }
+            }
+            results[level.id] = sha256(levelLog.toString())
+        }
+
+        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+        return results to elapsedMs
+    }
+
+    @Test
+    fun allTwentyTwoLevelsMatchBitExactGoldenBaseline() {
+        val (actual, elapsedMs) = runAllLevelsDigest()
+        println("DifferentialGoldenTest: 22 levels x 600 frames + 44 renders completed in ${elapsedMs}ms")
+
+        val goldenFile = File("src/jvmTest/resources/golden_baseline.txt")
+        if (System.getenv("UPDATE_GOLDEN") == "1") {
+            goldenFile.parentFile.mkdirs()
+            goldenFile.writeText(actual.entries.joinToString("\n") { "${it.key}=${it.value}" } + "\n")
+            println("Updated golden baseline at ${goldenFile.absolutePath}")
+            return
+        }
+
+        assertTrue("Golden baseline file missing at ${goldenFile.absolutePath}", goldenFile.exists())
+        val expected = goldenFile.readLines()
+            .filter { it.isNotBlank() }
+            .associate { line ->
+                val (k, v) = line.split("=")
+                k.toInt() to v
+            }
+
+        assertEquals("Level count mismatch vs golden baseline", expected.size, actual.size)
+        for ((id, expHash) in expected) {
+            assertEquals("Behavioral drift detected on Level $id!", expHash, actual[id])
+        }
+    }
+
+    @Test
+    fun functionalCoreStepMatchesGoldenBaselineBitForBit() {
+        val renderer = GameRenderer()
+        val checkpoints = setOf(1, 60, 180, 360, 600)
+        val dt = 1f / 60f
+        val goldenFile = File("src/jvmTest/resources/golden_baseline.txt")
+        assertTrue("Golden baseline missing", goldenFile.exists())
+        val expected = goldenFile.readLines()
+            .filter { it.isNotBlank() }
+            .associate { line ->
+                val (k, v) = line.split("=")
+                k.toInt() to v
+            }
+
+        for (level in LevelCatalog.levels) {
+            var state = com.endermark.bossbattle.engine.GameCore.start(
+                com.endermark.bossbattle.engine.GameCore.initialState(level = level)
+            )
+            val levelLog = StringBuilder()
+
+            for (frame in 1..600) {
+                val input = when (level.mode) {
+                    BattleMode.SHOOTER -> com.endermark.bossbattle.model.FrameInput(
+                        targetPlayerX = 500f + sin(frame * 0.07f) * 360f
+                    )
+                    BattleMode.MELEE_PLATFORMER -> com.endermark.bossbattle.model.FrameInput(
+                        moveInput = when ((frame / 45) % 3) {
+                            0 -> 1
+                            1 -> -1
+                            else -> 0
+                        },
+                        blocking = level.hasShield && (frame % 90 in 30..45),
+                        jumpPressed = frame % 50 == 10 || frame % 50 == 22,
+                        attackPressed = frame % 18 == 0
+                    )
+                    BattleMode.FREE_FLIGHT_SHOOTER -> {
+                        val a = frame * 0.05f
+                        com.endermark.bossbattle.model.FrameInput(
+                            joystickX = cos(a),
+                            joystickY = sin(a),
+                            firing = frame % 4 != 0
+                        )
+                    }
+                }
+                val result = com.endermark.bossbattle.engine.GameCore.step(state, input, dt)
+                state = result.state
+                if (frame in checkpoints) {
+                    levelLog.append("F$frame=").append(sha256(serializeState(state, result.soundEvents))).append(';')
+                }
+                if (frame == 1 || frame == 180) {
+                    val rec = RecordingCanvas()
+                    renderer.render(rec, state)
+                    levelLog.append("R$frame=").append(rec.digestHex()).append(';')
+                }
+            }
+            assertEquals(
+                "GameCore.step diverged from golden baseline on Level ${level.id}!",
+                expected[level.id],
+                sha256(levelLog.toString())
+            )
+        }
+    }
+}

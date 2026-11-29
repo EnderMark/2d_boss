@@ -171,11 +171,21 @@ class HtmlCanvasAdapter(
         }
     }
 
+    private var lastArgb: Int = 0
+    private var lastCss: String = "rgba(0,0,0,0)"
+
     private fun argbToCss(argb: Int): String {
+        if (argb == lastArgb) return lastCss
         val a = ((argb ushr 24) and 0xFF) / 255.0
         val r = (argb ushr 16) and 0xFF
         val g = (argb ushr 8) and 0xFF
         val b = argb and 0xFF
-        return "rgba($r,$g,$b,$a)"
+        lastArgb = argb
+        lastCss = "rgba($r,$g,$b,$a)"
+        return lastCss
+    }
+
+    companion object {
+        private const val DEG_TO_RAD = PI / 180.0
     }
 }

@@ -34,21 +34,40 @@ import kotlin.math.sin
 class BossBattleEngine(
     val level: BossLevel = LevelCatalog.LEVEL_1,
     worldWidth: Float = DEFAULT_WORLD_WIDTH,
-    worldHeight: Float = DEFAULT_WORLD_HEIGHT
+    worldHeight: Float = DEFAULT_WORLD_HEIGHT,
+    initialState: GameState? = null
 ) {
-    val state: GameState = createInitialState(level, worldWidth, worldHeight)
+    val state: GameState = initialState ?: createInitialState(level, worldWidth, worldHeight)
 
-    private var targetPlayerX: Float = worldWidth / 2f
-    private var moveInput: Int = 0
-    private var isFiring: Boolean = false
-    private var minionSpawnTimer: Float = MINION_FIRST_SPAWN_DELAY
-    private var nextMeleeBossAttackIsCharge: Boolean = false
-    private var complaintIndex: Int = 0
-    private var pickupSpawnTimer: Float = PICKUP_FIRST_SPAWN_DELAY
-    private var pickupSequenceIndex: Int = 0
-    private var giantLolloAttackIndex: Int = 0
-    private var furiousLaserTimer: Float = FURIOUS_LASER_FIRST_DELAY
-    private var furiousLaserToggle: Boolean = false
+    private var targetPlayerX: Float
+        get() = state.internal.targetPlayerX
+        set(v) { state.internal.targetPlayerX = v }
+    
+    
+    private var minionSpawnTimer: Float
+        get() = state.internal.minionSpawnTimer
+        set(v) { state.internal.minionSpawnTimer = v }
+    private var nextMeleeBossAttackIsCharge: Boolean
+        get() = state.internal.nextMeleeBossAttackIsCharge
+        set(v) { state.internal.nextMeleeBossAttackIsCharge = v }
+    private var complaintIndex: Int
+        get() = state.internal.complaintIndex
+        set(v) { state.internal.complaintIndex = v }
+    private var pickupSpawnTimer: Float
+        get() = state.internal.pickupSpawnTimer
+        set(v) { state.internal.pickupSpawnTimer = v }
+    private var pickupSequenceIndex: Int
+        get() = state.internal.pickupSequenceIndex
+        set(v) { state.internal.pickupSequenceIndex = v }
+    private var giantLolloAttackIndex: Int
+        get() = state.internal.giantLolloAttackIndex
+        set(v) { state.internal.giantLolloAttackIndex = v }
+    private var furiousLaserTimer: Float
+        get() = state.internal.furiousLaserTimer
+        set(v) { state.internal.furiousLaserTimer = v }
+    private var furiousLaserToggle: Boolean
+        get() = state.internal.furiousLaserToggle
+        set(v) { state.internal.furiousLaserToggle = v }
     private val pendingSoundEvents: MutableList<GameSoundEvent> = mutableListOf()
 
     fun drainSoundEvents(): List<GameSoundEvent> {
@@ -84,7 +103,7 @@ class BossBattleEngine(
     }
 
     fun setMoveInput(direction: Int) {
-        moveInput = direction.coerceIn(-1, 1)
+        state.internal.moveInput = direction.coerceIn(-1, 1)
     }
 
     fun setJoystickInput(dx: Float, dy: Float) {
@@ -99,7 +118,7 @@ class BossBattleEngine(
     }
 
     fun setFiring(firing: Boolean) {
-        isFiring = firing
+        state.internal.isFiring = firing
     }
 
     fun setBlocking(blocking: Boolean) {
@@ -206,8 +225,8 @@ class BossBattleEngine(
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
         pendingSoundEvents.clear()
-        moveInput = 0
-        isFiring = false
+        state.internal.moveInput = 0
+        state.internal.isFiring = false
         minionSpawnTimer = MINION_FIRST_SPAWN_DELAY
         nextMeleeBossAttackIsCharge = false
         complaintIndex = 0
@@ -450,7 +469,7 @@ class BossBattleEngine(
         if (player.fireCooldown > 0f) {
             player.fireCooldown = max(0f, player.fireCooldown - dt)
         }
-        if (isFiring && player.fireCooldown <= 0f) {
+        if (state.internal.isFiring && player.fireCooldown <= 0f) {
             emitSound(GameSoundEvent.PLAYER_SHOT)
             val cosA = cos(player.angle.toDouble()).toFloat()
             val sinA = sin(player.angle.toDouble()).toFloat()
@@ -1142,9 +1161,9 @@ class BossBattleEngine(
         val player = state.player
         val shieldFactor = if (player.isBlocking) SHIELD_MOVE_MULTIPLIER else 1f
         val speedFactor = if (player.hasSpeedBoost) SPEED_BOOST_MULTIPLIER else 1f
-        player.vx = moveInput * PLATFORMER_MOVE_SPEED * shieldFactor * speedFactor
-        if (moveInput != 0) {
-            player.facingDir = moveInput
+        player.vx = state.internal.moveInput * PLATFORMER_MOVE_SPEED * shieldFactor * speedFactor
+        if (state.internal.moveInput != 0) {
+            player.facingDir = state.internal.moveInput
         }
 
         val prevBottom = player.y + player.radius
@@ -1290,26 +1309,9 @@ class BossBattleEngine(
                 }
                 nextMeleeBossAttackIsCharge = !nextMeleeBossAttackIsCharge
             }
-            ArenaTheme.ZURICH_TAX -> {
-                emitSound(GameSoundEvent.BOSS_ATTACK)
-                if (nextMeleeBossAttackIsCharge) {
-                    spawnAlessioWeirdToothAttack()
-                } else {
-                    spawnAlessioTaxAttack()
-                }
-                nextMeleeBossAttackIsCharge = !nextMeleeBossAttackIsCharge
-            }
             ArenaTheme.PARIS -> {
                 emitSound(GameSoundEvent.BOSS_ATTACK)
                 spawnLouiseSeductionAttack()
-            }
-            ArenaTheme.UBS_ALPS -> {
-                emitSound(GameSoundEvent.BOSS_ATTACK)
-                spawnDaisyScreamAttack()
-            }
-            ArenaTheme.GYM_DEV -> {
-                emitSound(GameSoundEvent.BOSS_ATTACK)
-                spawnAndreaRiceAndDevAttack()
             }
             ArenaTheme.GOOGLE_ZURICH -> {
                 spawnMarcoPorscheAttack()
@@ -1584,12 +1586,6 @@ class BossBattleEngine(
                             boss.x += boss.facingDir * speed * 0.7f * dt
                         }
                     }
-                    // Andrea Dattero: approaches aggressively for grappling!
-                    ArenaTheme.GYM_DEV -> {
-                        if (abs(dx) > boss.radius + player.radius + 10f) {
-                            boss.x += boss.facingDir * speed * 1.15f * dt
-                        }
-                    }
                     else -> {
                         if (abs(dx) > boss.radius + player.radius + 55f) {
                             boss.x += boss.facingDir * speed * dt
@@ -1627,21 +1623,9 @@ class BossBattleEngine(
                             emitSound(GameSoundEvent.BOSS_ATTACK)
                             spawnIvanoneDroneAttack()
                         }
-                        ArenaTheme.ZURICH_TAX -> {
-                            emitSound(GameSoundEvent.BOSS_ATTACK)
-                            spawnAlessioTaxAttack()
-                        }
                         ArenaTheme.PARIS -> {
                             emitSound(GameSoundEvent.BOSS_ATTACK)
                             spawnLouiseSeductionAttack()
-                        }
-                        ArenaTheme.UBS_ALPS -> {
-                            emitSound(GameSoundEvent.BOSS_ATTACK)
-                            spawnDaisyScreamAttack()
-                        }
-                        ArenaTheme.GYM_DEV -> {
-                            emitSound(GameSoundEvent.BOSS_ATTACK)
-                            spawnAndreaRiceAndDevAttack()
                         }
                         ArenaTheme.GOOGLE_ZURICH -> spawnMarcoPorscheAttack()
                         ArenaTheme.HANOI_SPA -> {
@@ -1676,16 +1660,6 @@ class BossBattleEngine(
                             spawnIvanoneCameraAttack()
                             triggerBossVanish()
                         }
-                        ArenaTheme.ZURICH_TAX -> {
-                            emitSound(GameSoundEvent.BOSS_ATTACK)
-                            spawnAlessioWeirdToothAttack()
-                            boss.action = BossAction.PATROL
-                            boss.attackCooldown = if (boss.isEnraged) {
-                                level.bossEnragedAttackInterval
-                            } else {
-                                level.bossAttackInterval
-                            }
-                        }
                         ArenaTheme.PARIS -> {
                             emitSound(GameSoundEvent.BOSS_CHARGE)
                             spawnLouiseTeaseHeart()
@@ -1709,14 +1683,12 @@ class BossBattleEngine(
                 val baseCharge = when (level.arenaTheme) {
                     ArenaTheme.HANOI -> CHAN_CHARGE_SPEED
                     ArenaTheme.PARIS -> LOUISE_EVADE_SPEED
-                    ArenaTheme.GYM_DEV -> ANDREA_GRAPPLE_SPEED
                     ArenaTheme.GOOGLE_ZURICH -> MARCO_PORSCHE_SPEED
                     else -> BOSS_CHARGE_SPEED
                 }
                 val enragedCharge = when (level.arenaTheme) {
                     ArenaTheme.HANOI -> CHAN_ENRAGED_CHARGE_SPEED
                     ArenaTheme.PARIS -> LOUISE_ENRAGED_EVADE_SPEED
-                    ArenaTheme.GYM_DEV -> ANDREA_ENRAGED_GRAPPLE_SPEED
                     ArenaTheme.GOOGLE_ZURICH -> MARCO_ENRAGED_PORSCHE_SPEED
                     else -> BOSS_ENRAGED_CHARGE_SPEED
                 }
@@ -2465,60 +2437,6 @@ class BossBattleEngine(
         }
     }
 
-    private fun spawnAlessioTaxAttack() {
-        val boss = state.boss
-        val player = state.player
-        val speed = if (boss.isEnraged) level.bossEnragedProjectileSpeed else level.bossProjectileSpeed
-        val baseAngle = atan2(player.y - boss.y, player.x - boss.x).toDouble()
-        val angles = if (boss.isEnraged) {
-            listOf(baseAngle - 0.18, baseAngle, baseAngle + 0.16)
-        } else {
-            listOf(baseAngle, baseAngle - 0.14)
-        }
-        spawnHitParticles(boss.x, boss.y - 24f, COLOR_SHIELD_BLOCK_SPARK, 8)
-        for (angle in angles) {
-            val line = ALESSIO_TAX_LINES[complaintIndex % ALESSIO_TAX_LINES.size]
-            complaintIndex += 1
-            state.projectiles.add(
-                Projectile(
-                    x = boss.x + boss.facingDir * (boss.radius * 0.45f),
-                    y = boss.y - 18f,
-                    vx = (cos(angle) * speed).toFloat(),
-                    vy = (sin(angle) * speed).toFloat(),
-                    radius = 24f,
-                    fromPlayer = false,
-                    damage = 1,
-                    kind = ProjectileKind.TAX_FORM,
-                    label = line
-                )
-            )
-        }
-    }
-
-    private fun spawnAlessioWeirdToothAttack() {
-        val boss = state.boss
-        val player = state.player
-        val speed = (if (boss.isEnraged) level.bossEnragedProjectileSpeed else level.bossProjectileSpeed) * 1.18f
-        val baseAngle = atan2(player.y - boss.y, player.x - boss.x).toDouble()
-        val angles = if (boss.isEnraged) listOf(baseAngle - 0.14, baseAngle + 0.14) else listOf(baseAngle)
-        spawnHitParticles(boss.x + boss.facingDir * 24f, boss.y - 28f, COLOR_BOSS_HIT_SPARK, 12)
-        for (angle in angles) {
-            state.projectiles.add(
-                Projectile(
-                    x = boss.x + boss.facingDir * (boss.radius * 0.5f),
-                    y = boss.y - 24f,
-                    vx = (cos(angle) * speed).toFloat(),
-                    vy = (sin(angle) * speed).toFloat(),
-                    radius = 30f,
-                    fromPlayer = false,
-                    damage = 1,
-                    kind = ProjectileKind.WEIRD_TOOTH,
-                    label = "DENTE STRANO!"
-                )
-            )
-        }
-    }
-
     private fun spawnLouiseSeductionAttack() {
         val boss = state.boss
         val player = state.player
@@ -2566,76 +2484,6 @@ class BossBattleEngine(
                 damage = 1,
                 kind = ProjectileKind.HEART,
                 label = "Non, merci~"
-            )
-        )
-    }
-
-    private fun spawnDaisyScreamAttack() {
-        val boss = state.boss
-        val player = state.player
-        val speed = if (boss.isEnraged) level.bossEnragedProjectileSpeed else level.bossProjectileSpeed
-        val baseAngle = atan2(player.y - boss.y, player.x - boss.x).toDouble()
-        val angles = if (boss.isEnraged) {
-            listOf(baseAngle - 0.20, baseAngle, baseAngle + 0.18)
-        } else {
-            listOf(baseAngle, baseAngle - 0.14)
-        }
-        spawnHitParticles(boss.x, boss.y - 26f, COLOR_VICTORY_SPARK, 10)
-        for (angle in angles) {
-            val line = DAISY_SCREAMS[complaintIndex % DAISY_SCREAMS.size]
-            complaintIndex += 1
-            state.projectiles.add(
-                Projectile(
-                    x = boss.x + boss.facingDir * (boss.radius * 0.45f),
-                    y = boss.y - 22f,
-                    vx = (cos(angle) * speed).toFloat(),
-                    vy = (sin(angle) * speed).toFloat(),
-                    radius = 26f,
-                    fromPlayer = false,
-                    damage = 1,
-                    kind = ProjectileKind.SCREAM_WAVE,
-                    label = line
-                )
-            )
-        }
-    }
-
-    private fun spawnAndreaRiceAndDevAttack() {
-        val boss = state.boss
-        val player = state.player
-        val speed = if (boss.isEnraged) level.bossEnragedProjectileSpeed else level.bossProjectileSpeed
-        val baseAngle = atan2(player.y - boss.y, player.x - boss.x).toDouble()
-        val devLine = ANDREA_DEV_LINES[complaintIndex % ANDREA_DEV_LINES.size]
-        complaintIndex += 1
-
-        spawnHitParticles(boss.x, boss.y - 16f, COLOR_BOSS_HIT_SPARK, 8)
-        // 200g rice & chicken meal-prep bowl
-        state.projectiles.add(
-            Projectile(
-                x = boss.x + boss.facingDir * (boss.radius * 0.45f),
-                y = boss.y - 12f,
-                vx = (cos(baseAngle) * speed).toFloat(),
-                vy = (sin(baseAngle) * speed).toFloat(),
-                radius = 24f,
-                fromPlayer = false,
-                damage = 1,
-                kind = ProjectileKind.RICE_CHICKEN,
-                label = "200g RISO & POLLO"
-            )
-        )
-        // Overconfident (bad) software engineer boast
-        val boastAngle = baseAngle - 0.16
-        state.projectiles.add(
-            Projectile(
-                x = boss.x + boss.facingDir * (boss.radius * 0.4f),
-                y = boss.y - 34f,
-                vx = (cos(boastAngle) * speed * 0.92f).toFloat(),
-                vy = (sin(boastAngle) * speed * 0.92f).toFloat(),
-                radius = 24f,
-                fromPlayer = false,
-                damage = 1,
-                kind = ProjectileKind.COMPLAINT,
-                label = devLine
             )
         )
     }
@@ -3185,8 +3033,6 @@ class BossBattleEngine(
         private const val CHAN_ENRAGED_CHARGE_SPEED = 980f
         private const val LOUISE_EVADE_SPEED = 860f
         private const val LOUISE_ENRAGED_EVADE_SPEED = 1020f
-        private const val ANDREA_GRAPPLE_SPEED = 840f
-        private const val ANDREA_ENRAGED_GRAPPLE_SPEED = 980f
         private const val MARCO_PORSCHE_SPEED = 900f
         private const val MARCO_ENRAGED_PORSCHE_SPEED = 1080f
         private const val BOSS_HIT_FLASH_DURATION = 0.08f
@@ -3211,37 +3057,11 @@ class BossBattleEngine(
             "QUANTO COSTA?!"
         )
 
-        val ALESSIO_TAX_LINES = listOf(
-            "PAGA LE TASSE A ZURIGO!",
-            "SONO MIGLIORE DI TE!",
-            "IO GUADAGNO DI PIÙ!",
-            "MODULO FISCALE CHF!",
-            "VITA SUPERIORE!",
-            "TU NON CE LA FAI!"
-        )
-
         val LOUISE_LINES = listOf(
             "Viens ici~",
             "Mon chéri~",
             "Regarde-moi...",
             "Trop mignon~"
-        )
-
-        val DAISY_SCREAMS = listOf(
-            "NON MI INVITI ALLE HIKE!",
-            "LAVORO A UBS IO!",
-            "ANDATE SENZA DI ME?!",
-            "OHHH! SENTIMI!",
-            "DOMENICA HIKE SENZA DI ME?!",
-            "PERCHÉ NON MI CHIAMI?!"
-        )
-
-        val ANDREA_DEV_LINES = listOf(
-            "SONO UN 10X ENGINEER!",
-            "CODICE PERFETTO! (crash)",
-            "NULL POINTER EXCEPTION!",
-            "DEPLOY ROTTO IN PROD!",
-            "NON COMPILA MA FIDATI!"
         )
 
         val MARCO_DATING_LINES = listOf(

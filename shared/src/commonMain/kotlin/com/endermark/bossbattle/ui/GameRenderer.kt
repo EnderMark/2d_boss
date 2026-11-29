@@ -460,6 +460,12 @@ class GameRenderer {
 
     private val tempRect = RectF()
     private val tempPath = Path()
+    private val scratchFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val scratchStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val bambooPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#2E1D21")
+        strokeWidth = 18f
+    }
 
     fun leftButtonRect(hasShield: Boolean): RectF =
         if (hasShield) RectF(32f, 1365f, 178f, 1520f) else RectF(48f, 1360f, 218f, 1520f)
@@ -508,11 +514,8 @@ class GameRenderer {
             ArenaTheme.OMEGA_FINALE -> drawOmegaFinaleBackground(canvas, state)
             ArenaTheme.DEEP_SPACE -> drawDeepSpaceBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
-            ArenaTheme.ZURICH_TAX -> drawZurichTaxBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
             ArenaTheme.PARIS -> drawParisBackground(canvas, state)
-            ArenaTheme.UBS_ALPS -> drawUbsAlpsBackground(canvas, state)
-            ArenaTheme.GYM_DEV -> drawGymDevBackground(canvas, state)
             ArenaTheme.GOOGLE_ZURICH -> drawGoogleCampusBackground(canvas, state)
             else -> drawArenaGrid(canvas, state.worldWidth, if (isMelee) state.groundY else state.worldHeight)
         }
@@ -558,13 +561,10 @@ class GameRenderer {
                 }
                 ArenaTheme.ZURICH -> drawLolloZurichBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.STUDIO -> drawIvanoneBoss(canvas, state.boss, state.elapsedTime)
-                ArenaTheme.ZURICH_TAX -> drawAlessioTaxBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.PARIS -> drawLouiseBoss(canvas, state.boss, state.elapsedTime)
-                ArenaTheme.UBS_ALPS -> drawDaisyBoss(canvas, state.boss, state.elapsedTime)
-                ArenaTheme.GYM_DEV -> drawAndreaDatteroBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.GOOGLE_ZURICH -> drawMarcoGoogleBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.IRON_ARENA -> drawMeleeBoss(canvas, state.boss, state.elapsedTime)
-                ArenaTheme.SPACE -> drawShooterBoss(canvas, state.boss, state.elapsedTime)
+                else -> drawShooterBoss(canvas, state.boss, state.elapsedTime)
             }
         }
 
@@ -588,11 +588,8 @@ class GameRenderer {
 
         if (state.phaseFlashTimer > 0f) {
             val flashAlpha = ((state.phaseFlashTimer / 0.6f).coerceIn(0f, 1f) * 190).toInt()
-            val flashPaint = Paint().apply {
-                color = Color.argb(flashAlpha, 255, 245, 200)
-                style = Paint.Style.FILL
-            }
-            canvas.drawRect(0f, 0f, state.worldWidth, state.worldHeight, flashPaint)
+            scratchFillPaint.color = Color.argb(flashAlpha, 255, 245, 200)
+            canvas.drawRect(0f, 0f, state.worldWidth, state.worldHeight, scratchFillPaint)
         }
 
         if (state.status != GameStatus.PLAYING) {
@@ -1391,18 +1388,15 @@ class GameRenderer {
                     val x = projectile.x
                     val y = projectile.y
                     val r = projectile.radius
-                    val heartPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.parseColor("#EC407A")
-                        style = Paint.Style.FILL
-                    }
-                    canvas.drawCircle(x - r * 0.38f, y - r * 0.2f, r * 0.52f, heartPaint)
-                    canvas.drawCircle(x + r * 0.38f, y - r * 0.2f, r * 0.52f, heartPaint)
+                    scratchFillPaint.color = Color.parseColor("#EC407A")
+                    canvas.drawCircle(x - r * 0.38f, y - r * 0.2f, r * 0.52f, scratchFillPaint)
+                    canvas.drawCircle(x + r * 0.38f, y - r * 0.2f, r * 0.52f, scratchFillPaint)
                     tempPath.reset()
                     tempPath.moveTo(x - r * 0.85f, y - r * 0.05f)
                     tempPath.lineTo(x, y + r * 0.95f)
                     tempPath.lineTo(x + r * 0.85f, y - r * 0.05f)
                     tempPath.close()
-                    canvas.drawPath(tempPath, heartPaint)
+                    canvas.drawPath(tempPath, scratchFillPaint)
                     projectile.label?.let { text ->
                         canvas.drawText(text, x, y - r - 10f, phaseBadgePaint)
                     }
@@ -1578,10 +1572,9 @@ class GameRenderer {
             Color.parseColor("#FBBC05"),
             Color.parseColor("#34A853")
         )
-        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         for (i in dotColors.indices) {
-            dotPaint.color = dotColors[i]
-            canvas.drawCircle(365f + i * 90f, state.groundY - 335f, 24f, dotPaint)
+            scratchFillPaint.color = dotColors[i]
+            canvas.drawCircle(365f + i * 90f, state.groundY - 335f, 24f, scratchFillPaint)
         }
         canvas.drawText("GOOGLE CAMPUS", 500f, state.groundY - 260f, controlLabelPaint)
     }
@@ -1636,15 +1629,6 @@ class GameRenderer {
         }
     }
 
-    private fun drawZurichTaxBackground(canvas: Canvas, state: GameState) {
-        drawZurichBackground(canvas, state)
-        // Golden "TAX CHF" badge on the skyline
-        tempRect.set(60f, 205f, 280f, 270f)
-        canvas.drawRoundRect(tempRect, 12f, 12f, zurichCityPaint)
-        canvas.drawRoundRect(tempRect, 12f, 12f, controlShieldBorderPaint)
-        canvas.drawText("TAX CHF", 170f, 248f, controlLabelPaint)
-    }
-
     private fun drawParisBackground(canvas: Canvas, state: GameState) {
         skyGradientPaint.shader = LinearGradient(
             0f,
@@ -1676,100 +1660,6 @@ class GameRenderer {
         tempPath.close()
         canvas.drawPath(tempPath, hanoiSilhouettePaint)
         canvas.drawLine(cx, baseY - 520f, cx, baseY - 600f, hanoiGroundLinePaint)
-    }
-
-    private fun drawUbsAlpsBackground(canvas: Canvas, state: GameState) {
-        drawZurichBackground(canvas, state)
-        // UBS red badge & Hike signpost
-        tempRect.set(64f, 205f, 224f, 270f)
-        canvas.drawRoundRect(tempRect, 12f, 12f, hanoiLanternRedPaint)
-        canvas.drawText("UBS", 144f, 248f, controlLabelPaint)
-
-        tempRect.set(660f, 940f, 890f, 1000f)
-        canvas.drawRoundRect(tempRect, 10f, 10f, hanoiLanternGoldPaint)
-        canvas.drawText("HIKE ->", 775f, 980f, speechBubbleTextPaint)
-    }
-
-    private fun drawGymDevBackground(canvas: Canvas, state: GameState) {
-        skyGradientPaint.shader = LinearGradient(
-            0f,
-            0f,
-            0f,
-            state.groundY,
-            intArrayOf(
-                Color.parseColor("#121520"),
-                Color.parseColor("#1D2336"),
-                Color.parseColor("#2A2E45")
-            ),
-            null,
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, 0f, state.worldWidth, state.groundY, skyGradientPaint)
-        skyGradientPaint.shader = null
-
-        // Dev monitor showing red syntax errors in background
-        tempRect.set(160f, 680f, 540f, 940f)
-        canvas.drawRoundRect(tempRect, 16f, 16f, zurichCityPaint)
-        canvas.drawRoundRect(tempRect, 16f, 16f, controlBorderPaint)
-        canvas.drawText("NullPointerException", 350f, 770f, phaseBadgePaint)
-        canvas.drawText("BUILD FAILED", 350f, 845f, bossNamePaint)
-
-        // 200g meal-prep kitchen scale
-        tempRect.set(640f, 860f, 860f, 940f)
-        canvas.drawRoundRect(tempRect, 14f, 14f, barBgPaint)
-        canvas.drawRoundRect(tempRect, 14f, 14f, controlShieldBorderPaint)
-        canvas.drawText("200g", 750f, 912f, controlLabelPaint)
-    }
-
-    private fun drawAlessioTaxBoss(canvas: Canvas, boss: Boss, elapsedTime: Float) {
-        val x = boss.x
-        val y = boss.y
-        val r = boss.radius
-        val isHit = boss.hitFlashTimer > 0f
-        val isTelegraphing = boss.action == BossAction.TELEGRAPH_SHOCKWAVE ||
-            boss.action == BossAction.TELEGRAPH_CHARGE
-
-        if (isTelegraphing) {
-            canvas.drawCircle(x, y, r * (1.18f + 0.12f * sin(elapsedTime * 20f)), bossTelegraphPaint)
-        }
-
-        // Luxury navy suit & gold tie
-        bossArmorPaint.color = if (isHit) Color.WHITE else Color.parseColor("#1A237E")
-        tempRect.set(x - r * 0.56f, y - r * 0.28f, x + r * 0.56f, y + r * 0.96f)
-        canvas.drawRoundRect(tempRect, 18f, 18f, bossArmorPaint)
-        tempPath.reset()
-        tempPath.moveTo(x - 10f, y - r * 0.25f)
-        tempPath.lineTo(x + 10f, y - r * 0.25f)
-        tempPath.lineTo(x, y + r * 0.45f)
-        tempPath.close()
-        canvas.drawPath(tempPath, hanoiLanternGoldPaint)
-
-        // Head & hair
-        val headY = y - r * 0.68f
-        val headR = r * 0.40f
-        canvas.drawCircle(x, headY, headR, if (isHit) bossArmorPaint else skinPaint)
-        tempRect.set(x - headR, headY - headR * 1.05f, x + headR, headY - headR * 0.35f)
-        canvas.drawRoundRect(tempRect, 14f, 14f, chanHairPaint)
-
-        // Smug grin + THE WEIRD GIANT TOOTH!
-        if (!isHit) {
-            val dir = boss.facingDir.toFloat()
-            canvas.drawArc(
-                RectF(x - 16f, headY + 2f, x + 16f, headY + 22f),
-                10f,
-                160f,
-                false,
-                darkDetailPaint
-            )
-            // Oversized weird protruding tooth
-            tempPath.reset()
-            tempPath.moveTo(x + dir * 2f, headY + 12f)
-            tempPath.lineTo(x + dir * 18f, headY + 12f)
-            tempPath.lineTo(x + dir * 13f, headY + 34f)
-            tempPath.close()
-            canvas.drawPath(tempPath, swissCrossWhitePaint)
-            canvas.drawPath(tempPath, controlShieldBorderPaint)
-        }
     }
 
     private fun drawLouiseBoss(canvas: Canvas, boss: Boss, elapsedTime: Float) {
@@ -1812,85 +1702,6 @@ class GameRenderer {
         canvas.drawOval(tempRect, hanoiLanternRedPaint)
     }
 
-    private fun drawDaisyBoss(canvas: Canvas, boss: Boss, elapsedTime: Float) {
-        val x = boss.x
-        val y = boss.y
-        val r = boss.radius
-        val isHit = boss.hitFlashTimer > 0f
-        val isTelegraphing = boss.action == BossAction.TELEGRAPH_SHOCKWAVE ||
-            boss.action == BossAction.TELEGRAPH_CHARGE
-
-        if (isTelegraphing) {
-            canvas.drawCircle(x, y, r * (1.22f + 0.14f * sin(elapsedTime * 22f)), bossTelegraphPaint)
-        }
-
-        // Dark wavy hair
-        tempRect.set(x - r * 0.46f, y - r * 0.86f, x + r * 0.46f, y + r * 0.14f)
-        canvas.drawRoundRect(tempRect, 20f, 20f, chanHairPaint)
-
-        // Corporate UBS blazer + red lanyard
-        bossArmorPaint.color = if (isHit) Color.WHITE else Color.parseColor("#ECEFF1")
-        tempRect.set(x - r * 0.48f, y - r * 0.28f, x + r * 0.48f, y + r * 0.96f)
-        canvas.drawRoundRect(tempRect, 18f, 18f, bossArmorPaint)
-        canvas.drawLine(x - 12f, y - r * 0.28f, x, y + r * 0.22f, speechBubbleBorderPaint)
-        canvas.drawLine(x + 12f, y - r * 0.28f, x, y + r * 0.22f, speechBubbleBorderPaint)
-        tempRect.set(x - 14f, y + r * 0.18f, x + 14f, y + r * 0.42f)
-        canvas.drawRoundRect(tempRect, 4f, 4f, hanoiLanternRedPaint)
-
-        // Face + wide open screaming mouth!
-        val headY = y - r * 0.62f
-        canvas.drawCircle(x, headY, r * 0.34f, if (isHit) bossArmorPaint else skinPaint)
-        if (!isHit) {
-            canvas.drawLine(x - 14f, headY - 10f, x - 3f, headY - 4f, darkDetailPaint)
-            canvas.drawLine(x + 14f, headY - 10f, x + 3f, headY - 4f, darkDetailPaint)
-            val screamR = if (isTelegraphing || boss.action == BossAction.CHARGING) 14f else 9f
-            canvas.drawCircle(x, headY + 12f, screamR, mouthPaint)
-        }
-    }
-
-    private fun drawAndreaDatteroBoss(canvas: Canvas, boss: Boss, elapsedTime: Float) {
-        val x = boss.x
-        val y = boss.y
-        val r = boss.radius
-        val isHit = boss.hitFlashTimer > 0f
-        val isTelegraphing = boss.action == BossAction.TELEGRAPH_SHOCKWAVE ||
-            boss.action == BossAction.TELEGRAPH_CHARGE
-
-        if (isTelegraphing) {
-            canvas.drawCircle(x, y, r * (1.22f + 0.12f * sin(elapsedTime * 20f)), bossTelegraphPaint)
-        }
-
-        // Very skinny legs!
-        canvas.drawLine(x - 10f, y + r * 0.35f, x - 14f, y + r * 0.98f, darkDetailPaint)
-        canvas.drawLine(x + 10f, y + r * 0.35f, x + 14f, y + r * 0.98f, darkDetailPaint)
-
-        // Oversized black MOSCHINO hoodie on a very skinny frame
-        bossArmorPaint.color = if (isHit) Color.WHITE else Color.parseColor("#111116")
-        tempRect.set(x - r * 0.52f, y - r * 0.36f, x + r * 0.52f, y + r * 0.46f)
-        canvas.drawRoundRect(tempRect, 18f, 18f, bossArmorPaint)
-        canvas.drawRoundRect(tempRect, 18f, 18f, controlShieldBorderPaint)
-
-        if (!isHit) {
-            val moschinoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#FFD54F")
-                textSize = 18f
-                textAlign = Paint.Align.CENTER
-                isFakeBoldText = true
-            }
-            canvas.drawText("MOSCHINO", x, y + 6f, moschinoPaint)
-        }
-
-        // Grappling arms reaching forward
-        val dir = boss.facingDir.toFloat()
-        canvas.drawLine(x + dir * 24f, y - 6f, x + dir * 56f, y - 10f, darkDetailPaint)
-
-        // Skinny head + hair
-        val headY = y - r * 0.72f
-        canvas.drawCircle(x, headY, r * 0.28f, if (isHit) bossArmorPaint else skinPaint)
-        tempRect.set(x - r * 0.30f, headY - r * 0.32f, x + r * 0.30f, headY - r * 0.06f)
-        canvas.drawRoundRect(tempRect, 10f, 10f, chanHairPaint)
-    }
-
     private fun drawPickups(canvas: Canvas, state: GameState) {
         for (pickup in state.pickups) {
             val bobY = pickup.y + sin(state.elapsedTime * 5f + pickup.x * 0.02f) * 8f
@@ -1930,10 +1741,6 @@ class GameRenderer {
         skyGradientPaint.shader = null
 
         // Bamboo silhouettes on left and right
-        val bambooPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#2E1D21")
-            strokeWidth = 18f
-        }
         for (bx in listOf(90f, 155f, 845f, 910f)) {
             canvas.drawLine(bx, 220f, bx, state.groundY, bambooPaint)
         }
@@ -1965,12 +1772,9 @@ class GameRenderer {
 
         // Golden-cyan hot-stone Armor Shield around Caramel when armor > 0!
         if (boss.hasArmor) {
-            val armorRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(180, 38, 198, 218)
-                style = Paint.Style.STROKE
-                strokeWidth = 12f
-            }
-            canvas.drawCircle(x, y, r * 1.32f, armorRingPaint)
+            scratchStrokePaint.color = Color.argb(180, 38, 198, 218)
+            scratchStrokePaint.strokeWidth = 12f
+            canvas.drawCircle(x, y, r * 1.32f, scratchStrokePaint)
             canvas.drawCircle(x, y, r * 1.18f, shieldAuraPaint)
         }
 
@@ -2094,38 +1898,33 @@ class GameRenderer {
     }
 
     private fun drawLasers(canvas: Canvas, state: GameState) {
-        val warnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(180, 255, 82, 82)
-            style = Paint.Style.STROKE
-            strokeWidth = 8f
-        }
-        val outerBeamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(190, 255, 23, 68)
-            style = Paint.Style.FILL
-        }
-        val midBeamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(230, 255, 213, 79)
-            style = Paint.Style.FILL
-        }
+        val warnColor = Color.argb(180, 255, 82, 82)
+        val outerBeamColor = Color.argb(190, 255, 23, 68)
+        val midBeamColor = Color.argb(230, 255, 213, 79)
 
         for (laser in state.lasers) {
             if (laser.telegraphTimer > 0f) {
                 val pulse = 4f + 4f * sin(state.elapsedTime * 30f)
-                warnPaint.strokeWidth = pulse.coerceAtLeast(3f)
+                scratchStrokePaint.color = warnColor
+                scratchStrokePaint.strokeWidth = pulse.coerceAtLeast(3f)
                 if (laser.isHorizontal) {
-                    canvas.drawLine(0f, laser.position, state.worldWidth, laser.position, warnPaint)
+                    canvas.drawLine(0f, laser.position, state.worldWidth, laser.position, scratchStrokePaint)
                 } else {
-                    canvas.drawLine(laser.position, 0f, laser.position, state.groundY, warnPaint)
+                    canvas.drawLine(laser.position, 0f, laser.position, state.groundY, scratchStrokePaint)
                 }
             } else if (laser.isActive) {
                 val halfT = laser.thickness / 2f
                 if (laser.isHorizontal) {
-                    canvas.drawRect(0f, laser.position - halfT, state.worldWidth, laser.position + halfT, outerBeamPaint)
-                    canvas.drawRect(0f, laser.position - halfT * 0.6f, state.worldWidth, laser.position + halfT * 0.6f, midBeamPaint)
+                    scratchFillPaint.color = outerBeamColor
+                    canvas.drawRect(0f, laser.position - halfT, state.worldWidth, laser.position + halfT, scratchFillPaint)
+                    scratchFillPaint.color = midBeamColor
+                    canvas.drawRect(0f, laser.position - halfT * 0.6f, state.worldWidth, laser.position + halfT * 0.6f, scratchFillPaint)
                     canvas.drawRect(0f, laser.position - halfT * 0.25f, state.worldWidth, laser.position + halfT * 0.25f, swissCrossWhitePaint)
                 } else {
-                    canvas.drawRect(laser.position - halfT, 0f, laser.position + halfT, state.groundY, outerBeamPaint)
-                    canvas.drawRect(laser.position - halfT * 0.6f, 0f, laser.position + halfT * 0.6f, state.groundY, midBeamPaint)
+                    scratchFillPaint.color = outerBeamColor
+                    canvas.drawRect(laser.position - halfT, 0f, laser.position + halfT, state.groundY, scratchFillPaint)
+                    scratchFillPaint.color = midBeamColor
+                    canvas.drawRect(laser.position - halfT * 0.6f, 0f, laser.position + halfT * 0.6f, state.groundY, scratchFillPaint)
                     canvas.drawRect(laser.position - halfT * 0.25f, 0f, laser.position + halfT * 0.25f, state.groundY, swissCrossWhitePaint)
                 }
             }
@@ -2146,12 +1945,9 @@ class GameRenderer {
 
         // Armor barrier when armor > 0
         if (boss.hasArmor) {
-            val armorRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(190, 38, 198, 218)
-                style = Paint.Style.STROKE
-                strokeWidth = 12f
-            }
-            canvas.drawCircle(x, y, r * 1.35f, armorRingPaint)
+            scratchStrokePaint.color = Color.argb(190, 38, 198, 218)
+            scratchStrokePaint.strokeWidth = 12f
+            canvas.drawCircle(x, y, r * 1.35f, scratchStrokePaint)
             canvas.drawCircle(x, y, r * 1.20f, shieldAuraPaint)
         }
 
@@ -2242,13 +2038,10 @@ class GameRenderer {
 
         // Shimmering invincibility forcefield while weak points are active
         if (isInvincible) {
-            val shieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(170, 0, 229, 255)
-                style = Paint.Style.STROKE
-                strokeWidth = 10f
-            }
+            scratchStrokePaint.color = Color.argb(170, 0, 229, 255)
+            scratchStrokePaint.strokeWidth = 10f
             val pulseR = r * (1.26f + 0.04f * sin(elapsedTime * 8f))
-            canvas.drawCircle(x, y, pulseR, shieldPaint)
+            canvas.drawCircle(x, y, pulseR, scratchStrokePaint)
             canvas.drawCircle(x, y, pulseR * 0.92f, shieldAuraPaint)
         }
 
@@ -2433,13 +2226,10 @@ class GameRenderer {
 
         if (isSealed) {
             // Sealed blast shutters + shimmering invincibility shield
-            val shieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(175, 0, 229, 255)
-                style = Paint.Style.STROKE
-                strokeWidth = 10f
-            }
+            scratchStrokePaint.color = Color.argb(175, 0, 229, 255)
+            scratchStrokePaint.strokeWidth = 10f
             val pulseR = r * (1.22f + 0.04f * sin(state.elapsedTime * 7f))
-            canvas.drawCircle(x, y, pulseR, shieldPaint)
+            canvas.drawCircle(x, y, pulseR, scratchStrokePaint)
             canvas.drawCircle(x, y, pulseR * 0.92f, shieldAuraPaint)
 
             // Armored X-lock plates
@@ -2486,13 +2276,10 @@ class GameRenderer {
 
         // Invincibility forcefield while NOT ingolfato
         if (!ingolfato) {
-            val shieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (furious) Color.argb(190, 255, 61, 0) else Color.argb(170, 0, 229, 255)
-                style = Paint.Style.STROKE
-                strokeWidth = if (furious) 12f else 10f
-            }
+            scratchStrokePaint.color = if (furious) Color.argb(190, 255, 61, 0) else Color.argb(170, 0, 229, 255)
+            scratchStrokePaint.strokeWidth = if (furious) 12f else 10f
             val pulseR = r * (1.16f + 0.04f * sin(state.elapsedTime * if (furious) 12f else 7f))
-            canvas.drawCircle(x, y, pulseR, shieldPaint)
+            canvas.drawCircle(x, y, pulseR, scratchStrokePaint)
             canvas.drawCircle(x, y, pulseR * 0.94f, shieldAuraPaint)
         }
 
@@ -2621,13 +2408,10 @@ class GameRenderer {
 
         // Phase 3 toxic green armor aura (-50% damage taken!)
         if (isPhase3) {
-            val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(185, 118, 255, 3)
-                style = Paint.Style.STROKE
-                strokeWidth = 11f
-            }
+            scratchStrokePaint.color = Color.argb(185, 118, 255, 3)
+            scratchStrokePaint.strokeWidth = 11f
             val pulseR = r * (1.22f + 0.04f * sin(state.elapsedTime * 10f))
-            canvas.drawCircle(x, y, pulseR, auraPaint)
+            canvas.drawCircle(x, y, pulseR, scratchStrokePaint)
         }
 
         // Crisp white corporate shirt torso below head
@@ -2764,12 +2548,9 @@ class GameRenderer {
 
         // Golden boardroom synergy tether when both directors are alive and visible
         if (lollo.hp > 0 && ivanone != null && ivanone.hp > 0 && !ivanone.isVanished) {
-            val tetherPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(135, 255, 213, 79)
-                style = Paint.Style.STROKE
-                strokeWidth = 8f + 3f * sin(state.elapsedTime * 10f)
-            }
-            canvas.drawLine(lollo.x, lollo.y, ivanone.x, ivanone.y, tetherPaint)
+            scratchStrokePaint.color = Color.argb(135, 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 8f + 3f * sin(state.elapsedTime * 10f)
+            canvas.drawLine(lollo.x, lollo.y, ivanone.x, ivanone.y, scratchStrokePaint)
         }
 
         if (lollo.hp > 0 && !lollo.isVanished) {
@@ -2860,11 +2641,8 @@ class GameRenderer {
         val pr = padRadius()
 
         // Outer translucent virtual analog pad
-        val padBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(120, 30, 37, 64)
-            style = Paint.Style.FILL
-        }
-        canvas.drawCircle(cx, cy, pr, padBg)
+        scratchFillPaint.color = Color.argb(120, 30, 37, 64)
+        canvas.drawCircle(cx, cy, pr, scratchFillPaint)
         canvas.drawCircle(cx, cy, pr, controlBorderPaint)
 
         // Inner thumb knob showing current stick offset

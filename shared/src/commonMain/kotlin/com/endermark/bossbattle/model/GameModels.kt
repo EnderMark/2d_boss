@@ -276,6 +276,37 @@ data class HitParticle(
     val color: Int
 )
 
+data class EngineInternalState(
+    var targetPlayerX: Float = 500f,
+    var moveInput: Int = 0,
+    var isFiring: Boolean = false,
+    var minionSpawnTimer: Float = 5.2f,
+    var nextMeleeBossAttackIsCharge: Boolean = false,
+    var complaintIndex: Int = 0,
+    var pickupSpawnTimer: Float = 2.5f,
+    var pickupSequenceIndex: Int = 0,
+    var giantLolloAttackIndex: Int = 0,
+    var furiousLaserTimer: Float = 2.6f,
+    var furiousLaserToggle: Boolean = false
+)
+
+data class FrameInput(
+    val targetPlayerX: Float? = null,
+    val moveInput: Int? = null,
+    val joystickX: Float? = null,
+    val joystickY: Float? = null,
+    val firing: Boolean? = null,
+    val blocking: Boolean? = null,
+    val jumpPressed: Boolean = false,
+    val attackPressed: Boolean = false,
+    val tapOrRestart: Boolean = false
+)
+
+data class StepResult(
+    val state: GameState,
+    val soundEvents: List<GameSoundEvent>
+)
+
 data class GameState(
     val level: BossLevel,
     val worldWidth: Float,
@@ -300,7 +331,8 @@ data class GameState(
     var lolloTvHit: Boolean = false,
     var lolloSofaHit: Boolean = false,
     var lolloIngolfatoTimer: Float = 0f,
-    val groundY: Float = 1260f
+    val groundY: Float = 1260f,
+    val internal: EngineInternalState = EngineInternalState(targetPlayerX = worldWidth / 2f)
 ) {
     val hasActiveWeakPoints: Boolean
         get() = weakPoints.any { !it.isDestroyed }
