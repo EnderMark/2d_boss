@@ -33,6 +33,11 @@ jobs:
       - name: Build Kotlin/JS Web Distribution
         run: ./gradlew :web:jsBrowserDistribution
 
+      - name: Cache-bust JS bundle with commit SHA
+        run: |
+          SHORT_SHA="${GITHUB_SHA:0:8}"
+          sed -i "s|boss-battle\.js|boss-battle.js?v=${SHORT_SHA}|g" web/build/dist/js/productionExecutable/index.html
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
