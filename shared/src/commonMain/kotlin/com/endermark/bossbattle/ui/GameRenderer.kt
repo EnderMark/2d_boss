@@ -1933,6 +1933,7 @@ class GameRenderer {
         val warnColor = Color.argb(180, 255, 82, 82)
         val outerBeamColor = Color.argb(190, 255, 23, 68)
         val midBeamColor = Color.argb(230, 255, 213, 79)
+        val verticalEndY = if (state.level.mode == BattleMode.MELEE_PLATFORMER) state.groundY else state.worldHeight
 
         for (laser in state.lasers) {
             if (laser.telegraphTimer > 0f) {
@@ -1942,7 +1943,7 @@ class GameRenderer {
                 if (laser.isHorizontal) {
                     canvas.drawLine(0f, laser.position, state.worldWidth, laser.position, scratchStrokePaint)
                 } else {
-                    canvas.drawLine(laser.position, 0f, laser.position, state.groundY, scratchStrokePaint)
+                    canvas.drawLine(laser.position, 0f, laser.position, verticalEndY, scratchStrokePaint)
                 }
             } else if (laser.isActive) {
                 val halfT = laser.thickness / 2f
@@ -1954,10 +1955,10 @@ class GameRenderer {
                     canvas.drawRect(0f, laser.position - halfT * 0.25f, state.worldWidth, laser.position + halfT * 0.25f, swissCrossWhitePaint)
                 } else {
                     scratchFillPaint.color = outerBeamColor
-                    canvas.drawRect(laser.position - halfT, 0f, laser.position + halfT, state.groundY, scratchFillPaint)
+                    canvas.drawRect(laser.position - halfT, 0f, laser.position + halfT, verticalEndY, scratchFillPaint)
                     scratchFillPaint.color = midBeamColor
-                    canvas.drawRect(laser.position - halfT * 0.6f, 0f, laser.position + halfT * 0.6f, state.groundY, scratchFillPaint)
-                    canvas.drawRect(laser.position - halfT * 0.25f, 0f, laser.position + halfT * 0.25f, state.groundY, swissCrossWhitePaint)
+                    canvas.drawRect(laser.position - halfT * 0.6f, 0f, laser.position + halfT * 0.6f, verticalEndY, scratchFillPaint)
+                    canvas.drawRect(laser.position - halfT * 0.25f, 0f, laser.position + halfT * 0.25f, verticalEndY, swissCrossWhitePaint)
                 }
             }
         }
