@@ -307,8 +307,24 @@ class EngineInternalState(
     var hollowDiveTargetX: Float = 500f,
     var leviathanAttackIndex: Int = 0,
     var wardenSlamCount: Int = 0,
-    var eclipseAttackIndex: Int = 0
+    var eclipseAttackIndex: Int = 0,
+    var sniperPerchIndex: Int = 0,
+    var sniperHitsOnPerch: Int = 0,
+    var sniperAimAngle: Float = 3.1416f
 )
+
+class CrystalBarrier(
+    val x: Float,
+    val y: Float,
+    val width: Float = 38f,
+    val height: Float = 124f,
+    var hp: Int = 20,
+    val maxHp: Int = 20,
+    var hitFlashTimer: Float = 0f
+) {
+    val isDestroyed: Boolean
+        get() = hp <= 0
+}
 
 class FrameInput(
     val targetPlayerX: Float? = null,
@@ -344,6 +360,7 @@ class GameState(
     val minions: MutableList<MinionShip> = mutableListOf(),
     val weakPoints: MutableList<BossWeakPoint> = mutableListOf(),
     val turrets: MutableList<ArenaTurret> = mutableListOf(),
+    val barriers: MutableList<CrystalBarrier> = mutableListOf(),
     var joystickX: Float = 0f,
     var joystickY: Float = 0f,
     var elapsedTime: Float = 0f,

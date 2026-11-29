@@ -8,6 +8,7 @@ import com.endermark.bossbattle.model.Boss
 import com.endermark.bossbattle.model.BossAction
 import com.endermark.bossbattle.model.BossLevel
 import com.endermark.bossbattle.model.BossWeakPoint
+import com.endermark.bossbattle.model.CrystalBarrier
 import com.endermark.bossbattle.model.GameSoundEvent
 import com.endermark.bossbattle.model.GameState
 import com.endermark.bossbattle.model.GameStatus
@@ -276,13 +277,14 @@ class BossBattleEngine(
         state.minions.clear()
         state.weakPoints.clear()
         state.turrets.clear()
+        state.barriers.clear()
         state.joystickX = 0f
         state.joystickY = 0f
         state.phaseFlashTimer = 0f
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
-        state.introDialogTimer = if (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss) 4.8f else 0f
+        state.introDialogTimer = if (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon) 4.8f else 0f
         pendingSoundEvents.clear()
         state.internal.moveInput = 0
         state.internal.isFiring = false
@@ -299,6 +301,9 @@ class BossBattleEngine(
         state.internal.leviathanAttackIndex = 0
         state.internal.wardenSlamCount = 0
         state.internal.eclipseAttackIndex = 0
+        state.internal.sniperPerchIndex = 0
+        state.internal.sniperHitsOnPerch = 0
+        state.internal.sniperAimAngle = 3.1416f
         state.player.specialCharge = if (level.enablePlayerSpecial) 0.5f else 0f
         state.player.specialFlashTimer = 0f
         state.boss.staggerCounter = 0
@@ -354,6 +359,9 @@ class BossBattleEngine(
                 vanishTimer = 0f
                 hitsSinceVanish = 0
                 defeatTime = 0f
+            }
+            if (level.enableGlassCannon) {
+                placeSniperOnPerch(0)
             }
             if (level.enableBoardOfDirectors) {
                 state.secondaryBoss = Boss(
@@ -1643,6 +1651,10 @@ class BossBattleEngine(
             updateAshenWardenBoss(dt)
             return
         }
+        if (level.enableGlassCannon) {
+            updateGlassCannonBoss(dt)
+            return
+        }
         if (level.enableBoardOfDirectors) {
             updatePlatformBoardOfDirectors(dt)
             return
@@ -1868,7 +1880,27 @@ class BossBattleEngine(
                 }
                 val strikeX = player.x + player.facingDir * reach
                 val strikeY = player.y
-                if (circlesCollide(strikeX, strikeY, hitRadius, boss.x, boss.y, boss.radius)) {
+                var hitBarrier = false
+                for (barrier in state.barriers) {
+                    if (barrier.isDestroyed) continue
+                    if (abs(strikeX - barrier.x) <= barrier.width * 0.5f + hitRadius * 0.7f &&
+                        abs(strikeY - barrier.y) <= barrier.height * 0.5f + hitRadius * 0.6f
+                    ) {
+                        player.meleeHitApplied = true
+                        hitBarrier = true
+                        barrier.hp = max(0, barrier.hp - MELEE_DAMAGE)
+                        barrier.hitFlashTimer = 0.14f
+                        if (barrier.isDestroyed) {
+                            emitSound(GameSoundEvent.ARMOR_BREAK)
+                            spawnHitParticles(barrier.x, barrier.y, color = COLOR_ARMOR_SPARK, count = 18)
+                        } else {
+                            emitSound(GameSoundEvent.SHIELD_BLOCK)
+                            spawnHitParticles(barrier.x, barrier.y, color = COLOR_ARMOR_SPARK, count = 8)
+                        }
+                        break
+                    }
+                }
+                if (!hitBarrier && circlesCollide(strikeX, strikeY, hitRadius, boss.x, boss.y, boss.radius)) {
                     player.meleeHitApplied = true
                     val baseDmg = when (player.weapon) {
                         WeaponType.KATANA -> 18
@@ -2892,6 +2924,186 @@ class BossBattleEngine(
         }
     }
 
+    private fun placeSniperOnPerch(perchIndex: Int) {
+        if (state.platforms.isEmpty()) return
+        val idx = perchIndex.coerceIn(0, state.platforms.size - 1)
+        val perch = state.platforms[idx]
+        val boss = state.boss
+        state.internal.sniperPerchIndex = idx
+        state.internal.sniperHitsOnPerch = 0
+        boss.x = perch.x
+        boss.y = perch.y - boss.radius
+        boss.facingDir = if (state.player.x >= boss.x) 1 else -1
+        boss.action = BossAction.PATROL
+        boss.attackCooldown = if (boss.phase >= 2) 0.95f else 1.25f
+
+        // Erect crystal barriers guarding her balcony!
+        state.barriers.clear()
+        val guardDir = if (state.player.x >= boss.x) 1f else -1f
+        val barrierHp = if (boss.phase >= 3) 30 else 20
+        state.barriers.add(
+            CrystalBarrier(
+                x = (boss.x + guardDir * 92f).coerceIn(70f, state.worldWidth - 70f),
+                y = perch.y - 62f,
+                hp = barrierHp,
+                maxHp = barrierHp
+            )
+        )
+        if (boss.phase >= 2) {
+            state.barriers.add(
+                CrystalBarrier(
+                    x = (boss.x - guardDir * 92f).coerceIn(70f, state.worldWidth - 70f),
+                    y = perch.y - 62f,
+                    hp = barrierHp,
+                    maxHp = barrierHp
+                )
+            )
+        }
+    }
+
+    private fun relocateSniperToBestPerch() {
+        if (state.platforms.isEmpty()) return
+        val boss = state.boss
+        spawnHitParticles(boss.x, boss.y, color = COLOR_LOUISE_PINK, count = 20)
+        emitSound(GameSoundEvent.BOSS_VANISH)
+        var bestIdx = (state.internal.sniperPerchIndex + 1) % state.platforms.size
+        var bestDist = -1f
+        for (i in state.platforms.indices) {
+            if (i == state.internal.sniperPerchIndex) continue
+            val p = state.platforms[i]
+            val d = hypot(p.x - state.player.x, p.y - state.player.y)
+            if (d > bestDist) {
+                bestDist = d
+                bestIdx = i
+            }
+        }
+        placeSniperOnPerch(bestIdx)
+        spawnHitParticles(boss.x, boss.y, color = COLOR_ARMOR_SPARK, count = 16)
+    }
+
+    private fun updateGlassCannonBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val phase = boss.phase
+
+        for (b in state.barriers) {
+            if (b.hitFlashTimer > 0f) {
+                b.hitFlashTimer = max(0f, b.hitFlashTimer - dt)
+            }
+        }
+
+        val perch = state.platforms.getOrNull(state.internal.sniperPerchIndex)
+        if (perch != null) {
+            boss.x = perch.x
+            boss.y = perch.y - boss.radius
+        }
+        boss.facingDir = if (player.x >= boss.x) 1 else -1
+
+        // Track aim angle toward player
+        val targetAim = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble()).toFloat()
+        if (boss.action == BossAction.PATROL) {
+            state.internal.sniperAimAngle = targetAim
+        }
+
+        when (boss.action) {
+            BossAction.PATROL -> {
+                boss.attackCooldown -= dt
+                if (boss.attackCooldown <= 0f) {
+                    val move = state.internal.hollowAttackIndex % 2
+                    state.internal.hollowAttackIndex += 1
+                    state.internal.sniperAimAngle = targetAim
+                    if (move == 0) {
+                        // Sniper Laser-Sighted Shot
+                        boss.action = BossAction.TELEGRAPH_CHARGE
+                        boss.actionTimer = if (phase >= 3) 0.72f else 0.92f
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
+                    } else {
+                        // Crystal Shard Fan
+                        boss.action = BossAction.TELEGRAPH_VOLLEY
+                        boss.actionTimer = if (phase >= 3) 0.65f else 0.80f
+                        emitSound(GameSoundEvent.BOSS_CHARGE)
+                    }
+                }
+            }
+
+            BossAction.TELEGRAPH_CHARGE -> {
+                // Smoothly track for the first half, then lock aim so player can dodge!
+                if (boss.actionTimer > 0.35f) {
+                    state.internal.sniperAimAngle = targetAim
+                }
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f) {
+                    val a = state.internal.sniperAimAngle.toDouble()
+                    val speed = if (phase >= 2) level.bossEnragedProjectileSpeed * 1.15f else level.bossProjectileSpeed * 1.15f
+                    state.projectiles.add(
+                        Projectile(
+                            x = boss.x + (cos(a) * 44.0).toFloat(),
+                            y = boss.y + (sin(a) * 44.0).toFloat(),
+                            vx = (cos(a) * speed).toFloat(),
+                            vy = (sin(a) * speed).toFloat(),
+                            radius = 16f,
+                            fromPlayer = false,
+                            damage = 1,
+                            kind = ProjectileKind.BOSS_ORB
+                        )
+                    )
+                    if (phase >= 3) {
+                        // Phase 3 fires a quick twin sniper follow-up slightly offset
+                        for (off in floatArrayOf(-0.12f, 0.12f)) {
+                            val oa = a + off
+                            state.projectiles.add(
+                                Projectile(
+                                    x = boss.x + (cos(oa) * 40.0).toFloat(),
+                                    y = boss.y + (sin(oa) * 40.0).toFloat(),
+                                    vx = (cos(oa) * (speed * 0.85f)).toFloat(),
+                                    vy = (sin(oa) * (speed * 0.85f)).toFloat(),
+                                    radius = 13f,
+                                    fromPlayer = false,
+                                    damage = 1,
+                                    kind = ProjectileKind.BOSS_ORB
+                                )
+                            )
+                        }
+                    }
+                    emitSound(GameSoundEvent.LASER_FIRE)
+                    boss.action = BossAction.PATROL
+                    boss.attackCooldown = if (phase >= 2) level.bossEnragedAttackInterval else level.bossAttackInterval
+                }
+            }
+
+            BossAction.TELEGRAPH_VOLLEY -> {
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f) {
+                    val aim = state.internal.sniperAimAngle.toDouble()
+                    val count = if (phase >= 3) 5 else 3
+                    val speed = if (phase >= 2) level.bossEnragedProjectileSpeed * 0.82f else level.bossProjectileSpeed * 0.82f
+                    for (i in 0 until count) {
+                        val a = aim + (i - (count - 1) / 2.0) * 0.24
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + (cos(a) * 36.0).toFloat(),
+                                y = boss.y + (sin(a) * 36.0).toFloat(),
+                                vx = (cos(a) * speed).toFloat(),
+                                vy = (sin(a) * speed).toFloat(),
+                                radius = 15f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.BOSS_ORB
+                            )
+                        )
+                    }
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    boss.action = BossAction.PATROL
+                    boss.attackCooldown = if (phase >= 2) level.bossEnragedAttackInterval else level.bossAttackInterval
+                }
+            }
+
+            else -> {
+                boss.action = BossAction.PATROL
+            }
+        }
+    }
+
     private fun applyDamageToBoss(
         damage: Int,
         hitX: Float,
@@ -2963,6 +3175,7 @@ class BossBattleEngine(
             state.projectiles.clear()
             state.pickups.clear()
             state.lasers.clear()
+            state.barriers.clear()
             emitSound(GameSoundEvent.VICTORY)
             spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 24)
             return
@@ -2975,7 +3188,7 @@ class BossBattleEngine(
             val isOmega = level.arenaTheme == ArenaTheme.OMEGA_FINALE
             if (boss.phase == 1 && boss.hpRatio <= 0.66f) {
                 boss.phase = 2
-                if (!level.enableTechLeadLollo) {
+                if (!level.enableTechLeadLollo && !level.enableGlassCannon) {
                     val newArmor = if (isOmega) 70 else 50
                     boss.armor = newArmor
                     boss.maxArmor = newArmor
@@ -2991,7 +3204,7 @@ class BossBattleEngine(
                 spawnHitParticles(boss.x, boss.y, color = COLOR_ARMOR_SPARK, count = 18)
             } else if (boss.phase == 2 && boss.hpRatio <= 0.33f) {
                 boss.phase = 3
-                if (!level.enableTechLeadLollo) {
+                if (!level.enableTechLeadLollo && !level.enableGlassCannon) {
                     val newArmor = if (isOmega) 60 else 40
                     boss.armor = newArmor
                     boss.maxArmor = newArmor
@@ -3017,6 +3230,14 @@ class BossBattleEngine(
                 }
                 emitSound(GameSoundEvent.BOSS_CHARGE)
                 spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 20)
+            }
+        }
+
+        // Level 27 Glass Cannon Selene flees to another terrace after 2 hits!
+        if (level.enableGlassCannon) {
+            state.internal.sniperHitsOnPerch += 1
+            if (state.internal.sniperHitsOnPerch >= 2) {
+                relocateSniperToBestPerch()
             }
         }
 
@@ -3480,6 +3701,14 @@ class BossBattleEngine(
 
     private fun populateInitialPlatforms() {
         state.platforms.clear()
+        if (level.enableGlassCannon) {
+            // 4 pretty tiered crystal terrace balconies (reachable with jump / double-jump!)
+            state.platforms.add(MovingPlatform(x = 790f, y = 1040f, width = 250f, vx = 0f, minX = 790f, maxX = 790f))
+            state.platforms.add(MovingPlatform(x = 210f, y = 1040f, width = 250f, vx = 0f, minX = 210f, maxX = 210f))
+            state.platforms.add(MovingPlatform(x = 500f, y = 850f, width = 270f, vx = 0f, minX = 500f, maxX = 500f))
+            state.platforms.add(MovingPlatform(x = 500f, y = 665f, width = 240f, vx = 0f, minX = 500f, maxX = 500f))
+            return
+        }
         state.platforms.add(
             MovingPlatform(
                 x = state.worldWidth * 0.32f,

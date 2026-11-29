@@ -515,6 +515,7 @@ class GameRenderer {
             ArenaTheme.OMEGA_FINALE -> drawOmegaFinaleBackground(canvas, state)
             ArenaTheme.DEEP_SPACE -> drawDeepSpaceBackground(canvas, state)
             ArenaTheme.HOLLOW_SANCTUM -> drawHollowSanctumBackground(canvas, state)
+            ArenaTheme.CRYSTAL_TERRACE -> drawCrystalTerraceBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
             ArenaTheme.PARIS -> drawParisBackground(canvas, state)
@@ -539,6 +540,7 @@ class GameRenderer {
         drawProjectiles(canvas, state)
         drawMinions(canvas, state)
         drawTurrets(canvas, state)
+        drawBarriers(canvas, state)
         drawParticles(canvas, state)
 
         if (state.level.enableBoardOfDirectors) {
@@ -555,6 +557,7 @@ class GameRenderer {
                 ArenaTheme.HANOI -> drawChanBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.HANOI_SPA -> drawCaramelBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.OMEGA_FINALE -> drawOmegaBoss(canvas, state.boss, state.elapsedTime)
+                ArenaTheme.CRYSTAL_TERRACE -> drawCrystalSniperBoss(canvas, state)
                 ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
                     drawAshenWardenBoss(canvas, state)
                 } else {
@@ -1919,6 +1922,28 @@ class GameRenderer {
             val top = platform.y
             val bottom = platform.y + platform.height
 
+            if (state.level.arenaTheme == ArenaTheme.CRYSTAL_TERRACE) {
+                // Pretty marble & rose-gold crystal balcony with hanging prism pendants
+                scratchFillPaint.color = 0xFFEDE7F6.toInt()
+                tempRect.set(left, top, right, bottom + 6f)
+                canvas.drawRoundRect(tempRect, 12f, 12f, scratchFillPaint)
+                scratchStrokePaint.color = 0xFFF48FB1.toInt()
+                scratchStrokePaint.strokeWidth = 3.5f
+                canvas.drawRoundRect(tempRect, 12f, 12f, scratchStrokePaint)
+                // Decorative arches & hanging crystals underneath
+                scratchFillPaint.color = 0xFF80DEEA.toInt()
+                for (cx in floatArrayOf(left + 34f, platform.x, right - 34f)) {
+                    tempPath.reset()
+                    tempPath.moveTo(cx, bottom + 6f)
+                    tempPath.lineTo(cx + 8f, bottom + 18f)
+                    tempPath.lineTo(cx, bottom + 30f)
+                    tempPath.lineTo(cx - 8f, bottom + 18f)
+                    tempPath.close()
+                    canvas.drawPath(tempPath, scratchFillPaint)
+                }
+                continue
+            }
+
             tempRect.set(left, top, right, bottom)
             canvas.drawRoundRect(tempRect, 10f, 10f, controlBgPaint)
             val borderPaint = when (state.boss.phase) {
@@ -2881,6 +2906,7 @@ class GameRenderer {
         ArenaTheme.HANOI_SPA -> BOSS_KIND_CARAMEL
         ArenaTheme.OMEGA_FINALE -> BOSS_KIND_OMEGA
         ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) BOSS_KIND_ASHEN else BOSS_KIND_HOLLOW
+        ArenaTheme.CRYSTAL_TERRACE -> BOSS_KIND_SELENE
         ArenaTheme.DEEP_SPACE -> when {
             state.level.enableEclipseBoss -> BOSS_KIND_ECLIPSE
             state.level.enablePlayerSpecial -> BOSS_KIND_LEVIATHAN
@@ -3129,6 +3155,17 @@ class GameRenderer {
                         x + cos(a) * r * (1.35f + pulse * 0.2f), y + sin(a) * r * (1.35f + pulse * 0.2f),
                         scratchStrokePaint
                     )
+                }
+            }
+            BOSS_KIND_SELENE -> {
+                // Shedding shimmering crystal shards + flickering rose-cyan aura
+                scratchStrokePaint.color = Color.argb((120 + pulse * 130).toInt(), 244, 143, 177)
+                scratchStrokePaint.strokeWidth = 4.5f
+                canvas.drawCircle(x, y, r * (1.1f + pulse * 0.12f), scratchStrokePaint)
+                for (i in 0..4) {
+                    val p = (t * 2.2f + i * 0.2f) % 1f
+                    scratchFillPaint.color = if (i % 2 == 0) 0xFF80DEEA.toInt() else 0xFFF48FB1.toInt()
+                    canvas.drawCircle(x + (i - 2) * 26f, y - r * 0.4f + p * 95f, 7f, scratchFillPaint)
                 }
             }
         }
@@ -3497,6 +3534,31 @@ class GameRenderer {
                 }
                 drawCenteredBadge(canvas, "...ECLISSI SPEZZATA...", x, y - r - 28f, 0xFFFFD54F.toInt())
             }
+            BOSS_KIND_SELENE -> {
+                // Crystal bow shatters into floating cyan-pink prisms while Selene kneels gracefully
+                val alpha = ((1f - (dt / 2.5f).coerceIn(0f, 0.7f)) * 235).toInt()
+                for (i in 0..7) {
+                    val a = i * 0.785f + dt * 1.4f
+                    val dist = 28f + p * 145f
+                    scratchFillPaint.color = if (i % 2 == 0) Color.argb(alpha, 128, 222, 234) else Color.argb(alpha, 244, 143, 177)
+                    val px = x + cos(a) * dist
+                    val py = y + sin(a) * dist * 0.8f - p * 30f
+                    tempPath.reset()
+                    tempPath.moveTo(px, py - 12f)
+                    tempPath.lineTo(px + 9f, py)
+                    tempPath.lineTo(px, py + 12f)
+                    tempPath.lineTo(px - 9f, py)
+                    tempPath.close()
+                    canvas.drawPath(tempPath, scratchFillPaint)
+                }
+                canvas.save()
+                canvas.translate(x, y + p * 26f)
+                bossArmorPaint.color = 0xFFFFDBCC.toInt()
+                canvas.drawCircle(0f, -10f, r * 0.34f, bossArmorPaint)
+                drawXEyes(canvas, 0f, -12f, 11f, 5f)
+                canvas.restore()
+                drawCenteredBadge(canvas, "...CRISTALLO INFRANTO...", x, y - r - 22f, 0xFFF48FB1.toInt())
+            }
         }
     }
 
@@ -3741,6 +3803,7 @@ class GameRenderer {
     private fun drawIntroDialog(canvas: Canvas, state: GameState) {
         val isAshen = state.level.enableStaggerBoss
         val isEclipse = state.level.enableEclipseBoss
+        val isSelene = state.level.enableGlassCannon
         val total = 4.8f
         val elapsed = (total - state.introDialogTimer).coerceIn(0f, total)
         val page = when {
@@ -3749,6 +3812,11 @@ class GameRenderer {
             else -> 2
         }
         val line1 = when {
+            isSelene -> when (page) {
+                0 -> "\"Così lontano, eppure"
+                1 -> "\"I miei cristalli ti bloccano:"
+                else -> "\"Raggiungimi sulle terrazze"
+            }
             isEclipse -> when (page) {
                 0 -> "\"Il sole si oscura..."
                 1 -> "\"Sostieni il fuoco o la Nova"
@@ -3766,6 +3834,11 @@ class GameRenderer {
             }
         }
         val line2 = when {
+            isSelene -> when (page) {
+                0 -> "osi sfidare il mio arco?\""
+                1 -> "schiva i tiri e rompili!\""
+                else -> "prima che io svanisca!\""
+            }
             isEclipse -> when (page) {
                 0 -> "nessuna stella sopravvive.\""
                 1 -> "per incrinare l'Eclissi.\""
@@ -3783,11 +3856,13 @@ class GameRenderer {
             }
         }
         val accent = when {
+            isSelene -> 0xFFF48FB1.toInt()
             isEclipse -> 0xFFE040FB.toInt()
             isAshen -> 0xFFFFAB40.toInt()
             else -> 0xFF80DEEA.toInt()
         }
         val speaker = when {
+            isSelene -> "SELENE, LA CECCHINA"
             isEclipse -> "L'ARALDO DELL'ECLISSI"
             isAshen -> "IL CUSTODE DI CENERE"
             else -> "IL CAVALIERE VUOTO"
@@ -3807,13 +3882,14 @@ class GameRenderer {
         tempRect.set(boxLeft, boxTop, boxRight, boxBottom)
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchFillPaint)
         scratchStrokePaint.color = when {
+            isSelene -> 0xFFFCE4EC.toInt()
             isEclipse -> 0xFFF3E5F5.toInt()
             isAshen -> 0xFFFFE0B2.toInt()
             else -> 0xFFE0F7FA.toInt()
         }
         scratchStrokePaint.strokeWidth = 4f
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchStrokePaint)
-        scratchStrokePaint.color = Color.argb(90, if (isAshen) 255 else if (isEclipse) 224 else 128, if (isAshen) 171 else if (isEclipse) 64 else 222, if (isAshen) 64 else if (isEclipse) 251 else 234)
+        scratchStrokePaint.color = Color.argb(90, if (isSelene) 244 else if (isAshen) 255 else if (isEclipse) 224 else 128, if (isSelene) 143 else if (isAshen) 171 else if (isEclipse) 64 else 222, if (isSelene) 177 else if (isAshen) 64 else if (isEclipse) 251 else 234)
         scratchStrokePaint.strokeWidth = 2f
         tempRect.set(boxLeft + 10f, boxTop + 10f, boxRight - 10f, boxBottom - 10f)
         canvas.drawRoundRect(tempRect, 16f, 16f, scratchStrokePaint)
@@ -3826,7 +3902,21 @@ class GameRenderer {
         scratchStrokePaint.color = accent
         scratchStrokePaint.strokeWidth = 3f
         canvas.drawCircle(px, py, 56f, scratchStrokePaint)
-        if (isEclipse) {
+        if (isSelene) {
+            // Miniature Selene: flowing silver-lilac hair + crescent tiara + cute face
+            scratchFillPaint.color = 0xFFD1C4E9.toInt()
+            canvas.drawCircle(px, py - 2f, 34f, scratchFillPaint)
+            scratchFillPaint.color = 0xFFFFE0CC.toInt()
+            canvas.drawCircle(px, py + 4f, 22f, scratchFillPaint)
+            scratchFillPaint.color = 0xFF80DEEA.toInt()
+            canvas.drawCircle(px - 8f, py + 2f, 4f, scratchFillPaint)
+            canvas.drawCircle(px + 8f, py + 2f, 4f, scratchFillPaint)
+            // Crystal crescent tiara
+            scratchStrokePaint.color = 0xFFFFD54F.toInt()
+            scratchStrokePaint.strokeWidth = 3.5f
+            tempRect.set(px - 14f, py - 34f, px + 14f, py - 12f)
+            canvas.drawArc(tempRect, 10f, 160f, false, scratchStrokePaint)
+        } else if (isEclipse) {
             // Miniature blazing black-gold Eclipse
             scratchFillPaint.color = 0xFFFFD54F.toInt()
             canvas.drawCircle(px, py, 32f, scratchFillPaint)
@@ -4313,6 +4403,188 @@ class GameRenderer {
         phaseBadgePaint.textAlign = Paint.Align.LEFT
     }
 
+    private fun drawCrystalTerraceBackground(canvas: Canvas, state: GameState) {
+        skyGradientPaint.shader = LinearGradient(
+            0f, 0f, 0f, state.groundY,
+            0xFF1A1038.toInt(), 0xFF3E1E56.toInt(), Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, state.worldWidth, state.groundY, skyGradientPaint)
+        skyGradientPaint.shader = null
+
+        // Glowing crescent moon in upper left
+        scratchFillPaint.color = 0xFFFFF8E1.toInt()
+        canvas.drawCircle(185f, 300f, 64f, scratchFillPaint)
+        scratchFillPaint.color = 0xFF211340.toInt()
+        canvas.drawCircle(208f, 286f, 54f, scratchFillPaint)
+
+        // Delicate crystal pavilion arches & columns
+        scratchStrokePaint.color = Color.argb(85, 244, 143, 177)
+        scratchStrokePaint.strokeWidth = 5f
+        tempRect.set(120f, 240f, 880f, 940f)
+        canvas.drawArc(tempRect, 180f, 180f, false, scratchStrokePaint)
+        scratchStrokePaint.color = Color.argb(65, 128, 222, 234)
+        scratchStrokePaint.strokeWidth = 4f
+        tempRect.set(240f, 360f, 760f, 960f)
+        canvas.drawArc(tempRect, 180f, 180f, false, scratchStrokePaint)
+
+        // Hanging twilight garden lanterns
+        val t = state.elapsedTime
+        for (lx in floatArrayOf(150f, 350f, 650f, 850f)) {
+            val sway = sin(t * 1.8f + lx) * 6f
+            scratchStrokePaint.color = 0xFFB39DDB.toInt()
+            scratchStrokePaint.strokeWidth = 2.5f
+            canvas.drawLine(lx, 170f, lx + sway, 245f, scratchStrokePaint)
+            scratchFillPaint.color = 0xFFFFE082.toInt()
+            canvas.drawCircle(lx + sway, 255f, 11f, scratchFillPaint)
+        }
+
+        // Drifting rose & cyan stardust
+        for (i in 0..14) {
+            val sx = ((i * 73f + sin(t * 0.9f + i) * 38f) % state.worldWidth + state.worldWidth) % state.worldWidth
+            val sy = state.groundY - ((t * (20f + (i % 3) * 9f) + i * 88f) % (state.groundY - 160f))
+            scratchFillPaint.color = if (i % 2 == 0) Color.argb(145, 244, 143, 177) else Color.argb(145, 128, 222, 234)
+            canvas.drawCircle(sx, sy, 3.5f + (i % 2) * 2f, scratchFillPaint)
+        }
+    }
+
+    private fun drawBarriers(canvas: Canvas, state: GameState) {
+        for (b in state.barriers) {
+            if (b.isDestroyed) continue
+            val halfW = b.width * 0.5f
+            val halfH = b.height * 0.5f
+            val isHit = b.hitFlashTimer > 0f
+
+            // Faceted crystal prism wall
+            scratchFillPaint.color = if (isHit) Color.WHITE else Color.argb(190, 128, 222, 234)
+            tempPath.reset()
+            tempPath.moveTo(b.x, b.y - halfH - 12f)
+            tempPath.lineTo(b.x + halfW, b.y - halfH + 14f)
+            tempPath.lineTo(b.x + halfW, b.y + halfH)
+            tempPath.lineTo(b.x - halfW, b.y + halfH)
+            tempPath.lineTo(b.x - halfW, b.y - halfH + 14f)
+            tempPath.close()
+            canvas.drawPath(tempPath, scratchFillPaint)
+
+            scratchStrokePaint.color = 0xFFFCE4EC.toInt()
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawPath(tempPath, scratchStrokePaint)
+
+            // Crack lines when damaged
+            if (b.hp < b.maxHp) {
+                scratchStrokePaint.color = 0xFFFFFFFF.toInt()
+                scratchStrokePaint.strokeWidth = 3f
+                canvas.drawLine(b.x - 10f, b.y - 24f, b.x + 8f, b.y + 4f, scratchStrokePaint)
+                canvas.drawLine(b.x + 8f, b.y + 4f, b.x - 6f, b.y + 28f, scratchStrokePaint)
+            }
+
+            // Mini HP bar above crystal barrier
+            val ratio = (b.hp.toFloat() / b.maxHp.toFloat()).coerceIn(0f, 1f)
+            tempRect.set(b.x - 24f, b.y - halfH - 26f, b.x + 24f, b.y - halfH - 18f)
+            canvas.drawRoundRect(tempRect, 4f, 4f, barBgPaint)
+            scratchFillPaint.color = 0xFF80DEEA.toInt()
+            tempRect.set(b.x - 24f, b.y - halfH - 26f, b.x - 24f + 48f * ratio, b.y - halfH - 18f)
+            canvas.drawRoundRect(tempRect, 4f, 4f, scratchFillPaint)
+        }
+    }
+
+    private fun drawCrystalSniperBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val dir = boss.facingDir.toFloat()
+        val t = state.elapsedTime
+        val isHit = boss.hitFlashTimer > 0f
+        val aim = state.internal.sniperAimAngle.toDouble()
+        val ca = cos(aim).toFloat()
+        val sa = sin(aim).toFloat()
+
+        // --- PURE VISUAL SNIPER TELEGRAPHING (NO TEXT) ---
+        if (boss.action == BossAction.TELEGRAPH_CHARGE) {
+            val pulse = 0.5f + 0.5f * sin(t * 40f)
+            val locked = boss.actionTimer <= 0.35f
+            scratchStrokePaint.color = if (locked) {
+                Color.argb(235, 255, 64, 129)
+            } else {
+                Color.argb((120 + pulse * 100).toInt(), 128, 222, 234)
+            }
+            scratchStrokePaint.strokeWidth = if (locked) 6f else 3f
+            canvas.drawLine(x + ca * 44f, y + sa * 44f, x + ca * 1300f, y + sa * 1300f, scratchStrokePaint)
+        } else if (boss.action == BossAction.TELEGRAPH_VOLLEY) {
+            val pulse = 0.5f + 0.5f * sin(t * 30f)
+            val aimDeg = (aim * 180.0 / kotlin.math.PI).toFloat()
+            scratchStrokePaint.color = Color.argb((140 + pulse * 110).toInt(), 244, 143, 177)
+            scratchStrokePaint.strokeWidth = 6f
+            tempRect.set(x - r * 1.15f, y - r * 1.15f, x + r * 1.15f, y + r * 1.15f)
+            canvas.drawArc(tempRect, aimDeg - 32f, 64f, false, scratchStrokePaint)
+        }
+
+        val floatY = y + sin(t * 4.5f) * 4f
+
+        // 1. Long flowing silver-lilac hair behind her
+        val hairWave = sin(t * 7f) * 10f
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFFD1C4E9.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - r * 0.28f, floatY - r * 0.55f)
+        tempPath.lineTo(x + r * 0.28f, floatY - r * 0.55f)
+        tempPath.lineTo(x - dir * r * 0.65f + hairWave, floatY + r * 0.55f)
+        tempPath.lineTo(x - dir * r * 0.22f + hairWave * 0.5f, floatY + r * 0.70f)
+        tempPath.close()
+        canvas.drawPath(tempPath, bossArmorPaint)
+        canvas.drawPath(tempPath, bossOutlinePaint)
+
+        // 2. Elegant violet-indigo & rose-gold dress/cloak
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFF5E35B1.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - r * 0.26f, floatY - r * 0.14f)
+        tempPath.lineTo(x + r * 0.26f, floatY - r * 0.14f)
+        tempPath.lineTo(x + r * 0.56f, floatY + r * 0.92f)
+        tempPath.lineTo(x - r * 0.56f, floatY + r * 0.92f)
+        tempPath.close()
+        canvas.drawPath(tempPath, bossArmorPaint)
+        scratchStrokePaint.color = 0xFFF48FB1.toInt()
+        scratchStrokePaint.strokeWidth = 3.5f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // Rose-gold sash & crystal brooch
+        scratchFillPaint.color = 0xFFFFD54F.toInt()
+        tempRect.set(x - r * 0.30f, floatY + r * 0.16f, x + r * 0.30f, floatY + r * 0.28f)
+        canvas.drawRoundRect(tempRect, 4f, 4f, scratchFillPaint)
+        scratchFillPaint.color = 0xFF80DEEA.toInt()
+        canvas.drawCircle(x, floatY + r * 0.02f, 9f, scratchFillPaint)
+
+        // 3. Cute face, expressive cyan eyes, and golden crescent tiara
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFFFFE0CC.toInt()
+        canvas.drawCircle(x, floatY - r * 0.42f, r * 0.32f, bossArmorPaint)
+        canvas.drawCircle(x, floatY - r * 0.42f, r * 0.32f, bossOutlinePaint)
+        scratchFillPaint.color = 0xFF00BCD4.toInt()
+        canvas.drawCircle(x + dir * 7f - 6f, floatY - r * 0.44f, 4.5f, scratchFillPaint)
+        canvas.drawCircle(x + dir * 7f + 8f, floatY - r * 0.44f, 4.5f, scratchFillPaint)
+        // Crescent tiara
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        tempRect.set(x - 16f, floatY - r * 0.86f, x + 16f, floatY - r * 0.58f)
+        canvas.drawArc(tempRect, 15f, 150f, false, scratchStrokePaint)
+
+        // 4. Aimed Crystal Sniper Bow rotated toward target!
+        canvas.save()
+        canvas.translate(x + ca * 14f, floatY + sa * 14f)
+        canvas.rotate((aim * 180.0 / kotlin.math.PI).toFloat())
+        scratchStrokePaint.color = 0xFF80DEEA.toInt()
+        scratchStrokePaint.strokeWidth = 6f
+        tempRect.set(-16f, -44f, 38f, 44f)
+        canvas.drawArc(tempRect, -75f, 150f, false, scratchStrokePaint)
+        scratchStrokePaint.color = 0xFFF48FB1.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawLine(-4f, 0f, 52f, 0f, scratchStrokePaint)
+        canvas.restore()
+
+        val statusLabel = "FASE ${boss.phase}/3 • GLASS CANNON"
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
     companion object {
         private const val BOSS_KIND_SHADOW = 0
         private const val BOSS_KIND_IRON = 1
@@ -4331,5 +4603,6 @@ class GameRenderer {
         private const val BOSS_KIND_LEVIATHAN = 14
         private const val BOSS_KIND_ASHEN = 15
         private const val BOSS_KIND_ECLIPSE = 16
+        private const val BOSS_KIND_SELENE = 17
     }
 }

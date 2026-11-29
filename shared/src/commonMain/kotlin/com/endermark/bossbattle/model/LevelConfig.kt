@@ -20,7 +20,8 @@ enum class ArenaTheme {
     HANOI_SPA,
     OMEGA_FINALE,
     DEEP_SPACE,
-    HOLLOW_SANCTUM
+    HOLLOW_SANCTUM,
+    CRYSTAL_TERRACE
 }
 
 class BossLevel(
@@ -49,6 +50,7 @@ class BossLevel(
     val enablePlayerSpecial: Boolean = false,
     val enableStaggerBoss: Boolean = false,
     val enableEclipseBoss: Boolean = false,
+    val enableGlassCannon: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -547,6 +549,26 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_27 = BossLevel(
+        id = 27,
+        title = "LIVELLO 27 • TERRAZZA LUNARE",
+        bossName = "SELENE",
+        subtitle = "Glass Cannon • Rompi le barriere di cristallo sulle terrazze, colpiscila prima che scappi!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.CRYSTAL_TERRACE,
+        hasShield = false,
+        bossMaxHp = 110,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableGlassCannon = true,
+        bossBaseSpeed = 140f,
+        bossAttackInterval = 1.95f,
+        bossEnragedAttackInterval = 1.45f,
+        bossProjectileSpeed = 520f,
+        bossEnragedProjectileSpeed = 640f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -573,7 +595,8 @@ object LevelCatalog {
         LEVEL_23,
         LEVEL_24,
         LEVEL_25,
-        LEVEL_26
+        LEVEL_26,
+        LEVEL_27
     )
 
     fun findById(id: Int): BossLevel {

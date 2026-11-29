@@ -390,5 +390,39 @@ class DifferentialGoldenTest {
             ec.update(0.02f)
         }
         assertTrue("Eclipse Herald should be stunned after sustained rapid fire", ec.state.boss.isStunned)
+
+        // Level 27: Selene Glass Cannon has 4 terrace balconies, crystal barrier shatters in 2 hits, and she flees after 2 hits
+        val sel = BossBattleEngine(level = LevelCatalog.LEVEL_27)
+        sel.handleTapOrRestart()
+        assertTrue("Level 27 should start with intro dialog", sel.state.isIntroDialogActive)
+        assertEquals("Level 27 should have 4 terrace platforms", 4, sel.state.platforms.size)
+        assertTrue("Level 27 should spawn a crystal barrier", sel.state.barriers.isNotEmpty())
+        sel.state.introDialogTimer = 0f
+
+        // Shatter the crystal barrier in 2 melee hits
+        val barrier = sel.state.barriers.first()
+        sel.state.player.x = barrier.x - 50f
+        sel.state.player.y = barrier.y
+        sel.state.player.facingDir = 1
+        repeat(2) {
+            sel.state.player.meleeCooldown = 0f
+            sel.triggerMeleeAttack()
+            sel.update(0.02f)
+            sel.state.player.meleeTimer = 0f
+        }
+        assertTrue("Crystal barrier should shatter after 2 melee hits", barrier.isDestroyed)
+
+        // Land 2 melee hits on Selene -> she should flee to a different perch!
+        val initialPerch = sel.state.internal.sniperPerchIndex
+        sel.state.player.x = sel.state.boss.x - 55f
+        sel.state.player.y = sel.state.boss.y
+        sel.state.player.facingDir = 1
+        repeat(2) {
+            sel.state.player.meleeCooldown = 0f
+            sel.triggerMeleeAttack()
+            sel.update(0.02f)
+            sel.state.player.meleeTimer = 0f
+        }
+        assertTrue("Selene should flee to another terrace after 2 hits", sel.state.internal.sniperPerchIndex != initialPerch)
     }
 }

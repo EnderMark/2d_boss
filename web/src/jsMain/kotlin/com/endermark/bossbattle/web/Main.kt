@@ -176,6 +176,7 @@ private fun initApp() {
             level.mode == BattleMode.FREE_FLIGHT_SHOOTER -> "SPAZIO 360°"
             level.enableStaggerBoss -> "HOLLOW • STAGGER"
             level.enableHollowKnight -> "HOLLOW KNIGHT"
+            level.enableGlassCannon -> "GLASS CANNON"
             level.enablePistol -> "PLATFORM PISTOLA"
             level.mode == BattleMode.MELEE_PLATFORMER -> "PLATFORM"
             else -> "ARCADE"
