@@ -269,4 +269,38 @@ class DifferentialGoldenTest {
             )
         }
     }
+
+    @Test
+    fun allBossesRenderUniqueNearDeathAndDefeatAnimations() {
+        val renderer = GameRenderer()
+        val nearDeathHashes = mutableSetOf<String>()
+        val defeatHashes = mutableSetOf<String>()
+
+        for (level in LevelCatalog.levels) {
+            val engine = BossBattleEngine(level = level)
+            engine.handleTapOrRestart()
+            engine.update(0.5f)
+
+            // Near-death state (<= 25% HP)
+            engine.state.boss.hp = (engine.state.boss.maxHp / 5).coerceAtLeast(1)
+            engine.state.secondaryBoss?.let { it.hp = (it.maxHp / 5).coerceAtLeast(1) }
+            val nearRec = RecordingCanvas()
+            renderer.render(nearRec, engine.state)
+            nearDeathHashes.add(nearRec.digestHex())
+
+            // Defeat state (0 HP + defeatTime advancing)
+            engine.state.boss.hp = 0
+            engine.state.secondaryBoss?.let { it.hp = 0 }
+            engine.state.status = com.endermark.bossbattle.model.GameStatus.VICTORY
+            engine.update(0.6f)
+            assertTrue("boss.defeatTime should advance on Level ${level.id}", engine.state.boss.defeatTime > 0f)
+            val defRec = RecordingCanvas()
+            renderer.render(defRec, engine.state)
+            defeatHashes.add(defRec.digestHex())
+        }
+
+        // At least 14 distinct visual boss archetypes across all 22 levels
+        assertTrue("Expected >= 14 distinct near-death renders, got ${nearDeathHashes.size}", nearDeathHashes.size >= 14)
+        assertTrue("Expected >= 14 distinct defeat renders, got ${defeatHashes.size}", defeatHashes.size >= 14)
+    }
 }

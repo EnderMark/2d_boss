@@ -285,6 +285,7 @@ class BossBattleEngine(
                 facingDir = -1
                 vanishTimer = 0f
                 hitsSinceVanish = 0
+                defeatTime = 0f
             }
             if (level.enableBoardOfDirectors) {
                 state.secondaryBoss = Boss(
@@ -350,6 +351,7 @@ class BossBattleEngine(
                 facingDir = 1
                 vanishTimer = 0f
                 hitsSinceVanish = 0
+                defeatTime = 0f
             }
             if (level.enableBoardOfDirectors) {
                 state.secondaryBoss = Boss(
@@ -378,6 +380,14 @@ class BossBattleEngine(
         }
         updateParticles(dt)
         updateDisplayedBossHp(dt)
+        if (state.boss.hp <= 0) {
+            state.boss.defeatTime += dt
+        }
+        state.secondaryBoss?.let { sec ->
+            if (sec.hp <= 0) {
+                sec.defeatTime += dt
+            }
+        }
 
         if (state.status != GameStatus.PLAYING) {
             if (state.endStateCooldown > 0f) {

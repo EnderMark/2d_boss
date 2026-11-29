@@ -220,7 +220,8 @@ class Boss(
     var actionTimer: Float = 0f,
     var facingDir: Int = -1,
     var vanishTimer: Float = 0f,
-    var hitsSinceVanish: Int = 0
+    var hitsSinceVanish: Int = 0,
+    var defeatTime: Float = 0f
 ) {
     val hpRatio: Float
         get() = (hp.toFloat() / maxHp.toFloat()).coerceIn(0f, 1f)
@@ -239,6 +240,9 @@ class Boss(
 
     val isEnraged: Boolean
         get() = hp <= maxHp / 2 || phase >= 2
+
+    val isNearDeath: Boolean
+        get() = hp > 0 && hpRatio <= 0.25f
 
     val isVanished: Boolean
         get() = vanishTimer > 0f

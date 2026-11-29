@@ -542,6 +542,13 @@ class GameRenderer {
         if (state.level.enableBoardOfDirectors) {
             drawBoardOfDirectors(canvas, state)
         } else if (state.boss.hp > 0 && !state.boss.isVanished) {
+            val nearDeath = state.boss.isNearDeath
+            if (nearDeath) {
+                val shake = sin(state.elapsedTime * 52f) * 6f
+                val shakeY = cos(state.elapsedTime * 44f) * 3.5f
+                canvas.save()
+                canvas.translate(shake, shakeY)
+            }
             when (state.level.arenaTheme) {
                 ArenaTheme.HANOI -> drawChanBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.HANOI_SPA -> drawCaramelBoss(canvas, state.boss, state.elapsedTime)
@@ -566,6 +573,12 @@ class GameRenderer {
                 ArenaTheme.IRON_ARENA -> drawMeleeBoss(canvas, state.boss, state.elapsedTime)
                 else -> drawShooterBoss(canvas, state.boss, state.elapsedTime)
             }
+            if (nearDeath) {
+                drawBossNearDeathAnimation(canvas, state, state.boss, resolveBossVisualKind(state))
+                canvas.restore()
+            }
+        } else if (state.boss.hp <= 0) {
+            drawBossDefeatAnimation(canvas, state, state.boss, resolveBossVisualKind(state))
         }
 
         when {
@@ -2554,21 +2567,64 @@ class GameRenderer {
         }
 
         if (lollo.hp > 0 && !lollo.isVanished) {
+            val nd = lollo.isNearDeath
+            if (nd) {
+                canvas.save()
+                canvas.translate(sin(state.elapsedTime * 52f) * 6f, cos(state.elapsedTime * 44f) * 3.5f)
+            }
             // Super-CEO golden aura if Ivanone is KO
             if (ivanone == null || ivanone.hp <= 0) {
                 val auraR = lollo.radius * (1.28f + 0.05f * sin(state.elapsedTime * 11f))
                 canvas.drawCircle(lollo.x, lollo.y, auraR, controlAttackBorderPaint)
             }
             drawLolloZurichBoss(canvas, lollo, state.elapsedTime)
+            if (nd) {
+                drawBossNearDeathAnimation(canvas, state, lollo, BOSS_KIND_LOLLO)
+                canvas.restore()
+            }
+        } else if (lollo.hp <= 0) {
+            drawBossDefeatAnimation(canvas, state, lollo, BOSS_KIND_LOLLO)
         }
 
         if (ivanone != null && ivanone.hp > 0 && !ivanone.isVanished) {
+            val nd = ivanone.isNearDeath
+            if (nd) {
+                canvas.save()
+                canvas.translate(sin(state.elapsedTime * 50f + 1.1f) * 6f, cos(state.elapsedTime * 42f) * 3.5f)
+            }
             // Super-CEO golden aura if Lollo is KO
             if (lollo.hp <= 0) {
                 val auraR = ivanone.radius * (1.28f + 0.05f * sin(state.elapsedTime * 11f))
                 canvas.drawCircle(ivanone.x, ivanone.y, auraR, controlAttackBorderPaint)
             }
             drawIvanoneBoss(canvas, ivanone, state.elapsedTime)
+            if (nd) {
+                drawBossNearDeathAnimation(canvas, state, ivanone, BOSS_KIND_IVANONE)
+                canvas.restore()
+            }
+        } else if (ivanone != null && ivanone.hp <= 0) {
+            drawBossDefeatAnimation(canvas, state, ivanone, BOSS_KIND_IVANONE)
+        }
+
+        if (lollo.hp <= 0 && ivanone != null && ivanone.hp <= 0) {
+            val t = min(lollo.defeatTime, ivanone.defeatTime)
+            val stampScale = (1.6f - (t * 2.5f).coerceAtMost(0.6f))
+            val cx = state.worldWidth * 0.5f
+            val cy = 360f
+            canvas.save()
+            canvas.translate(cx, cy)
+            canvas.rotate(-12f)
+            canvas.scale(stampScale, stampScale)
+            scratchStrokePaint.color = 0xFFE53935.toInt()
+            scratchStrokePaint.strokeWidth = 9f
+            tempRect.set(-220f, -44f, 220f, 44f)
+            canvas.drawRoundRect(tempRect, 14f, 14f, scratchStrokePaint)
+            phaseBadgePaint.textAlign = Paint.Align.CENTER
+            phaseBadgePaint.color = 0xFFFF5252.toInt()
+            canvas.drawText("FALLIMENTO • BOARD SCIOLTO!", 0f, 12f, phaseBadgePaint)
+            phaseBadgePaint.textAlign = Paint.Align.LEFT
+            phaseBadgePaint.color = 0xFFFFCA28.toInt()
+            canvas.restore()
         }
     }
 
@@ -2713,7 +2769,12 @@ class GameRenderer {
     }
 
     private fun drawOverlay(canvas: Canvas, state: GameState) {
-        canvas.drawRect(0f, 0f, state.worldWidth, state.worldHeight, overlayScrimPaint)
+        if (state.status == GameStatus.VICTORY) {
+            scratchFillPaint.color = Color.argb(115, 6, 9, 20)
+            canvas.drawRect(0f, 0f, state.worldWidth, state.worldHeight, scratchFillPaint)
+        } else {
+            canvas.drawRect(0f, 0f, state.worldWidth, state.worldHeight, overlayScrimPaint)
+        }
 
         val centerX = state.worldWidth / 2f
         val centerY = state.worldHeight / 2f
@@ -2733,7 +2794,7 @@ class GameRenderer {
             )
             GameStatus.VICTORY -> Triple(
                 "VITTORIA!",
-                "Hai sconfitto ${state.boss.name}",
+                "Hai sconfitto ${state.level.bossName}",
                 "Tocca per rigiocare"
             )
             GameStatus.DEFEAT -> Triple(
@@ -2757,5 +2818,510 @@ class GameRenderer {
             buttonRect.centerY() + 12f,
             menuButtonTextPaint
         )
+    }
+
+    private fun resolveBossVisualKind(state: GameState): Int = when (state.level.arenaTheme) {
+        ArenaTheme.IRON_ARENA -> BOSS_KIND_IRON
+        ArenaTheme.HANOI -> BOSS_KIND_CHAN
+        ArenaTheme.ZURICH -> BOSS_KIND_LOLLO
+        ArenaTheme.STUDIO -> BOSS_KIND_IVANONE
+        ArenaTheme.PARIS -> BOSS_KIND_LOUISE
+        ArenaTheme.GOOGLE_ZURICH -> BOSS_KIND_MARCO
+        ArenaTheme.HANOI_SPA -> BOSS_KIND_CARAMEL
+        ArenaTheme.OMEGA_FINALE -> BOSS_KIND_OMEGA
+        ArenaTheme.DEEP_SPACE -> when {
+            state.level.enableTechLeadLollo -> BOSS_KIND_TECH_LEAD
+            state.level.enableGiantLollo -> BOSS_KIND_GIANT_LOLLO
+            state.level.enableTurretFortress -> BOSS_KIND_FORTRESS
+            else -> BOSS_KIND_DREADNOUGHT
+        }
+        else -> BOSS_KIND_SHADOW
+    }
+
+    private fun drawCenteredBadge(canvas: Canvas, text: String, x: Float, y: Float, color: Int) {
+        val prevColor = phaseBadgePaint.color
+        phaseBadgePaint.textAlign = Paint.Align.CENTER
+        phaseBadgePaint.color = color
+        canvas.drawText(text, x, y, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+        phaseBadgePaint.color = prevColor
+    }
+
+    private fun drawXEyes(canvas: Canvas, cx: Float, cy: Float, spacing: Float, size: Float) {
+        scratchStrokePaint.color = 0xFF1A1A1A.toInt()
+        scratchStrokePaint.strokeWidth = 5f
+        for (dir in -1..1 step 2) {
+            val ex = cx + dir * spacing
+            canvas.drawLine(ex - size, cy - size, ex + size, cy + size, scratchStrokePaint)
+            canvas.drawLine(ex + size, cy - size, ex - size, cy + size, scratchStrokePaint)
+        }
+    }
+
+    private fun drawBossNearDeathAnimation(canvas: Canvas, state: GameState, boss: Boss, kind: Int) {
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val t = state.elapsedTime
+        val pulse = 0.5f + 0.5f * sin(t * 18f)
+
+        when (kind) {
+            BOSS_KIND_SHADOW -> {
+                // Glowing cyan/red hull cracks + electric arcs
+                scratchStrokePaint.color = if (pulse > 0.5f) 0xFF00E5FF.toInt() else 0xFFFF1744.toInt()
+                scratchStrokePaint.strokeWidth = 4f
+                for (i in 0..2) {
+                    val a = i * 2.1f + 0.4f
+                    val x1 = x + cos(a) * r * 0.25f
+                    val y1 = y + sin(a) * r * 0.25f
+                    val xm = x + cos(a + 0.25f) * r * 0.62f + sin(t * 28f + i) * 6f
+                    val ym = y + sin(a + 0.25f) * r * 0.62f
+                    val x2 = x + cos(a - 0.1f) * r * 0.98f
+                    val y2 = y + sin(a - 0.1f) * r * 0.98f
+                    canvas.drawLine(x1, y1, xm, ym, scratchStrokePaint)
+                    canvas.drawLine(xm, ym, x2, y2, scratchStrokePaint)
+                }
+            }
+            BOSS_KIND_IRON -> {
+                // Hissing steam puffs from shoulders + flashing red danger beacon
+                scratchFillPaint.color = Color.argb(175, 224, 234, 240)
+                for (side in -1..1 step 2) {
+                    val puffPhase = (t * 2.4f + if (side > 0) 0.5f else 0f) % 1f
+                    canvas.drawCircle(
+                        x + side * r * 0.72f + side * puffPhase * 28f,
+                        y - r * 0.52f - puffPhase * 46f,
+                        10f + puffPhase * 16f,
+                        scratchFillPaint
+                    )
+                }
+                scratchFillPaint.color = Color.argb((120 + pulse * 135).toInt(), 255, 23, 68)
+                canvas.drawCircle(x, y - r * 0.96f, 14f + pulse * 6f, scratchFillPaint)
+            }
+            BOSS_KIND_CHAN -> {
+                // Sweat drops + wobbling conical hat alert
+                scratchFillPaint.color = 0xFF4FC3F7.toInt()
+                for (i in 0..2) {
+                    val drop = (t * 2.6f + i * 0.33f) % 1f
+                    val sx = x + (i - 1) * r * 0.55f
+                    val sy = y - r * 0.45f + drop * r * 0.85f
+                    canvas.drawCircle(sx, sy, 7f, scratchFillPaint)
+                }
+                if (pulse > 0.45f) {
+                    drawCenteredBadge(canvas, "AIAH!", x, y - r * 1.38f, 0xFFFFEB3B.toInt())
+                }
+            }
+            BOSS_KIND_LOLLO -> {
+                // Flushed bald head + flying CHF banknotes escaping his pockets
+                scratchFillPaint.color = Color.argb(110, 229, 57, 53)
+                canvas.drawCircle(x, y - r * 0.15f, r * 0.62f, scratchFillPaint)
+                for (i in 0..2) {
+                    val p = (t * 1.9f + i * 0.33f) % 1f
+                    val bx = x + (i - 1) * 42f + sin(t * 7f + i) * 18f
+                    val by = y - r * 0.2f - p * 90f
+                    scratchFillPaint.color = 0xFF43A047.toInt()
+                    tempRect.set(bx - 16f, by - 9f, bx + 16f, by + 9f)
+                    canvas.drawRect(tempRect, scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "I MIEI FRANCHI!", x, y - r * 1.32f, 0xFF69F0AE.toInt())
+            }
+            BOSS_KIND_IVANONE -> {
+                // Sparking camera drone + blinking LOW BAT warning
+                scratchStrokePaint.color = 0xFFFFEA00.toInt()
+                scratchStrokePaint.strokeWidth = 4f
+                val dx = x + sin(t * 18f) * r * 0.55f
+                val dy = y - r * 0.95f + cos(t * 22f) * 10f
+                canvas.drawLine(dx - 16f, dy - 10f, dx + 14f, dy + 12f, scratchStrokePaint)
+                canvas.drawLine(dx + 16f, dy - 12f, dx - 12f, dy + 14f, scratchStrokePaint)
+                if (pulse > 0.4f) {
+                    drawCenteredBadge(canvas, "LOW BAT!", x, y - r * 1.32f, 0xFFFF1744.toInt())
+                }
+            }
+            BOSS_KIND_LOUISE -> {
+                // Falling broken hearts + shimmering pink distress aura
+                scratchStrokePaint.color = Color.argb((120 + pulse * 120).toInt(), 244, 143, 177)
+                scratchStrokePaint.strokeWidth = 5f
+                canvas.drawCircle(x, y, r * (1.12f + pulse * 0.08f), scratchStrokePaint)
+                scratchFillPaint.color = 0xFFEC407A.toInt()
+                for (i in 0..2) {
+                    val p = (t * 1.8f + i * 0.33f) % 1f
+                    val hx = x + (i - 1) * 46f
+                    val hy = y - r * 0.3f + p * 85f
+                    canvas.drawCircle(hx - 6f, hy, 8f, scratchFillPaint)
+                    canvas.drawCircle(hx + 6f, hy, 8f, scratchFillPaint)
+                }
+            }
+            BOSS_KIND_MARCO -> {
+                // Glitching Google dots + flashing 404/500 error badge
+                val errCols = intArrayOf(0xFF4285F4.toInt(), 0xFFEA4335.toInt(), 0xFFFBBC05.toInt(), 0xFF34A853.toInt())
+                for (i in 0..3) {
+                    scratchFillPaint.color = errCols[i]
+                    val gx = x + (i - 1.5f) * 34f + sin(t * 35f + i) * 8f
+                    val gy = y - r * 1.05f + cos(t * 29f + i) * 8f
+                    canvas.drawCircle(gx, gy, 8f, scratchFillPaint)
+                }
+                val errText = if (pulse > 0.5f) "ERR 500" else "404!"
+                drawCenteredBadge(canvas, errText, x, y - r * 1.32f, 0xFFFF5252.toInt())
+            }
+            BOSS_KIND_CARAMEL -> {
+                // Boiling spa steam puffs + floating lotus petals
+                for (i in 0..3) {
+                    val p = (t * 2.0f + i * 0.25f) % 1f
+                    scratchFillPaint.color = Color.argb(((1f - p) * 190).toInt(), 255, 224, 178)
+                    canvas.drawCircle(x + (i - 1.5f) * 34f, y - r * 0.4f - p * 75f, 10f + p * 14f, scratchFillPaint)
+                }
+                scratchFillPaint.color = 0xFFF48FB1.toInt()
+                val px = x + sin(t * 9f) * r * 0.7f
+                canvas.drawCircle(px, y - r * 0.9f, 9f, scratchFillPaint)
+            }
+            BOSS_KIND_OMEGA -> {
+                // Destabilized cosmic arcs between orbiting nodes
+                scratchStrokePaint.color = if (pulse > 0.5f) 0xFFFFD54F.toInt() else 0xFFE040FB.toInt()
+                scratchStrokePaint.strokeWidth = 5f
+                for (i in 0..3) {
+                    val a1 = t * 9f + i * 1.57f
+                    val a2 = a1 + 1.57f
+                    canvas.drawLine(
+                        x + cos(a1) * r * 1.15f, y + sin(a1) * r * 0.7f,
+                        x + cos(a2) * r * 1.15f, y + sin(a2) * r * 0.7f,
+                        scratchStrokePaint
+                    )
+                }
+            }
+            BOSS_KIND_DREADNOUGHT -> {
+                // Burning engines + black smoke plume
+                for (side in -1..1 step 2) {
+                    val p = (t * 2.5f + if (side > 0) 0.4f else 0f) % 1f
+                    scratchFillPaint.color = Color.argb(((1f - p) * 190).toInt(), 55, 71, 79)
+                    canvas.drawCircle(x + side * r * 0.5f, y - r * 0.75f - p * 65f, 14f + p * 18f, scratchFillPaint)
+                    scratchFillPaint.color = 0xFFFF6D00.toInt()
+                    canvas.drawCircle(x + side * r * 0.5f, y - r * 0.65f, 12f + pulse * 10f, scratchFillPaint)
+                }
+            }
+            BOSS_KIND_FORTRESS -> {
+                // Critical reactor overload rings
+                scratchStrokePaint.color = Color.argb((120 + pulse * 135).toInt(), 255, 23, 68)
+                scratchStrokePaint.strokeWidth = 7f
+                canvas.drawCircle(x, y, r * (1.1f + pulse * 0.2f), scratchStrokePaint)
+                drawCenteredBadge(canvas, "SOVRACCARICO!", x, y + r + 34f, 0xFFFF5252.toInt())
+            }
+            BOSS_KIND_GIANT_LOLLO -> {
+                // Giant steam jets from ears + comic tears
+                for (side in -1..1 step 2) {
+                    val p = (t * 2.8f + if (side > 0) 0.5f else 0f) % 1f
+                    scratchFillPaint.color = Color.argb(((1f - p) * 210).toInt(), 255, 255, 255)
+                    canvas.drawCircle(x + side * (r * 1.15f + p * 70f), y - r * 0.05f - p * 35f, 14f + p * 22f, scratchFillPaint)
+                    scratchFillPaint.color = 0xFF40C4FF.toInt()
+                    canvas.drawCircle(x + side * r * 0.38f, y + r * 0.05f + p * 55f, 10f, scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "BASTA DIVANI!", x, y - r * 1.24f, 0xFFFFAB40.toInt())
+            }
+            BOSS_KIND_TECH_LEAD -> {
+                // Toxic smoke + flashing MERGE CONFLICT / PROD DOWN alert
+                for (i in 0..2) {
+                    val p = (t * 2.1f + i * 0.33f) % 1f
+                    scratchFillPaint.color = Color.argb(((1f - p) * 180).toInt(), 118, 255, 3)
+                    canvas.drawCircle(x + (i - 1) * 42f, y + r * 0.4f - p * 75f, 12f + p * 16f, scratchFillPaint)
+                }
+                val alert = if (pulse > 0.5f) "PROD DOWN!" else "MERGE CONFLICT!"
+                drawCenteredBadge(canvas, alert, x, y - r * 1.22f, 0xFF76FF03.toInt())
+            }
+        }
+    }
+
+    private fun drawBossDefeatAnimation(canvas: Canvas, state: GameState, boss: Boss, kind: Int) {
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val dt = boss.defeatTime.coerceAtLeast(0f)
+        val p = (dt / 1.8f).coerceIn(0f, 1f)
+
+        when (kind) {
+            BOSS_KIND_SHADOW -> {
+                // Shadow core implosion -> cyan/purple supernova shockwave + spinning armor shards
+                val ringR = if (dt < 0.45f) r * (1.4f - dt * 2.4f) else r * (0.3f + (dt - 0.45f) * 2.6f)
+                val alpha = ((1f - (dt / 2.2f).coerceIn(0f, 1f)) * 230).toInt()
+                scratchStrokePaint.color = Color.argb(alpha, 0, 229, 255)
+                scratchStrokePaint.strokeWidth = 10f
+                canvas.drawCircle(x, y, ringR.coerceAtLeast(6f), scratchStrokePaint)
+                scratchStrokePaint.color = Color.argb(alpha, 179, 136, 255)
+                scratchStrokePaint.strokeWidth = 6f
+                canvas.drawCircle(x, y, (ringR * 0.7f).coerceAtLeast(4f), scratchStrokePaint)
+                for (i in 0..5) {
+                    val a = i * 1.047f + dt * 2.5f
+                    val dist = r * 0.4f + p * 220f
+                    scratchFillPaint.color = Color.argb(alpha, 92, 107, 192)
+                    canvas.drawCircle(x + cos(a) * dist, y + sin(a) * dist, 14f * (1f - p * 0.5f), scratchFillPaint)
+                }
+            }
+            BOSS_KIND_IRON -> {
+                // Heavy mechanical collapse onto the ground + bouncing gears & gray smoke
+                val fallAngle = (p * 90f) * boss.facingDir
+                canvas.save()
+                canvas.translate(x, y + p * r * 0.45f)
+                canvas.rotate(fallAngle)
+                bossArmorPaint.color = 0xFF546E7A.toInt()
+                tempRect.set(-r * 0.7f, -r * 0.8f, r * 0.7f, r * 0.7f)
+                canvas.drawRoundRect(tempRect, 18f, 18f, bossArmorPaint)
+                canvas.drawRoundRect(tempRect, 18f, 18f, bossOutlinePaint)
+                drawXEyes(canvas, 0f, -r * 0.35f, 22f, 10f)
+                canvas.restore()
+                for (i in 0..4) {
+                    val gx = x + (i - 2) * (35f + p * 45f)
+                    val gy = y + r * 0.6f - abs(sin(dt * 6f + i)) * 45f * (1f - p * 0.6f)
+                    scratchFillPaint.color = 0xFFB0BEC5.toInt()
+                    canvas.drawCircle(gx, gy, 11f, scratchFillPaint)
+                }
+            }
+            BOSS_KIND_CHAN -> {
+                // Conical hat spins into the sky like a frisbee; Chan faints with X-eyes & orbiting stars
+                canvas.save()
+                canvas.translate(x, y + p * 35f)
+                canvas.rotate(p * 78f)
+                bossArmorPaint.color = 0xFFFFCC99.toInt()
+                canvas.drawCircle(0f, 0f, r * 0.52f, bossArmorPaint)
+                canvas.drawCircle(0f, 0f, r * 0.52f, bossOutlinePaint)
+                drawXEyes(canvas, 0f, -6f, 18f, 8f)
+                canvas.restore()
+                // Spinning conical hat flying upward
+                canvas.save()
+                canvas.translate(x + p * 90f, y - r * 0.8f - p * 220f)
+                canvas.rotate(dt * 420f)
+                tempPath.reset()
+                tempPath.moveTo(0f, -34f)
+                tempPath.lineTo(54f, 18f)
+                tempPath.lineTo(-54f, 18f)
+                tempPath.close()
+                canvas.drawPath(tempPath, chanHatPaint)
+                canvas.drawPath(tempPath, chanHatOutlinePaint)
+                canvas.restore()
+                for (i in 0..3) {
+                    val a = dt * 5f + i * 1.57f
+                    canvas.drawCircle(x + cos(a) * 58f, y - r * 0.55f + sin(a) * 16f, 8f, hanoiLanternGoldPaint)
+                }
+            }
+            BOSS_KIND_LOLLO -> {
+                // Rain of Swiss Francs + Lollo flattened with X-eyes & waving white flag
+                canvas.save()
+                canvas.translate(x, y + p * 42f)
+                canvas.rotate(p * 86f)
+                bossArmorPaint.color = 0xFFFFCC99.toInt()
+                canvas.drawCircle(0f, 0f, r * 0.56f, bossArmorPaint)
+                canvas.drawCircle(0f, 0f, r * 0.56f, bossOutlinePaint)
+                drawXEyes(canvas, 0f, -6f, 18f, 8f)
+                canvas.restore()
+                // White surrender flag waving
+                val flagBaseX = x + 36f
+                val flagBaseY = y + p * 20f
+                scratchStrokePaint.color = 0xFFCFD8DC.toInt()
+                scratchStrokePaint.strokeWidth = 5f
+                canvas.drawLine(flagBaseX, flagBaseY, flagBaseX, flagBaseY - 78f, scratchStrokePaint)
+                val wave = sin(dt * 12f) * 8f
+                tempRect.set(flagBaseX, flagBaseY - 78f + wave * 0.3f, flagBaseX + 46f, flagBaseY - 46f + wave)
+                canvas.drawRect(tempRect, swissCrossWhitePaint)
+                // Banknotes raining down
+                for (i in 0..5) {
+                    val bx = x + (i - 2.5f) * 44f + sin(dt * 5f + i) * 20f
+                    val by = y - 100f + ((dt * 95f + i * 42f) % 210f)
+                    scratchFillPaint.color = 0xFF43A047.toInt()
+                    tempRect.set(bx - 16f, by - 9f, bx + 16f, by + 9f)
+                    canvas.drawRect(tempRect, scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "CHF KO!", x, y - r * 1.1f, 0xFF69F0AE.toInt())
+            }
+            BOSS_KIND_IVANONE -> {
+                // Camera drone spirals down smoking + white camera flash + "TAGLIA! STOP!"
+                if (dt < 0.35f) {
+                    val fa = ((1f - dt / 0.35f) * 200).toInt()
+                    scratchFillPaint.color = Color.argb(fa, 255, 255, 255)
+                    canvas.drawCircle(x, y, r * (1.2f + dt * 3f), scratchFillPaint)
+                }
+                canvas.save()
+                canvas.translate(x, y + p * 34f)
+                canvas.rotate(-p * 75f)
+                bossArmorPaint.color = 0xFFFFCC99.toInt()
+                canvas.drawCircle(0f, 0f, r * 0.54f, bossArmorPaint)
+                canvas.drawCircle(0f, 0f, r * 0.54f, bossOutlinePaint)
+                drawXEyes(canvas, 0f, -6f, 18f, 8f)
+                canvas.restore()
+                // Crashing drone
+                val droneX = x + sin(dt * 10f) * 70f + p * 110f
+                val droneY = y - r + p * 180f
+                canvas.drawCircle(droneX, droneY, 18f, droneBodyPaint)
+                scratchFillPaint.color = Color.argb(170, 120, 144, 156)
+                canvas.drawCircle(droneX - 18f, droneY - 16f, 14f, scratchFillPaint)
+                drawCenteredBadge(canvas, "TAGLIA! STOP!", x, y - r * 1.15f, 0xFFFFD54F.toInt())
+            }
+            BOSS_KIND_LOUISE -> {
+                // Dramatic faint + cascade of pink petals & broken hearts
+                canvas.save()
+                canvas.translate(x, y + p * 36f)
+                canvas.rotate(p * 80f)
+                bossArmorPaint.color = 0xFFFFDBCC.toInt()
+                canvas.drawCircle(0f, 0f, r * 0.52f, bossArmorPaint)
+                canvas.drawCircle(0f, 0f, r * 0.52f, bossOutlinePaint)
+                drawXEyes(canvas, 0f, -5f, 16f, 7f)
+                canvas.restore()
+                for (i in 0..6) {
+                    val px = x + (i - 3) * 38f + sin(dt * 4f + i) * 24f
+                    val py = y - 110f + ((dt * 85f + i * 35f) % 220f)
+                    scratchFillPaint.color = if (i % 2 == 0) 0xFFF48FB1.toInt() else 0xFFEC407A.toInt()
+                    canvas.drawCircle(px, py, 10f, scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "MON DIEU...", x, y - r * 1.15f, 0xFFF48FB1.toInt())
+            }
+            BOSS_KIND_MARCO -> {
+                // Blue Screen of Death "404 NOT FOUND" + 4 Google balls bouncing on the floor
+                val bsodW = r * 1.7f
+                val bsodH = r * 1.15f
+                scratchFillPaint.color = 0xFF1565C0.toInt()
+                tempRect.set(x - bsodW / 2f, y - bsodH / 2f, x + bsodW / 2f, y + bsodH / 2f)
+                canvas.drawRoundRect(tempRect, 14f, 14f, scratchFillPaint)
+                canvas.drawRoundRect(tempRect, 14f, 14f, bossOutlinePaint)
+                drawCenteredBadge(canvas, ":( 404", x, y - 8f, 0xFFFFFFFF.toInt())
+                drawCenteredBadge(canvas, "NOT FOUND", x, y + 26f, 0xFF90CAF9.toInt())
+                val cols = intArrayOf(0xFF4285F4.toInt(), 0xFFEA4335.toInt(), 0xFFFBBC05.toInt(), 0xFF34A853.toInt())
+                for (i in 0..3) {
+                    scratchFillPaint.color = cols[i]
+                    val bx = x + (i - 1.5f) * (46f + p * 35f)
+                    val by = y + r * 0.85f - abs(sin(dt * 7f + i * 0.9f)) * 55f * (1f - p * 0.5f)
+                    canvas.drawCircle(bx, by, 14f, scratchFillPaint)
+                }
+            }
+            BOSS_KIND_CARAMEL -> {
+                // Zen spa cloud dissolution with floating bubbles & lotus petals
+                val cloudAlpha = ((1f - (dt / 2.4f).coerceIn(0f, 0.7f)) * 210).toInt()
+                for (i in 0..5) {
+                    val a = i * 1.047f + dt * 1.2f
+                    val dist = 24f + p * 95f
+                    scratchFillPaint.color = Color.argb(cloudAlpha, 255, 224, 178)
+                    canvas.drawCircle(x + cos(a) * dist, y + sin(a) * dist * 0.7f - p * 35f, 24f, scratchFillPaint)
+                    scratchFillPaint.color = Color.argb(cloudAlpha, 244, 143, 177)
+                    canvas.drawCircle(x + cos(a + 0.5f) * (dist + 22f), y - 20f - p * 75f, 10f, scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "RELAX...", x, y - r * 0.9f, 0xFFFFE082.toInt())
+            }
+            BOSS_KIND_OMEGA -> {
+                // Cosmic singularity: black hole pulls nodes in, then golden-violet geometric supernova
+                if (dt < 0.7f) {
+                    val pull = 1f - (dt / 0.7f)
+                    scratchFillPaint.color = 0xFF1A0033.toInt()
+                    canvas.drawCircle(x, y, r * (0.25f + (1f - pull) * 0.6f), scratchFillPaint)
+                    scratchStrokePaint.color = 0xFFFFD54F.toInt()
+                    scratchStrokePaint.strokeWidth = 7f
+                    canvas.drawCircle(x, y, r * (0.28f + (1f - pull) * 0.65f), scratchStrokePaint)
+                    for (i in 0..3) {
+                        val a = dt * 14f + i * 1.57f
+                        canvas.drawCircle(x + cos(a) * r * 1.2f * pull, y + sin(a) * r * 1.2f * pull, 12f, hanoiLanternGoldPaint)
+                    }
+                } else {
+                    val exp = (dt - 0.7f)
+                    val alpha = ((1f - (exp / 1.8f).coerceIn(0f, 1f)) * 240).toInt()
+                    scratchStrokePaint.color = Color.argb(alpha, 255, 213, 79)
+                    scratchStrokePaint.strokeWidth = 10f
+                    canvas.drawCircle(x, y, 40f + exp * 260f, scratchStrokePaint)
+                    scratchStrokePaint.color = Color.argb(alpha, 224, 64, 251)
+                    scratchStrokePaint.strokeWidth = 6f
+                    canvas.drawCircle(x, y, 20f + exp * 180f, scratchStrokePaint)
+                }
+            }
+            BOSS_KIND_DREADNOUGHT -> {
+                // Hull splits in two halves drifting apart + chain explosions
+                val drift = p * 95f
+                val alpha = ((1f - (dt / 2.6f).coerceIn(0f, 0.75f)) * 255).toInt()
+                for (side in -1..1 step 2) {
+                    canvas.save()
+                    canvas.translate(x + side * drift, y + p * 30f)
+                    canvas.rotate(side * p * 38f)
+                    scratchFillPaint.color = Color.argb(alpha, 55, 71, 79)
+                    tempRect.set(-r * 0.45f, -r * 0.6f, r * 0.45f, r * 0.6f)
+                    canvas.drawRoundRect(tempRect, 12f, 12f, scratchFillPaint)
+                    canvas.restore()
+                }
+                for (i in 0..3) {
+                    val burst = ((dt * 2.2f - i * 0.25f) % 1f).coerceIn(0f, 1f)
+                    val bx = x + (i - 1.5f) * 52f
+                    val by = y + sin(i * 2.1f) * 36f
+                    scratchFillPaint.color = Color.argb(((1f - burst) * 230).toInt(), 255, 109, 0)
+                    canvas.drawCircle(bx, by, 14f + burst * 48f, scratchFillPaint)
+                }
+            }
+            BOSS_KIND_FORTRESS -> {
+                // Reactor detonation shockwaves + flying metal debris
+                val alpha = ((1f - (dt / 2.0f).coerceIn(0f, 1f)) * 235).toInt()
+                scratchFillPaint.color = 0xFF263238.toInt()
+                canvas.drawCircle(x, y, r * 0.85f, scratchFillPaint)
+                scratchStrokePaint.color = Color.argb(alpha, 255, 82, 82)
+                scratchStrokePaint.strokeWidth = 11f
+                canvas.drawCircle(x, y, r * (0.6f + p * 2.1f), scratchStrokePaint)
+                scratchFillPaint.color = Color.argb(alpha, 255, 213, 79)
+                canvas.drawCircle(x, y, r * (0.4f + (1f - p) * 0.5f), scratchFillPaint)
+                for (i in 0..5) {
+                    val a = i * 1.047f + 0.3f
+                    scratchFillPaint.color = 0xFF78909C.toInt()
+                    canvas.drawCircle(x + cos(a) * (r + p * 170f), y + sin(a) * (r + p * 170f), 12f, scratchFillPaint)
+                }
+            }
+            BOSS_KIND_GIANT_LOLLO -> {
+                // Giant bald head deflates like a balloon spinning away with mini stars & puffs!
+                val shrink = (1f - p * 0.75f).coerceAtLeast(0.22f)
+                val bx = x + sin(dt * 12f) * 90f * p
+                val by = y - p * 110f
+                canvas.save()
+                canvas.translate(bx, by)
+                canvas.rotate(dt * 360f)
+                canvas.scale(shrink, shrink)
+                bossArmorPaint.color = 0xFFFFAB91.toInt()
+                canvas.drawCircle(0f, 0f, r * 0.9f, bossArmorPaint)
+                canvas.drawCircle(0f, 0f, r * 0.9f, bossOutlinePaint)
+                drawXEyes(canvas, 0f, -r * 0.12f, r * 0.32f, 18f)
+                canvas.restore()
+                for (i in 0..4) {
+                    val a = dt * 6f + i * 1.25f
+                    canvas.drawCircle(bx + cos(a) * (70f + p * 90f), by + sin(a) * (70f + p * 90f), 11f, hanoiLanternGoldPaint)
+                }
+                drawCenteredBadge(canvas, "PFFFFFTTT!!", x, y + r * 0.6f, 0xFFFFAB40.toInt())
+            }
+            BOSS_KIND_TECH_LEAD -> {
+                // Glasses fly off, red tie spins like a helicopter, green comic cloud + "LGTM..."
+                canvas.save()
+                canvas.translate(x, y + p * 35f)
+                canvas.rotate(p * 82f)
+                bossArmorPaint.color = 0xFFDCE775.toInt()
+                canvas.drawCircle(0f, 0f, r * 0.62f, bossArmorPaint)
+                canvas.drawCircle(0f, 0f, r * 0.62f, bossOutlinePaint)
+                drawXEyes(canvas, 0f, -6f, 20f, 9f)
+                canvas.restore()
+                // Spinning helicopter red tie flying upward
+                canvas.save()
+                canvas.translate(x + sin(dt * 5f) * 40f, y - r * 0.3f - p * 190f)
+                canvas.rotate(dt * 540f)
+                scratchFillPaint.color = 0xFFD50000.toInt()
+                tempRect.set(-14f, -42f, 14f, 42f)
+                canvas.drawRoundRect(tempRect, 6f, 6f, scratchFillPaint)
+                canvas.restore()
+                // Comic green cloud puffs
+                for (i in 0..3) {
+                    val a = i * 1.57f + dt * 2f
+                    scratchFillPaint.color = Color.argb(140, 118, 255, 3)
+                    canvas.drawCircle(x + cos(a) * (45f + p * 65f), y + sin(a) * 45f, 22f, scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "LGTM... KO", x, y - r * 1.1f, 0xFF76FF03.toInt())
+            }
+        }
+    }
+
+    companion object {
+        private const val BOSS_KIND_SHADOW = 0
+        private const val BOSS_KIND_IRON = 1
+        private const val BOSS_KIND_CHAN = 2
+        private const val BOSS_KIND_LOLLO = 3
+        private const val BOSS_KIND_IVANONE = 4
+        private const val BOSS_KIND_LOUISE = 5
+        private const val BOSS_KIND_MARCO = 6
+        private const val BOSS_KIND_CARAMEL = 7
+        private const val BOSS_KIND_OMEGA = 8
+        private const val BOSS_KIND_DREADNOUGHT = 9
+        private const val BOSS_KIND_FORTRESS = 10
+        private const val BOSS_KIND_GIANT_LOLLO = 11
+        private const val BOSS_KIND_TECH_LEAD = 12
     }
 }
