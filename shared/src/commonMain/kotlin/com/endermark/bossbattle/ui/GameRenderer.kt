@@ -4886,27 +4886,42 @@ class GameRenderer {
         val ca = cos(aim).toFloat()
         val sa = sin(aim).toFloat()
 
+        val isStunned = boss.isStunned
+
         // --- PURE VISUAL SNIPER TELEGRAPHING (NO TEXT) ---
-        if (boss.action == BossAction.TELEGRAPH_CHARGE) {
-            val pulse = 0.5f + 0.5f * sin(t * 40f)
-            val locked = boss.actionTimer <= 0.35f
-            scratchStrokePaint.color = if (locked) {
-                Color.argb(235, 255, 64, 129)
-            } else {
-                Color.argb((120 + pulse * 100).toInt(), 128, 222, 234)
+        if (!isStunned) {
+            if (boss.action == BossAction.TELEGRAPH_CHARGE) {
+                val pulse = 0.5f + 0.5f * sin(t * 40f)
+                val locked = boss.actionTimer <= 0.28f
+                scratchStrokePaint.color = if (locked) {
+                    Color.argb(235, 255, 64, 129)
+                } else {
+                    Color.argb((120 + pulse * 100).toInt(), 128, 222, 234)
+                }
+                scratchStrokePaint.strokeWidth = if (locked) 6f else 3f
+                canvas.drawLine(x + ca * 44f, y + sa * 44f, x + ca * 1300f, y + sa * 1300f, scratchStrokePaint)
+            } else if (boss.action == BossAction.TELEGRAPH_VOLLEY) {
+                val pulse = 0.5f + 0.5f * sin(t * 30f)
+                val aimDeg = (aim * 180.0 / kotlin.math.PI).toFloat()
+                scratchStrokePaint.color = Color.argb((140 + pulse * 110).toInt(), 244, 143, 177)
+                scratchStrokePaint.strokeWidth = 6f
+                tempRect.set(x - r * 1.15f, y - r * 1.15f, x + r * 1.15f, y + r * 1.15f)
+                canvas.drawArc(tempRect, aimDeg - 32f, 64f, false, scratchStrokePaint)
+            } else if (boss.action == BossAction.TELEGRAPH_DIVE) {
+                val pulse = 0.5f + 0.5f * sin(t * 32f)
+                scratchStrokePaint.color = Color.argb((120 + pulse * 120).toInt(), 128, 222, 234)
+                scratchStrokePaint.strokeWidth = 4.5f
+                canvas.drawCircle(x, y - r * 0.6f, r * (0.95f + pulse * 0.25f), scratchStrokePaint)
             }
-            scratchStrokePaint.strokeWidth = if (locked) 6f else 3f
-            canvas.drawLine(x + ca * 44f, y + sa * 44f, x + ca * 1300f, y + sa * 1300f, scratchStrokePaint)
-        } else if (boss.action == BossAction.TELEGRAPH_VOLLEY) {
-            val pulse = 0.5f + 0.5f * sin(t * 30f)
-            val aimDeg = (aim * 180.0 / kotlin.math.PI).toFloat()
-            scratchStrokePaint.color = Color.argb((140 + pulse * 110).toInt(), 244, 143, 177)
+        } else {
+            // Knocked down on the floor: shimmering shattered crystal rings
+            val pulse = 0.5f + 0.5f * sin(t * 22f)
+            scratchStrokePaint.color = Color.argb((150 + pulse * 95).toInt(), 255, 213, 79)
             scratchStrokePaint.strokeWidth = 6f
-            tempRect.set(x - r * 1.15f, y - r * 1.15f, x + r * 1.15f, y + r * 1.15f)
-            canvas.drawArc(tempRect, aimDeg - 32f, 64f, false, scratchStrokePaint)
+            canvas.drawCircle(x, y, r * (1.20f + pulse * 0.10f), scratchStrokePaint)
         }
 
-        val floatY = y + sin(t * 4.5f) * 4f
+        val floatY = if (isStunned) y + 14f else y + sin(t * 4.5f) * 4f
 
         // 1. Long flowing silver-lilac hair behind her
         val hairWave = sin(t * 7f) * 10f

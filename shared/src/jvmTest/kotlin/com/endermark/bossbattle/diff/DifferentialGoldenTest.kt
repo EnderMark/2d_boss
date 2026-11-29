@@ -392,39 +392,54 @@ class DifferentialGoldenTest {
         }
         assertTrue("Eclipse Herald should be stunned after sustained rapid fire", ec.state.boss.isStunned)
 
-        // Level 27: Selene Glass Cannon has 4 terrace balconies, crystal barrier shatters in 2 hits, and she flees after 2 hits
+        // Level 27: Selene Glass Cannon has 7 high terraces, solid twin barriers, and sword reflection knocks her down!
         val sel = BossBattleEngine(level = LevelCatalog.LEVEL_27)
         sel.handleTapOrRestart()
         assertTrue("Level 27 should start with intro dialog", sel.state.isIntroDialogActive)
-        assertEquals("Level 27 should have 4 terrace platforms", 4, sel.state.platforms.size)
-        assertTrue("Level 27 should spawn a crystal barrier", sel.state.barriers.isNotEmpty())
+        assertEquals("Level 27 should have 7 crystal terrace platforms", 7, sel.state.platforms.size)
+        assertEquals("Level 27 should spawn twin crystal barriers", 2, sel.state.barriers.size)
         sel.state.introDialogTimer = 0f
 
-        // Shatter the crystal barrier in 2 melee hits
+        // Verify crystal barrier is SOLID (cannot walk through it!)
         val barrier = sel.state.barriers.first()
-        sel.state.player.x = barrier.x - 50f
+        sel.state.player.x = barrier.x - 45f
+        sel.state.player.y = barrier.y
+        sel.setMoveInput(1)
+        repeat(15) { sel.update(0.02f) }
+        assertTrue("Solid crystal barrier should block player from walking through", sel.state.player.x < barrier.x)
+        sel.setMoveInput(0)
+
+        // Shatter the crystal barrier in 3 melee hits (30 HP)
+        sel.state.player.x = barrier.x - 56f
         sel.state.player.y = barrier.y
         sel.state.player.facingDir = 1
-        repeat(2) {
+        repeat(3) {
             sel.state.player.meleeCooldown = 0f
             sel.triggerMeleeAttack()
             sel.update(0.02f)
             sel.state.player.meleeTimer = 0f
         }
-        assertTrue("Crystal barrier should shatter after 2 melee hits", barrier.isDestroyed)
+        assertTrue("Crystal barrier should shatter after 3 melee hits", barrier.isDestroyed)
 
-        // Land 2 melee hits on Selene -> she should flee to a different perch!
-        val initialPerch = sel.state.internal.sniperPerchIndex
-        sel.state.player.x = sel.state.boss.x - 55f
-        sel.state.player.y = sel.state.boss.y
+        // Reflect an incoming shot with sword -> knocks Selene down stunned onto the arena floor!
+        val incoming = com.endermark.bossbattle.model.Projectile(
+            x = sel.state.player.x + 35f,
+            y = sel.state.player.y,
+            vx = -500f,
+            vy = 0f,
+            radius = 18f,
+            fromPlayer = false,
+            damage = 1
+        )
+        sel.state.projectiles.add(incoming)
         sel.state.player.facingDir = 1
-        repeat(2) {
-            sel.state.player.meleeCooldown = 0f
-            sel.triggerMeleeAttack()
-            sel.update(0.02f)
-            sel.state.player.meleeTimer = 0f
-        }
-        assertTrue("Selene should flee to another terrace after 2 hits", sel.state.internal.sniperPerchIndex != initialPerch)
+        sel.state.player.meleeCooldown = 0f
+        sel.triggerMeleeAttack()
+        sel.update(0.02f)
+        assertTrue("Melee swing should reflect Selene's shot back", incoming.fromPlayer)
+        repeat(60) { sel.update(0.02f) }
+        assertTrue("Reflected shot should knock Selene down stunned onto the ground", sel.state.boss.isStunned)
+        assertTrue("Knocked-down Selene should be on the arena floor", sel.state.boss.y >= sel.state.groundY - sel.state.boss.radius - 2f)
 
         // Level 28: Giant Statue scrolling temple, breakable platforms, Solar Relic -> 6 shots -> respawn cycle
         val st = BossBattleEngine(level = LevelCatalog.LEVEL_28)
