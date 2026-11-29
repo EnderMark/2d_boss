@@ -4619,28 +4619,22 @@ class GameRenderer {
             canvas.drawCircle(x, y, r * 1.48f * pulse, scratchStrokePaint)
         }
 
-        // Stunned golden vulnerability halo + orbiting stun stars
-        if (isStunned) {
-            val pulse = 0.5f + 0.5f * sin(t * 14f)
-            scratchStrokePaint.color = Color.argb((175 + pulse * 80).toInt(), 255, 213, 79)
-            scratchStrokePaint.strokeWidth = 9f
-            canvas.drawCircle(x, y, r * (1.32f + pulse * 0.08f), scratchStrokePaint)
-            for (i in 0..3) {
-                val a = t * 6f + i * 1.57f
-                canvas.drawCircle(x + cos(a) * r * 1.15f, y + sin(a) * r * 0.85f, 10f, hanoiLanternGoldPaint)
-            }
-        }
+        // High-voltage electric micro-jitter when stunned!
+        val jx = if (isStunned) sin(t * 95f) * 5.5f else 0f
+        val jy = if (isStunned) cos(t * 83f) * 4.5f else 0f
+        val bx = x + jx
+        val by = y + jy
 
-        // Twin rotating crescent eclipse shields (open wide & dim when stunned!)
-        val shieldDist = if (isStunned) r * 1.42f else r * 1.08f
-        val rotSpeed = if (isStunned) 0.4f else (1.5f + boss.phase * 0.45f)
+        // Twin rotating crescent eclipse shields (open wide & shorted-out when stunned!)
+        val shieldDist = if (isStunned) r * 1.44f else r * 1.08f
+        val rotSpeed = if (isStunned) 0.35f else (1.5f + boss.phase * 0.45f)
         for (i in 0..1) {
             val a = t * rotSpeed + i * 3.1416f
-            val sx = x + cos(a) * shieldDist
-            val sy = y + sin(a) * shieldDist
-            bossArmorPaint.color = if (isHit) Color.WHITE else if (isStunned) 0xFF455A64.toInt() else 0xFF4A148C.toInt()
+            val sx = bx + cos(a) * shieldDist
+            val sy = by + sin(a) * shieldDist
+            bossArmorPaint.color = if (isHit) Color.WHITE else if (isStunned) 0xFF263238.toInt() else 0xFF4A148C.toInt()
             canvas.drawCircle(sx, sy, r * 0.34f, bossArmorPaint)
-            scratchStrokePaint.color = if (isStunned) 0xFF90A4AE.toInt() else gold
+            scratchStrokePaint.color = if (isStunned) 0xFF00E5FF.toInt() else gold
             scratchStrokePaint.strokeWidth = 4f
             canvas.drawCircle(sx, sy, r * 0.34f, scratchStrokePaint)
         }
@@ -4648,51 +4642,148 @@ class GameRenderer {
         // Blazing Solar Corona outer ring
         scratchFillPaint.color = when {
             isHit -> Color.WHITE
+            isStunned -> 0xFF00B8D4.toInt()
             boss.phase >= 3 -> 0xFFFF3D00.toInt()
             boss.phase == 2 -> 0xFFE040FB.toInt()
             else -> gold
         }
-        canvas.drawCircle(x, y, r * (0.94f + 0.04f * sin(t * 9f)), scratchFillPaint)
+        canvas.drawCircle(bx, by, r * (0.94f + 0.04f * sin(t * 9f)), scratchFillPaint)
 
-        // Dark Moon Eclipse center disk (glows golden-white when stunned & exposed!)
-        scratchFillPaint.color = if (isHit) Color.WHITE else if (isStunned) 0xFFFFF8E1.toInt() else 0xFF0E091E.toInt()
-        canvas.drawCircle(x, y, r * 0.72f, scratchFillPaint)
-        scratchStrokePaint.color = gold
+        // Dark Moon Eclipse center disk (glows electric-cyan when stunned & overloaded!)
+        scratchFillPaint.color = if (isHit) Color.WHITE else if (isStunned) 0xFF0D253F.toInt() else 0xFF0E091E.toInt()
+        canvas.drawCircle(bx, by, r * 0.72f, scratchFillPaint)
+        scratchStrokePaint.color = if (isStunned) 0xFF00E5FF.toInt() else gold
         scratchStrokePaint.strokeWidth = 5f
-        canvas.drawCircle(x, y, r * 0.72f, scratchStrokePaint)
+        canvas.drawCircle(bx, by, r * 0.72f, scratchStrokePaint)
 
-        // Inner mystic eye / eclipse slit
+        // Inner mystic eye / overloaded electric core (NO X-eyes!)
         if (isStunned) {
-            drawXEyes(canvas, x, y, r * 0.24f, 11f)
+            val zapPulse = 0.5f + 0.5f * sin(t * 42f)
+            scratchFillPaint.color = Color.argb((180 + zapPulse * 75).toInt(), 0, 229, 255)
+            canvas.drawCircle(bx, by, r * (0.34f + zapPulse * 0.08f), scratchFillPaint)
+            scratchFillPaint.color = Color.WHITE
+            canvas.drawCircle(bx, by, r * 0.16f, scratchFillPaint)
+            // Horizontal electric static lines across the overloaded eye
+            scratchStrokePaint.color = Color.WHITE
+            scratchStrokePaint.strokeWidth = 3.5f
+            for (lineIdx in -1..1) {
+                val ly = by + lineIdx * 13f + sin(t * 60f + lineIdx * 2f) * 3f
+                canvas.drawLine(bx - r * 0.44f, ly, bx + r * 0.44f, ly, scratchStrokePaint)
+            }
         } else {
             scratchFillPaint.color = if (boss.phase >= 3) 0xFFFF6D00.toInt() else violet
-            tempRect.set(x - r * 0.36f, y - r * 0.14f, x + r * 0.36f, y + r * 0.14f)
+            tempRect.set(bx - r * 0.36f, by - r * 0.14f, bx + r * 0.36f, by + r * 0.14f)
             canvas.drawOval(tempRect, scratchFillPaint)
-            canvas.drawCircle(x, y, r * 0.12f, swissCrossWhitePaint)
+            canvas.drawCircle(bx, by, r * 0.12f, swissCrossWhitePaint)
         }
 
-        // Continuous decaying Eclipse Stagger bar under boss HP bar
-        val barLeft = 52f
-        val barW = 220f
-        val barY = 148f
-        val ratio = if (isStunned) 1f else (boss.staggerCounter.toFloat() / 14f).coerceIn(0f, 1f)
-        scratchFillPaint.color = 0xFF263238.toInt()
-        tempRect.set(barLeft, barY, barLeft + barW, barY + 14f)
-        canvas.drawRoundRect(tempRect, 7f, 7f, scratchFillPaint)
-        if (ratio > 0f) {
-            scratchFillPaint.color = if (isStunned) gold else violet
-            tempRect.set(barLeft, barY, barLeft + barW * ratio, barY + 14f)
-            canvas.drawRoundRect(tempRect, 7f, 7f, scratchFillPaint)
+        // Non-invulnerable Cracking & Regenerating Eclipse Carapace Armor (replaces stun bar!)
+        if (!isStunned) {
+            val crackRatio = (boss.staggerCounter.toFloat() / 14f).coerceIn(0f, 1f)
+            val integrity = 1f - crackRatio
+            val shellR = r * 1.16f
+            val isRegenerating = boss.staggerCounter > 0 && boss.staggerDecayTimer <= 0.48f
+            val unstableFlicker = if (crackRatio > 0.65f) (0.65f + 0.35f * sin(t * 36f)) else 1f
+
+            // Translucent octagonal energy carapace shell
+            val shellAlpha = ((42 + integrity * 46) * unstableFlicker).toInt().coerceIn(20, 120)
+            scratchFillPaint.color = Color.argb(shellAlpha, 170, 0, 255)
+            tempPath.reset()
+            for (i in 0 until 8) {
+                val a = i * 0.7854f + t * 0.25f
+                val px = bx + cos(a) * shellR
+                val py = by + sin(a) * shellR
+                if (i == 0) tempPath.moveTo(px, py) else tempPath.lineTo(px, py)
+            }
+            tempPath.close()
+            canvas.drawPath(tempPath, scratchFillPaint)
+
+            // Outer carapace rim (shifts from violet-gold to unstable cyan-amber as cracks grow)
+            val rimAlpha = ((145 + integrity * 95) * unstableFlicker).toInt().coerceIn(70, 245)
+            scratchStrokePaint.color = when {
+                crackRatio > 0.72f -> Color.argb(rimAlpha, 0, 229, 255)
+                crackRatio > 0.35f -> Color.argb(rimAlpha, 255, 213, 79)
+                else -> Color.argb(rimAlpha, 224, 64, 251)
+            }
+            scratchStrokePaint.strokeWidth = 5f + integrity * 3f
+            canvas.drawPath(tempPath, scratchStrokePaint)
+
+            // Progressive jagged glowing cracks across the carapace!
+            if (crackRatio > 0.05f) {
+                val crackCount = (1 + (crackRatio * 7f).toInt()).coerceIn(1, 8)
+                for (i in 0 until crackCount) {
+                    val baseA = i * 0.7854f + 0.35f + t * 0.25f
+                    val outerX = bx + cos(baseA) * shellR
+                    val outerY = by + sin(baseA) * shellR
+                    val midA = baseA + if (i % 2 == 0) 0.14f else -0.14f
+                    val midR = shellR * (0.76f - crackRatio * 0.14f)
+                    val midX = bx + cos(midA) * midR
+                    val midY = by + sin(midA) * midR
+                    val innerR = shellR * (0.64f - crackRatio * 0.28f).coerceAtLeast(0.28f)
+                    val innerX = bx + cos(baseA - 0.08f) * innerR
+                    val innerY = by + sin(baseA - 0.08f) * innerR
+
+                    scratchStrokePaint.color = if (crackRatio > 0.65f) 0xFF00E5FF.toInt() else gold
+                    scratchStrokePaint.strokeWidth = 3f + crackRatio * 3.5f
+                    canvas.drawLine(outerX, outerY, midX, midY, scratchStrokePaint)
+                    canvas.drawLine(midX, midY, innerX, innerY, scratchStrokePaint)
+                    if (crackRatio > 0.50f) {
+                        val branchX = midX + cos(baseA + 0.55f) * (r * 0.22f)
+                        val branchY = midY + sin(baseA + 0.55f) * (r * 0.22f)
+                        scratchStrokePaint.color = Color.WHITE
+                        scratchStrokePaint.strokeWidth = 2.5f
+                        canvas.drawLine(midX, midY, branchX, branchY, scratchStrokePaint)
+                    }
+                }
+            }
+
+            // Re-knitting violet regeneration arc when cracks are healing
+            if (isRegenerating) {
+                val healSweep = (t * 240f) % 360f
+                scratchStrokePaint.color = Color.argb(200, 234, 128, 252)
+                scratchStrokePaint.strokeWidth = 6f
+                tempRect.set(bx - shellR * 1.07f, by - shellR * 1.07f, bx + shellR * 1.07f, by + shellR * 1.07f)
+                canvas.drawArc(tempRect, healSweep, 95f, false, scratchStrokePaint)
+                canvas.drawArc(tempRect, healSweep + 180f, 95f, false, scratchStrokePaint)
+            }
+        } else {
+            // HIGH-VOLTAGE ELECTRIC OVERLOAD STUN ANIMATION!
+            val elecPulse = 0.5f + 0.5f * sin(t * 34f)
+            scratchStrokePaint.color = Color.argb((170 + elecPulse * 85).toInt(), 0, 229, 255)
+            scratchStrokePaint.strokeWidth = 7f
+            canvas.drawCircle(bx, by, r * (1.28f + elecPulse * 0.08f), scratchStrokePaint)
+            scratchStrokePaint.color = Color.argb((140 + (1f - elecPulse) * 100).toInt(), 255, 255, 255)
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawCircle(bx, by, r * (1.06f + (1f - elecPulse) * 0.06f), scratchStrokePaint)
+
+            // 6 crackling jagged lightning bolts snapping around & across the Eclipse Herald
+            for (i in 0 until 6) {
+                val step = ((t * 18f).toInt() + i * 3)
+                val a0 = i * 1.0472f + sin(step * 1.7f) * 0.4f
+                val a1 = a0 + 0.55f + cos(step * 2.3f) * 0.25f
+                val p0x = bx + cos(a0) * (r * 0.45f)
+                val p0y = by + sin(a0) * (r * 0.45f)
+                val p1x = bx + cos((a0 + a1) * 0.5f) * (r * 0.96f) + sin(step * 5.1f) * 14f
+                val p1y = by + sin((a0 + a1) * 0.5f) * (r * 0.96f) + cos(step * 4.3f) * 14f
+                val p2x = bx + cos(a1) * (r * 1.38f)
+                val p2y = by + sin(a1) * (r * 1.38f)
+
+                scratchStrokePaint.color = if (i % 2 == 0) 0xFF00E5FF.toInt() else 0xFFFFD54F.toInt()
+                scratchStrokePaint.strokeWidth = 6f
+                canvas.drawLine(p0x, p0y, p1x, p1y, scratchStrokePaint)
+                canvas.drawLine(p1x, p1y, p2x, p2y, scratchStrokePaint)
+
+                scratchStrokePaint.color = Color.WHITE
+                scratchStrokePaint.strokeWidth = 2.5f
+                canvas.drawLine(p0x, p0y, p1x, p1y, scratchStrokePaint)
+                canvas.drawLine(p1x, p1y, p2x, p2y, scratchStrokePaint)
+            }
         }
-        scratchStrokePaint.color = 0xFFF3E5F5.toInt()
-        scratchStrokePaint.strokeWidth = 2f
-        tempRect.set(barLeft, barY, barLeft + barW, barY + 14f)
-        canvas.drawRoundRect(tempRect, 7f, 7f, scratchStrokePaint)
 
         val statusLabel = if (isStunned) {
-            "ECLISSI SPEZZATA! • CRITICO x2.2!"
+            "SOVRACCARICO! • CRITICO x2.2!"
         } else {
-            "FASE ${boss.phase}/3 • VELO DELL'ECLISSI"
+            "FASE ${boss.phase}/3 • CORAZZA D'ECLISSI"
         }
         phaseBadgePaint.textAlign = Paint.Align.RIGHT
         canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)

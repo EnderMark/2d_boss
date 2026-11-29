@@ -372,6 +372,7 @@ class DifferentialGoldenTest {
         // Level 26: Eclipse Herald starts with intro dialog, supports Nova-Burst, and staggers on sustained fire
         val ec = BossBattleEngine(level = LevelCatalog.LEVEL_26)
         ec.handleTapOrRestart()
+        assertEquals("Level 26 Eclipse Herald should have 840 HP (+50%)", 840, ec.state.boss.maxHp)
         assertTrue("Level 26 should start with intro dialog", ec.state.isIntroDialogActive)
         ec.state.introDialogTimer = 0f
         for (i in 0 until BossBattleEngine.ECLIPSE_STAGGER_THRESHOLD) {
