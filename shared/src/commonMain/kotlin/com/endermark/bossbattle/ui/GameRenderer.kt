@@ -1616,13 +1616,33 @@ class GameRenderer {
                     }
                 }
                 ProjectileKind.BOSS_ORB -> {
-                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius, bossShotOuterPaint)
-                    canvas.drawCircle(
-                        projectile.x,
-                        projectile.y,
-                        projectile.radius * 0.5f,
-                        bossShotInnerPaint
-                    )
+                    if (state.level.enableGlassCannon && state.boss.phase == 4) {
+                        val spinDeg = (state.elapsedTime * 720f + projectile.x * 2f) % 360f
+                        val r = projectile.radius * 1.45f
+                        canvas.save()
+                        canvas.translate(projectile.x, projectile.y)
+                        canvas.rotate(spinDeg)
+                        scratchFillPaint.color = 0xFFE0F7FA.toInt()
+                        tempPath.reset()
+                        tempPath.moveTo(r * 1.45f, 0f)
+                        tempPath.lineTo(-r * 0.4f, -r * 0.45f)
+                        tempPath.lineTo(-r * 1.0f, 0f)
+                        tempPath.lineTo(-r * 0.4f, r * 0.45f)
+                        tempPath.close()
+                        canvas.drawPath(tempPath, scratchFillPaint)
+                        scratchStrokePaint.color = 0xFF00E5FF.toInt()
+                        scratchStrokePaint.strokeWidth = 3f
+                        canvas.drawPath(tempPath, scratchStrokePaint)
+                        canvas.restore()
+                    } else {
+                        canvas.drawCircle(projectile.x, projectile.y, projectile.radius, bossShotOuterPaint)
+                        canvas.drawCircle(
+                            projectile.x,
+                            projectile.y,
+                            projectile.radius * 0.5f,
+                            bossShotInnerPaint
+                        )
+                    }
                 }
             }
         }
@@ -5134,6 +5154,12 @@ class GameRenderer {
             canvas.translate(x, floatY)
             canvas.rotate(sin(t * 18f) * 40f + 16f)
             canvas.translate(-x, -floatY)
+        } else if (boss.phase == 4 && boss.action == BossAction.DIVING) {
+            // Acrobatic 360-degree backflip in mid-air!
+            val flipP = (1f - (boss.actionTimer / 0.68f)).coerceIn(0f, 1f)
+            canvas.translate(x, floatY)
+            canvas.rotate(-dir * flipP * 360f)
+            canvas.translate(-x, -floatY)
         }
 
         // 1. Long flowing silver-lilac hair behind her
@@ -5181,21 +5207,36 @@ class GameRenderer {
         tempRect.set(x - 16f, floatY - r * 0.86f, x + 16f, floatY - r * 0.58f)
         canvas.drawArc(tempRect, 15f, 150f, false, scratchStrokePaint)
 
-        // 4. Weapon: Phase 4 Twin Lunar Daggers vs Phase 1-3 Crystal Sniper Bow!
+        // 4. Weapon: Phase 4 Twin Lunar Daggers (+ visual Guard Stance aura!) vs Phase 1-3 Crystal Sniper Bow
         if (boss.phase == 4) {
-            for (side in floatArrayOf(-1f, 1f)) {
-                val dx = x + side * r * 0.56f
-                val dy = floatY + r * 0.10f
-                scratchFillPaint.color = 0xFFE0F7FA.toInt()
-                tempPath.reset()
-                tempPath.moveTo(dx, dy - 8f)
-                tempPath.lineTo(dx + dir * 48f, dy - 16f)
-                tempPath.lineTo(dx + dir * 14f, dy + 8f)
-                tempPath.close()
-                canvas.drawPath(tempPath, scratchFillPaint)
-                scratchStrokePaint.color = 0xFF00E5FF.toInt()
-                scratchStrokePaint.strokeWidth = 3f
-                canvas.drawPath(tempPath, scratchStrokePaint)
+            val isGuarding = !isStunned && !isFalling && boss.action == BossAction.PATROL && state.internal.sniperGuardOpenTimer <= 0f
+            if (isGuarding) {
+                // Crisp glowing cyan crossed-dagger Guard Stance shield in front of Selene!
+                val gx = x + dir * r * 0.62f
+                val gy = floatY + r * 0.04f
+                scratchStrokePaint.color = Color.argb(190, 0, 229, 255)
+                scratchStrokePaint.strokeWidth = 6f
+                canvas.drawLine(gx - 22f, gy - 32f, gx + 22f, gy + 32f, scratchStrokePaint)
+                canvas.drawLine(gx + 22f, gy - 32f, gx - 22f, gy + 32f, scratchStrokePaint)
+                scratchStrokePaint.color = Color.argb(145, 224, 247, 250)
+                scratchStrokePaint.strokeWidth = 3.5f
+                tempRect.set(gx - 30f, gy - 44f, gx + 30f, gy + 44f)
+                canvas.drawArc(tempRect, if (dir > 0f) -65f else 115f, 130f, false, scratchStrokePaint)
+            } else {
+                for (side in floatArrayOf(-1f, 1f)) {
+                    val dx = x + side * r * 0.56f
+                    val dy = floatY + r * 0.10f
+                    scratchFillPaint.color = 0xFFE0F7FA.toInt()
+                    tempPath.reset()
+                    tempPath.moveTo(dx, dy - 8f)
+                    tempPath.lineTo(dx + dir * 48f, dy - 16f)
+                    tempPath.lineTo(dx + dir * 14f, dy + 8f)
+                    tempPath.close()
+                    canvas.drawPath(tempPath, scratchFillPaint)
+                    scratchStrokePaint.color = 0xFF00E5FF.toInt()
+                    scratchStrokePaint.strokeWidth = 3f
+                    canvas.drawPath(tempPath, scratchStrokePaint)
+                }
             }
         } else {
             canvas.save()
@@ -5217,7 +5258,7 @@ class GameRenderer {
             1 -> if (state.internal.sniperParkourTimer > 0f) "FASE 1/4 • PARKOUR!" else "FASE 1/4 • CECCHINO"
             2 -> "FASE 2/4 • RIFLETTI ORO"
             3 -> "FASE 3/4 • RIFLESSI ${state.internal.sniperChaseReflects}/5"
-            else -> "FASE 4/4 • PUGNALI LUNARI"
+            else -> if (state.internal.sniperGuardOpenTimer > 0f || isStunned) "FASE 4/4 • ESPOSTA!" else "FASE 4/4 • GUARDIA PUGNALI"
         }
         phaseBadgePaint.textAlign = Paint.Align.RIGHT
         canvas.drawText(statusLabel, state.worldWidth - 52f, 162f + state.cameraY, phaseBadgePaint)
