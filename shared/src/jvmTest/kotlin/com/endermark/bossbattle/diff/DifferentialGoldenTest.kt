@@ -522,7 +522,7 @@ class DifferentialGoldenTest {
         val bonus = BossBattleEngine(level = LevelCatalog.LEVEL_29)
         bonus.handleTapOrRestart()
         assertEquals("Level 29 should start directly in Phase 4", 4, bonus.state.boss.phase)
-        assertEquals("Level 29 should have 90 HP (already reduced)", 90, bonus.state.boss.maxHp)
+        assertEquals("Level 29 should have 140 HP", 140, bonus.state.boss.maxHp)
         assertTrue("Level 29 should have no platforms", bonus.state.platforms.isEmpty())
         assertTrue("Level 29 should have no barriers", bonus.state.barriers.isEmpty())
         assertTrue("Level 29 should skip intro dialog", !bonus.state.isIntroDialogActive)

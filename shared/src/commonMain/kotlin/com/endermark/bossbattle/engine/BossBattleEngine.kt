@@ -3906,37 +3906,42 @@ class BossBattleEngine(
         when (boss.action) {
             BossAction.PATROL -> {
                 boss.y = floorY
-                // Agile duelist spacing: circles at mid-range without running away endlessly
-                val desiredDist = 260f
+                // Aggressive high-speed duelist spacing
+                val desiredDist = 230f
                 val dist = abs(dx)
-                if (dist > desiredDist + 60f) {
-                    boss.x = (boss.x + sign(dx) * 240f * dt).coerceIn(minX, maxX)
-                } else if (dist < 130f && state.internal.sniperGuardOpenTimer <= 0f) {
+                if (dist > desiredDist + 45f) {
+                    boss.x = (boss.x + sign(dx) * 330f * dt).coerceIn(minX, maxX)
+                } else if (dist < 140f && state.internal.sniperGuardOpenTimer <= 0f) {
                     val awayDir = if (dx >= 0f) -1f else 1f
-                    boss.x = (boss.x + awayDir * 175f * dt).coerceIn(minX, maxX)
+                    boss.x = (boss.x + awayDir * 240f * dt).coerceIn(minX, maxX)
                 }
 
                 boss.attackCooldown -= dt
                 if (boss.attackCooldown <= 0f) {
-                    val move = state.internal.hollowAttackIndex % 3
+                    val move = state.internal.hollowAttackIndex % 4
                     state.internal.hollowAttackIndex += 1
                     state.internal.sniperAimAngle = targetAim
                     when (move) {
                         0 -> {
-                            // Move 1: Triple Spinning Lunar Daggers
+                            // Move 1: 5-Dagger Rapid Fan
                             boss.action = BossAction.TELEGRAPH_VOLLEY
-                            boss.actionTimer = 0.42f
+                            boss.actionTimer = 0.30f
                         }
                         1 -> {
-                            // Move 2: Lethal Dagger Lunge + Ground Crescent Slash Wave
+                            // Move 2: High-Speed Lunge + Ground Wave + Anti-Jump Dagger
                             boss.facingDir = if (dx >= 0f) 1 else -1
                             boss.action = BossAction.TELEGRAPH_CHARGE
-                            boss.actionTimer = 0.48f
+                            boss.actionTimer = 0.34f
+                        }
+                        2 -> {
+                            // Move 3: Acrobatic Backflip + 6-Dagger Downward Rain
+                            boss.action = BossAction.TELEGRAPH_DIVE
+                            boss.actionTimer = 0.28f
                         }
                         else -> {
-                            // Move 3: Acrobatic Aerial Backflip + 4-Dagger Downward Fan
-                            boss.action = BossAction.TELEGRAPH_DIVE
-                            boss.actionTimer = 0.38f
+                            // Move 4: Shadow Blink Ambush behind player!
+                            boss.action = BossAction.TELEGRAPH_PILLARS
+                            boss.actionTimer = 0.32f
                         }
                     }
                     emitSound(GameSoundEvent.BOSS_ATTACK)
@@ -3947,14 +3952,14 @@ class BossBattleEngine(
                 boss.actionTimer -= dt
                 if (boss.actionTimer <= 0f) {
                     val aim = state.internal.sniperAimAngle.toDouble()
-                    for (i in -1..1) {
-                        val a = aim + i * 0.17
+                    for (i in -2..2) {
+                        val a = aim + i * 0.14
                         state.projectiles.add(
                             Projectile(
                                 x = boss.x + (cos(a) * 34.0).toFloat(),
                                 y = boss.y + (sin(a) * 34.0).toFloat(),
-                                vx = (cos(a) * 660.0).toFloat(),
-                                vy = (sin(a) * 660.0).toFloat(),
+                                vx = (cos(a) * 780.0).toFloat(),
+                                vy = (sin(a) * 780.0).toFloat(),
                                 radius = 14f,
                                 fromPlayer = false,
                                 damage = 1,
@@ -3963,9 +3968,9 @@ class BossBattleEngine(
                         )
                     }
                     emitSound(GameSoundEvent.ATTACK)
-                    state.internal.sniperGuardOpenTimer = 0.85f
+                    state.internal.sniperGuardOpenTimer = 0.52f
                     boss.action = BossAction.PATROL
-                    boss.attackCooldown = 1.05f
+                    boss.attackCooldown = 0.62f
                 }
             }
             BossAction.TELEGRAPH_CHARGE -> {
@@ -3974,36 +3979,46 @@ class BossBattleEngine(
                 boss.actionTimer -= dt
                 if (boss.actionTimer <= 0f) {
                     emitSound(GameSoundEvent.BOSS_CHARGE)
-                    // Launch lethal low Crescent Slash Wave along her lunge path!
+                    // Lethal ground Crescent Slash Wave + mid-air anti-jump dagger!
                     state.projectiles.add(
                         Projectile(
                             x = boss.x + boss.facingDir * 44f,
                             y = state.groundY - 34f,
-                            vx = boss.facingDir * 740f,
+                            vx = boss.facingDir * 860f,
                             vy = 0f,
-                            radius = 28f,
+                            radius = 30f,
                             fromPlayer = false,
                             damage = 1,
                             kind = ProjectileKind.SHOCKWAVE
                         )
                     )
+                    state.projectiles.add(
+                        Projectile(
+                            x = boss.x + boss.facingDir * 36f,
+                            y = boss.y - 44f,
+                            vx = boss.facingDir * 720f,
+                            vy = -160f,
+                            radius = 15f,
+                            fromPlayer = false,
+                            damage = 1,
+                            kind = ProjectileKind.BOSS_ORB
+                        )
+                    )
                     boss.action = BossAction.CHARGING
-                    boss.actionTimer = 0.34f
-                    boss.attackCooldown = 1.15f
+                    boss.actionTimer = 0.28f
+                    boss.attackCooldown = 0.65f
                 }
             }
             BossAction.CHARGING -> {
                 boss.y = floorY
-                boss.x = (boss.x + boss.facingDir * 860f * dt).coerceIn(minX, maxX)
+                boss.x = (boss.x + boss.facingDir * 1080f * dt).coerceIn(minX, maxX)
                 boss.actionTimer -= dt
                 if (boss.actionTimer <= 0f) {
-                    // Punishable opening right after her lunge!
-                    state.internal.sniperGuardOpenTimer = 0.95f
+                    state.internal.sniperGuardOpenTimer = 0.56f
                     boss.action = BossAction.PATROL
                 }
             }
             BossAction.TELEGRAPH_DIVE -> {
-                // Launch acrobatic aerial backflip!
                 boss.y = floorY
                 boss.actionTimer -= dt
                 if (boss.actionTimer <= 0f) {
@@ -4011,32 +4026,31 @@ class BossBattleEngine(
                     val nearWall = (awayDir < 0 && boss.x < 240f) || (awayDir > 0 && boss.x > state.worldWidth - 240f)
                     val targetDir = if (nearWall) -awayDir else awayDir
                     state.internal.sniperLeapStartX = boss.x
-                    state.internal.sniperLeapEndX = (boss.x + targetDir * 280f).coerceIn(minX + 40f, maxX - 40f)
+                    state.internal.sniperLeapEndX = (boss.x + targetDir * 300f).coerceIn(minX + 40f, maxX - 40f)
                     state.internal.sniperLeapStartY = floorY
                     state.internal.sniperLeapEndY = floorY
-                    state.internal.sniperHitsOnPerch = 0 // used as apex dagger-fired flag here
+                    state.internal.sniperHitsOnPerch = 0
                     boss.action = BossAction.DIVING
-                    boss.actionTimer = 0.68f
+                    boss.actionTimer = 0.56f
                     emitSound(GameSoundEvent.JUMP)
                 }
             }
             BossAction.DIVING -> {
                 boss.actionTimer -= dt
-                val p = (1f - (boss.actionTimer / 0.68f)).coerceIn(0f, 1f)
+                val p = (1f - (boss.actionTimer / 0.56f)).coerceIn(0f, 1f)
                 boss.x = state.internal.sniperLeapStartX + (state.internal.sniperLeapEndX - state.internal.sniperLeapStartX) * p
-                boss.y = floorY - sin(p * PI.toFloat()) * 310f
-                // At apex of backflip, throw 4 aimed lunar daggers downward!
-                if (p >= 0.48f && state.internal.sniperHitsOnPerch == 0) {
+                boss.y = floorY - sin(p * PI.toFloat()) * 320f
+                if (p >= 0.44f && state.internal.sniperHitsOnPerch == 0) {
                     state.internal.sniperHitsOnPerch = 1
                     val aim = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
-                    for (i in 0 until 4) {
-                        val a = aim + (i - 1.5) * 0.19
+                    for (i in 0 until 6) {
+                        val a = aim + (i - 2.5) * 0.16
                         state.projectiles.add(
                             Projectile(
                                 x = boss.x + (cos(a) * 32.0).toFloat(),
                                 y = boss.y + (sin(a) * 32.0).toFloat(),
-                                vx = (cos(a) * 600.0).toFloat(),
-                                vy = (sin(a) * 600.0).toFloat(),
+                                vx = (cos(a) * 700.0).toFloat(),
+                                vy = (sin(a) * 700.0).toFloat(),
                                 radius = 14f,
                                 fromPlayer = false,
                                 damage = 1,
@@ -4048,9 +4062,43 @@ class BossBattleEngine(
                 }
                 if (boss.actionTimer <= 0f) {
                     boss.y = floorY
-                    state.internal.sniperGuardOpenTimer = 0.90f
+                    state.internal.sniperGuardOpenTimer = 0.52f
                     boss.action = BossAction.PATROL
-                    boss.attackCooldown = 1.10f
+                    boss.attackCooldown = 0.62f
+                }
+            }
+            BossAction.TELEGRAPH_PILLARS -> {
+                // Shadow Blink Ambush behind the player + 3-dagger cross burst!
+                boss.y = floorY
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f) {
+                    state.internal.sniperTeleportFromX = boss.x
+                    state.internal.sniperTeleportFromY = boss.y
+                    state.internal.sniperTeleportTimer = 0.36f
+                    val behindX = (player.x - player.facingDir * 210f).coerceIn(minX + 30f, maxX - 30f)
+                    boss.x = behindX
+                    boss.facingDir = if (player.x >= boss.x) 1 else -1
+                    emitSound(GameSoundEvent.BOSS_VANISH)
+                    spawnHitParticles(boss.x, boss.y, COLOR_LOUISE_PINK, 16)
+                    val aim = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                    for (i in -1..1) {
+                        val a = aim + i * 0.18
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + (cos(a) * 34.0).toFloat(),
+                                y = boss.y + (sin(a) * 34.0).toFloat(),
+                                vx = (cos(a) * 740.0).toFloat(),
+                                vy = (sin(a) * 740.0).toFloat(),
+                                radius = 14f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.BOSS_ORB
+                            )
+                        )
+                    }
+                    state.internal.sniperGuardOpenTimer = 0.58f
+                    boss.action = BossAction.PATROL
+                    boss.attackCooldown = 0.68f
                 }
             }
             else -> {
@@ -4095,22 +4143,35 @@ class BossBattleEngine(
             return
         }
 
-        // Level 27/29 Selene Phase 4: readable Guard vs Open stance!
-        // While guarding (sniperGuardOpenTimer <= 0), 1st hit is parried with short step-back;
-        // 2nd hit SHATTERS her guard for a 1.65s open punish window!
+        // Level 27/29 Selene Phase 4: aggressive Parry Counter!
+        // While guarding, hits 1 & 2 are parried with a lethal counter-dagger! 3rd breaks guard!
         if (level.enableGlassCannon && boss.phase == 4 && !boss.isStunned && state.internal.sniperGuardOpenTimer <= 0f) {
             state.internal.sniperParryCounter += 1
-            if (state.internal.sniperParryCounter < 2) {
+            if (state.internal.sniperParryCounter < 3) {
                 emitSound(GameSoundEvent.SHIELD_BLOCK)
-                spawnHitParticles(hitX, hitY, color = COLOR_SHIELD_BLOCK_SPARK, count = 16)
+                spawnHitParticles(hitX, hitY, color = COLOR_SHIELD_BLOCK_SPARK, count = 18)
                 val awayDir = if (state.player.x >= boss.x) -1 else 1
-                boss.x = (boss.x + awayDir * 95f).coerceIn(boss.radius + ARENA_PADDING, state.worldWidth - boss.radius - ARENA_PADDING)
+                // Riposte counter-dagger fired straight back at the player!
+                val aim = atan2((state.player.y - boss.y).toDouble(), (state.player.x - boss.x).toDouble())
+                state.projectiles.add(
+                    Projectile(
+                        x = boss.x + (cos(aim) * 38.0).toFloat(),
+                        y = boss.y + (sin(aim) * 38.0).toFloat(),
+                        vx = (cos(aim) * 760.0).toFloat(),
+                        vy = (sin(aim) * 760.0).toFloat(),
+                        radius = 14f,
+                        fromPlayer = false,
+                        damage = 1,
+                        kind = ProjectileKind.BOSS_ORB
+                    )
+                )
+                boss.x = (boss.x + awayDir * 125f).coerceIn(boss.radius + ARENA_PADDING, state.worldWidth - boss.radius - ARENA_PADDING)
                 return
             } else {
-                // Guard shattered! Open punish window + brief stagger!
+                // Guard shattered! Brief 1.15s open punish window!
                 state.internal.sniperParryCounter = 0
-                state.internal.sniperGuardOpenTimer = 1.65f
-                boss.stunTimer = 0.65f
+                state.internal.sniperGuardOpenTimer = 1.15f
+                boss.stunTimer = 0.45f
                 boss.action = BossAction.PATROL
                 emitSound(GameSoundEvent.ARMOR_BREAK)
                 spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 22)
@@ -4173,12 +4234,14 @@ class BossBattleEngine(
 
         // Multi-phase transitions
         if (level.enableGlassCannon) {
-            // Strong hit feedback & interrupt Selene's attack whenever she takes damage!
+            // Strong hit feedback & interrupt Selene's attack in Phases 1-3 (in Phase 4 she counter-escapes after 2 hits!)
             boss.hitFlashTimer = 0.24f
             state.internal.sniperHurtTimer = 0.36f
-            boss.action = BossAction.PATROL
-            boss.attackCooldown = max(boss.attackCooldown, 1.0f)
             spawnHitParticles(hitX, hitY, color = COLOR_LOUISE_PINK, count = 16)
+            if (boss.phase != 4) {
+                boss.action = BossAction.PATROL
+                boss.attackCooldown = max(boss.attackCooldown, 1.0f)
+            }
             when {
                 boss.phase == 1 && boss.hpRatio <= 0.75f -> {
                     enterSelenePhase2()
@@ -4210,6 +4273,14 @@ class BossBattleEngine(
                     if (state.internal.sniperPerchIndex + 1 < state.platforms.size) {
                         startSeleneLeapTo(state.internal.sniperPerchIndex + 1)
                     }
+                }
+                4 -> if (state.internal.sniperHitsOnPerch >= 2) {
+                    // Anti-stunlock! Immediately counter-backflip away & raise guard!
+                    state.internal.sniperHitsOnPerch = 0
+                    state.internal.sniperGuardOpenTimer = 0f
+                    boss.stunTimer = 0f
+                    boss.action = BossAction.TELEGRAPH_DIVE
+                    boss.actionTimer = 0.08f
                 }
             }
         } else if (level.multiPhase) {
