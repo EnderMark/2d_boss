@@ -1957,14 +1957,27 @@ class GameRenderer {
     }
 
     private fun drawMovingPlatforms(canvas: Canvas, state: GameState) {
-        for (platform in state.platforms) {
-            if (platform.isBroken) continue
+        state.platforms.forEachIndexed { idx, platform ->
+            if (platform.isBroken) return@forEachIndexed
             val shakeX = if (platform.crumbleTimer > 0f) sin(state.elapsedTime * 70f) * 6f else 0f
-            val halfW = platform.width / 2f
+            val appearP = if (platform.spawnTimer > 0f) (1f - (platform.spawnTimer / 0.55f).coerceIn(0f, 1f)) else 1f
+            val ease = 1f - (1f - appearP) * (1f - appearP)
+            val widthScale = if (platform.spawnTimer > 0f) (0.15f + 0.85f * ease) else 1f
+            val riseY = if (platform.spawnTimer > 0f) (1f - ease) * 32f else 0f
+            val halfW = (platform.width * widthScale) / 2f
             val left = platform.x - halfW + shakeX
             val right = platform.x + halfW + shakeX
-            val top = platform.y
-            val bottom = platform.y + platform.height
+            val top = platform.y + riseY
+            val bottom = top + platform.height
+
+            if (platform.spawnTimer > 0f) {
+                // Luminous materialization light burst while platform is forming!
+                val glowAlpha = ((1f - ease) * 210).toInt().coerceIn(0, 220)
+                scratchStrokePaint.color = Color.argb(glowAlpha, 128, 222, 234)
+                scratchStrokePaint.strokeWidth = 5f
+                tempRect.set(left - 18f, top - 14f, right + 18f, bottom + 18f)
+                canvas.drawRoundRect(tempRect, 18f, 18f, scratchStrokePaint)
+            }
 
             if (state.level.arenaTheme == ArenaTheme.ANCIENT_TEMPLE) {
                 when {
@@ -2007,20 +2020,33 @@ class GameRenderer {
                         canvas.drawRect(right - 36f, bottom + 10f, right - 18f, bottom + 26f, scratchFillPaint)
                     }
                 }
-                continue
+                return@forEachIndexed
             }
 
             if (state.level.arenaTheme == ArenaTheme.CRYSTAL_TERRACE) {
+                val isFadingParkour = state.level.enableGlassCannon &&
+                    state.boss.phase == 1 &&
+                    idx > 0 &&
+                    state.internal.sniperParkourTimer in 0.01f..1.8f
+                val flickerAlpha = if (isFadingParkour) {
+                    (110 + (120 * (0.5f + 0.5f * sin(state.elapsedTime * 34f)))).toInt()
+                } else {
+                    (255 * ease).toInt().coerceIn(40, 255)
+                }
                 // Pretty marble & rose-gold crystal balcony with hanging prism pendants
-                scratchFillPaint.color = 0xFFEDE7F6.toInt()
+                scratchFillPaint.color = Color.argb(flickerAlpha, 237, 231, 246)
                 tempRect.set(left, top, right, bottom + 6f)
                 canvas.drawRoundRect(tempRect, 12f, 12f, scratchFillPaint)
-                scratchStrokePaint.color = 0xFFF48FB1.toInt()
+                scratchStrokePaint.color = if (isFadingParkour) {
+                    Color.argb(flickerAlpha, 255, 213, 79)
+                } else {
+                    Color.argb(flickerAlpha, 244, 143, 177)
+                }
                 scratchStrokePaint.strokeWidth = 3.5f
                 canvas.drawRoundRect(tempRect, 12f, 12f, scratchStrokePaint)
                 // Decorative arches & hanging crystals underneath
-                scratchFillPaint.color = 0xFF80DEEA.toInt()
-                for (cx in floatArrayOf(left + 34f, platform.x, right - 34f)) {
+                scratchFillPaint.color = Color.argb(flickerAlpha, 128, 222, 234)
+                for (cx in floatArrayOf(left + 34f * widthScale, platform.x, right - 34f * widthScale)) {
                     tempPath.reset()
                     tempPath.moveTo(cx, bottom + 6f)
                     tempPath.lineTo(cx + 8f, bottom + 18f)
@@ -2029,7 +2055,7 @@ class GameRenderer {
                     tempPath.close()
                     canvas.drawPath(tempPath, scratchFillPaint)
                 }
-                continue
+                return@forEachIndexed
             }
 
             tempRect.set(left, top, right, bottom)
@@ -4861,25 +4887,35 @@ class GameRenderer {
             if (b.isDestroyed) continue
             val halfW = b.width * 0.5f
             val halfH = b.height * 0.5f
+            val spawnP = if (b.spawnTimer > 0f) (1f - (b.spawnTimer / 0.48f).coerceIn(0f, 1f)) else 1f
+            val riseEase = 1f - (1f - spawnP) * (1f - spawnP)
+            val wallBottom = b.y + halfH
+            val wallTop = wallBottom - b.height * riseEase
             val isHit = b.hitFlashTimer > 0f
             val ratio = (b.hp.toFloat() / b.maxHp.toFloat()).coerceIn(0f, 1f)
             val pulse = 0.5f + 0.5f * sin(t * 10f)
 
-            // Impassable floor-to-ceiling Lunar Prism Force-Wall
+            // Impassable floor-to-ceiling Lunar Prism Force-Wall (shoots upward on spawn!)
             scratchFillPaint.color = if (isHit) Color.WHITE else Color.argb((125 + pulse * 45).toInt(), 0, 229, 255)
-            tempRect.set(b.x - halfW, b.y - halfH, b.x + halfW, b.y + halfH)
+            tempRect.set(b.x - halfW, wallTop, b.x + halfW, wallBottom)
             canvas.drawRect(tempRect, scratchFillPaint)
 
             // Inner glowing magenta-violet energy core column
             scratchFillPaint.color = if (isHit) Color.WHITE else Color.argb(175, 224, 64, 251)
-            tempRect.set(b.x - halfW * 0.38f, b.y - halfH, b.x + halfW * 0.38f, b.y + halfH)
+            tempRect.set(b.x - halfW * 0.38f, wallTop, b.x + halfW * 0.38f, wallBottom)
             canvas.drawRect(tempRect, scratchFillPaint)
+
+            // Bright upward-rising cap flash while materializing
+            if (b.spawnTimer > 0f) {
+                scratchFillPaint.color = Color.argb(((1f - riseEase) * 240).toInt(), 255, 255, 255)
+                canvas.drawCircle(b.x, wallTop, halfW * 1.4f, scratchFillPaint)
+            }
 
             // Horizontal prism lattice ribs showing it is an impassable barrier
             scratchStrokePaint.color = 0xFFE0F7FA.toInt()
             scratchStrokePaint.strokeWidth = 3f
-            var ry = b.y - halfH + 28f
-            while (ry < b.y + halfH) {
+            var ry = wallTop + 28f
+            while (ry < wallBottom) {
                 canvas.drawLine(b.x - halfW, ry, b.x + halfW, ry, scratchStrokePaint)
                 ry += 44f
             }
@@ -4887,20 +4923,20 @@ class GameRenderer {
             // Outer bright crystal wall borders
             scratchStrokePaint.color = 0xFFFFFFFF.toInt()
             scratchStrokePaint.strokeWidth = 4f
-            canvas.drawLine(b.x - halfW, b.y - halfH, b.x - halfW, b.y + halfH, scratchStrokePaint)
-            canvas.drawLine(b.x + halfW, b.y - halfH, b.x + halfW, b.y + halfH, scratchStrokePaint)
+            canvas.drawLine(b.x - halfW, wallTop, b.x - halfW, wallBottom, scratchStrokePaint)
+            canvas.drawLine(b.x + halfW, wallTop, b.x + halfW, wallBottom, scratchStrokePaint)
 
             // Dramatic fracture cracks when damaged
             if (b.hp < b.maxHp) {
                 scratchStrokePaint.color = 0xFFFFD54F.toInt()
                 scratchStrokePaint.strokeWidth = 4f
-                val crackY = b.y + halfH - 95f
+                val crackY = wallBottom - 95f
                 canvas.drawLine(b.x - halfW, crackY - 35f, b.x + 8f, crackY, scratchStrokePaint)
                 canvas.drawLine(b.x + 8f, crackY, b.x - 10f, crackY + 42f, scratchStrokePaint)
             }
 
             // Barrier HP bar near player eye level
-            val barY = b.y + halfH - 145f
+            val barY = wallBottom - 145f
             tempRect.set(b.x - 28f, barY, b.x + 28f, barY + 10f)
             canvas.drawRoundRect(tempRect, 5f, 5f, barBgPaint)
             scratchFillPaint.color = 0xFF00E5FF.toInt()
@@ -4919,9 +4955,54 @@ class GameRenderer {
         val isHit = boss.hitFlashTimer > 0f
         val isFalling = state.internal.sniperIsFalling
         val isStunned = boss.isStunned
+        val tpTimer = state.internal.sniperTeleportTimer
         val aim = state.internal.sniperAimAngle.toDouble()
         val ca = cos(aim).toFloat()
         val sa = sin(aim).toFloat()
+
+        // --- LUNAR TELEPORT TRANSITION ANIMATION (departure vortex + starlight trail + arrival beam!) ---
+        if (tpTimer > 0f) {
+            val tpP = (1f - (tpTimer / 0.58f).coerceIn(0f, 1f))
+            val alpha = ((1f - tpP) * 235).toInt().coerceIn(0, 240)
+            val fx = state.internal.sniperTeleportFromX
+            val fy = state.internal.sniperTeleportFromY
+
+            // 1. Shrinking lunar vortex & collapsing light beam at departure spot
+            scratchFillPaint.color = Color.argb((alpha * 0.45f).toInt(), 224, 64, 251)
+            val departW = r * (1f - tpP) * 0.9f
+            canvas.drawRect(fx - departW, fy - 240f, fx + departW, fy + 160f, scratchFillPaint)
+            scratchStrokePaint.color = Color.argb(alpha, 128, 222, 234)
+            scratchStrokePaint.strokeWidth = 6f * (1f - tpP * 0.5f)
+            canvas.drawCircle(fx, fy, r * (1.25f - tpP * 0.9f), scratchStrokePaint)
+
+            // 2. Shimmering starlight streak connecting old & new position
+            scratchStrokePaint.color = Color.argb((alpha * 0.8f).toInt(), 244, 143, 177)
+            scratchStrokePaint.strokeWidth = 10f * (1f - tpP)
+            canvas.drawLine(fx, fy, x, y, scratchStrokePaint)
+            scratchStrokePaint.color = Color.argb(alpha, 255, 255, 255)
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawLine(fx, fy, x, y, scratchStrokePaint)
+
+            // 3. Expanding lunar magic circle & light pillar at arrival spot
+            scratchFillPaint.color = Color.argb((alpha * 0.42f).toInt(), 128, 222, 234)
+            val arriveW = r * (1.1f - tpP * 0.85f)
+            canvas.drawRect(x - arriveW, y - 260f, x + arriveW, y + 140f, scratchFillPaint)
+            scratchStrokePaint.color = Color.argb(alpha, 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 5f
+            canvas.drawCircle(x, y, r * (0.45f + tpP * 1.15f), scratchStrokePaint)
+        }
+
+        // Phase transition lunar shockwave ring
+        if (state.phaseFlashTimer > 0f) {
+            val sp = 1f - (state.phaseFlashTimer / 0.65f).coerceIn(0f, 1f)
+            val ringAlpha = ((1f - sp) * 220).toInt().coerceIn(0, 220)
+            scratchStrokePaint.color = Color.argb(ringAlpha, 224, 64, 251)
+            scratchStrokePaint.strokeWidth = 12f * (1f - sp * 0.6f)
+            canvas.drawCircle(x, y, r * 0.8f + sp * 460f, scratchStrokePaint)
+            scratchStrokePaint.color = Color.argb(ringAlpha, 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 6f
+            canvas.drawCircle(x, y, r * 0.4f + sp * 320f, scratchStrokePaint)
+        }
 
         // --- PURE VISUAL TELEGRAPHING (NO TEXT) ---
         if (!isStunned && !isFalling) {
@@ -4966,6 +5047,14 @@ class GameRenderer {
         val floatY = if (isStunned) y + 14f else y + sin(t * 4.5f) * 4f
 
         canvas.save()
+        if (tpTimer > 0f) {
+            // Smooth horizontal materialization from beam of lunar light!
+            val tpP = (1f - (tpTimer / 0.58f).coerceIn(0f, 1f))
+            val scaleX = 0.15f + 0.85f * (1f - (1f - tpP) * (1f - tpP))
+            canvas.translate(x, floatY)
+            canvas.scale(scaleX, 1f + (1f - scaleX) * 0.35f)
+            canvas.translate(-x, -floatY)
+        }
         if (isFalling) {
             // Tumbling falling rotation animation!
             canvas.translate(x, floatY)

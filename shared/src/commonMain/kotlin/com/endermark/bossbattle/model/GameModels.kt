@@ -94,7 +94,8 @@ class MovingPlatform(
     val maxX: Float,
     val isBreakable: Boolean = false,
     var crumbleTimer: Float = 0f,
-    var respawnTimer: Float = 0f
+    var respawnTimer: Float = 0f,
+    var spawnTimer: Float = 0f
 ) {
     val isBroken: Boolean
         get() = respawnTimer > 0f
@@ -334,6 +335,9 @@ class EngineInternalState(
     var sniperExhausted: Boolean = false,
     var sniperParryCounter: Int = 0,
     var sniperDashCooldown: Float = 0f,
+    var sniperTeleportTimer: Float = 0f,
+    var sniperTeleportFromX: Float = 500f,
+    var sniperTeleportFromY: Float = 580f,
     var statueRelicIndex: Int = 0,
     var statueSafeX: Float = 1100f,
     var statueSafeY: Float = 1320f,
@@ -347,7 +351,8 @@ class CrystalBarrier(
     val height: Float = 124f,
     var hp: Int = 20,
     val maxHp: Int = 20,
-    var hitFlashTimer: Float = 0f
+    var hitFlashTimer: Float = 0f,
+    var spawnTimer: Float = 0.45f
 ) {
     val isDestroyed: Boolean
         get() = hp <= 0

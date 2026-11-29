@@ -345,6 +345,7 @@ class BossBattleEngine(
         state.internal.sniperExhausted = false
         state.internal.sniperParryCounter = 0
         state.internal.sniperDashCooldown = 0f
+        state.internal.sniperTeleportTimer = 0f
         state.internal.statueRelicIndex = 0
         state.internal.statueSafeX = 1100f
         state.internal.statueSafeY = 1620f
@@ -3124,8 +3125,13 @@ class BossBattleEngine(
         }
     }
 
-    private fun enterSelenePhase1(sideIndex: Int) {
+    private fun enterSelenePhase1(sideIndex: Int, animateTeleport: Boolean = false) {
         val boss = state.boss
+        if (animateTeleport) {
+            state.internal.sniperTeleportFromX = boss.x
+            state.internal.sniperTeleportFromY = boss.y
+            state.internal.sniperTeleportTimer = 0.55f
+        }
         boss.phase = 1
         state.cameraX = 0f
         state.cameraY = 0f
@@ -3135,7 +3141,17 @@ class BossBattleEngine(
         val perchX = if (isRight) 790f else 210f
         val perchY = 580f
         // Selene's high balcony (only platform present during barrage!)
-        state.platforms.add(MovingPlatform(x = perchX, y = perchY, width = 260f, vx = 0f, minX = perchX, maxX = perchX))
+        state.platforms.add(
+            MovingPlatform(
+                x = perchX,
+                y = perchY,
+                width = 260f,
+                vx = 0f,
+                minX = perchX,
+                maxX = perchX,
+                spawnTimer = if (animateTeleport) 0.48f else 0.35f
+            )
+        )
         state.internal.sniperPerchIndex = sideIndex % 2
         state.internal.sniperHitsOnPerch = 0
         state.internal.sniperPhaseTimer = 4.5f // Barrage duration before parkour platforms materialize
@@ -3158,24 +3174,43 @@ class BossBattleEngine(
                 width = 44f,
                 height = wallHeight,
                 hp = 30,
-                maxHp = 30
+                maxHp = 30,
+                spawnTimer = 0.48f
             )
         )
     }
 
     private fun spawnPhase1ParkourPlatforms() {
         val isRight = state.internal.sniperPerchIndex == 0
-        // Timed stepping-stone crystal platforms leading up to Selene's high balcony!
-        if (isRight) {
-            state.platforms.add(MovingPlatform(x = 240f, y = 1080f, width = 200f, vx = 0f, minX = 240f, maxX = 240f))
-            state.platforms.add(MovingPlatform(x = 490f, y = 910f, width = 190f, vx = 0f, minX = 490f, maxX = 490f))
-            state.platforms.add(MovingPlatform(x = 340f, y = 740f, width = 190f, vx = 0f, minX = 340f, maxX = 340f))
-            state.platforms.add(MovingPlatform(x = 560f, y = 620f, width = 170f, vx = 0f, minX = 560f, maxX = 560f))
+        // Timed stepping-stone crystal platforms cascading upward with staggered spawn animation!
+        val coords = if (isRight) {
+            listOf(
+                Triple(240f, 1080f, 200f),
+                Triple(490f, 910f, 190f),
+                Triple(340f, 740f, 190f),
+                Triple(560f, 620f, 170f)
+            )
         } else {
-            state.platforms.add(MovingPlatform(x = 760f, y = 1080f, width = 200f, vx = 0f, minX = 760f, maxX = 760f))
-            state.platforms.add(MovingPlatform(x = 510f, y = 910f, width = 190f, vx = 0f, minX = 510f, maxX = 510f))
-            state.platforms.add(MovingPlatform(x = 660f, y = 740f, width = 190f, vx = 0f, minX = 660f, maxX = 660f))
-            state.platforms.add(MovingPlatform(x = 440f, y = 620f, width = 170f, vx = 0f, minX = 440f, maxX = 440f))
+            listOf(
+                Triple(760f, 1080f, 200f),
+                Triple(510f, 910f, 190f),
+                Triple(660f, 740f, 190f),
+                Triple(440f, 620f, 170f)
+            )
+        }
+        coords.forEachIndexed { idx, (px, py, pw) ->
+            state.platforms.add(
+                MovingPlatform(
+                    x = px,
+                    y = py,
+                    width = pw,
+                    vx = 0f,
+                    minX = px,
+                    maxX = px,
+                    spawnTimer = 0.44f + idx * 0.10f
+                )
+            )
+            spawnHitParticles(px, py, color = COLOR_ARMOR_SPARK, count = 8)
         }
         state.internal.sniperParkourTimer = 7.8f
         emitSound(GameSoundEvent.BOSS_CHARGE)
@@ -3183,15 +3218,18 @@ class BossBattleEngine(
 
     private fun enterSelenePhase2() {
         val boss = state.boss
+        state.internal.sniperTeleportFromX = boss.x
+        state.internal.sniperTeleportFromY = boss.y
+        state.internal.sniperTeleportTimer = 0.58f
         boss.phase = 2
         state.phaseFlashTimer = 0.55f
         state.cameraY = 0f
         state.barriers.clear()
         state.platforms.clear()
-        // 3 high unreachable platforms for Phase 2 acrobatics
-        state.platforms.add(MovingPlatform(x = 210f, y = 550f, width = 210f, vx = 0f, minX = 210f, maxX = 210f))
-        state.platforms.add(MovingPlatform(x = 500f, y = 470f, width = 220f, vx = 0f, minX = 500f, maxX = 500f))
-        state.platforms.add(MovingPlatform(x = 790f, y = 550f, width = 210f, vx = 0f, minX = 790f, maxX = 790f))
+        // 3 high unreachable platforms materializing with staggered glow
+        state.platforms.add(MovingPlatform(x = 210f, y = 550f, width = 210f, vx = 0f, minX = 210f, maxX = 210f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = 500f, y = 470f, width = 220f, vx = 0f, minX = 500f, maxX = 500f, spawnTimer = 0.55f))
+        state.platforms.add(MovingPlatform(x = 790f, y = 550f, width = 210f, vx = 0f, minX = 790f, maxX = 790f, spawnTimer = 0.65f))
         state.internal.sniperPerchIndex = 1
         state.internal.sniperPlatformHp = 2
         state.internal.sniperHitsOnPerch = 0
@@ -3209,6 +3247,9 @@ class BossBattleEngine(
 
     private fun enterSelenePhase3() {
         val boss = state.boss
+        state.internal.sniperTeleportFromX = boss.x
+        state.internal.sniperTeleportFromY = boss.y
+        state.internal.sniperTeleportTimer = 0.58f
         boss.phase = 3
         state.phaseFlashTimer = 0.60f
         state.barriers.clear()
@@ -3220,7 +3261,17 @@ class BossBattleEngine(
         for (i in 0 until 18) {
             val py = 1090f - i * 175f
             val px = xs[i % xs.size]
-            state.platforms.add(MovingPlatform(x = px, y = py, width = 220f, vx = 0f, minX = px, maxX = px))
+            state.platforms.add(
+                MovingPlatform(
+                    x = px,
+                    y = py,
+                    width = 220f,
+                    vx = 0f,
+                    minX = px,
+                    maxX = px,
+                    spawnTimer = if (i < 6) 0.40f + i * 0.08f else 0f
+                )
+            )
         }
         state.internal.sniperPerchIndex = 3
         state.internal.sniperChaseReflects = 0
@@ -3328,6 +3379,13 @@ class BossBattleEngine(
             if (b.hitFlashTimer > 0f) {
                 b.hitFlashTimer = max(0f, b.hitFlashTimer - dt)
             }
+            if (b.spawnTimer > 0f) {
+                b.spawnTimer = max(0f, b.spawnTimer - dt)
+            }
+        }
+
+        if (state.internal.sniperTeleportTimer > 0f) {
+            state.internal.sniperTeleportTimer = max(0f, state.internal.sniperTeleportTimer - dt)
         }
 
         // REAL FALLING ANIMATION when knocked off a shattered platform or entering Phase 4!
@@ -3400,7 +3458,7 @@ class BossBattleEngine(
                 // Parkour window expired -> vanish, drop player, move to opposite balcony!
                 spawnHitParticles(boss.x, boss.y, COLOR_LOUISE_PINK, 18)
                 emitSound(GameSoundEvent.BOSS_VANISH)
-                enterSelenePhase1(state.internal.sniperPerchIndex + 1)
+                enterSelenePhase1(state.internal.sniperPerchIndex + 1, animateTeleport = true)
                 return
             }
         } else {
@@ -3947,7 +4005,7 @@ class BossBattleEngine(
                 1 -> if (state.internal.sniperHitsOnPerch >= 2) {
                     spawnHitParticles(boss.x, boss.y, COLOR_LOUISE_PINK, 20)
                     emitSound(GameSoundEvent.BOSS_VANISH)
-                    enterSelenePhase1(state.internal.sniperPerchIndex + 1)
+                    enterSelenePhase1(state.internal.sniperPerchIndex + 1, animateTeleport = true)
                 }
                 2 -> if (boss.isStunned && state.internal.sniperHitsOnPerch >= 4) {
                     boss.stunTimer = 0f
@@ -4714,6 +4772,9 @@ class BossBattleEngine(
             else -> 1.45f
         }
         for (platform in state.platforms) {
+            if (platform.spawnTimer > 0f) {
+                platform.spawnTimer = max(0f, platform.spawnTimer - dt)
+            }
             if (platform.isBreakable) {
                 if (platform.respawnTimer > 0f) {
                     platform.respawnTimer = max(0f, platform.respawnTimer - dt)
