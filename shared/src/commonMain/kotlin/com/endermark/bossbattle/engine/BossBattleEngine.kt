@@ -346,6 +346,7 @@ class BossBattleEngine(
         state.internal.sniperParryCounter = 0
         state.internal.sniperDashCooldown = 0f
         state.internal.sniperTeleportTimer = 0f
+        state.internal.sniperExposedTimer = 0f
         state.internal.statueRelicIndex = 0
         state.internal.statueSafeX = 1100f
         state.internal.statueSafeY = 1620f
@@ -2089,6 +2090,9 @@ class BossBattleEngine(
                         if (barrier.isDestroyed) {
                             emitSound(GameSoundEvent.ARMOR_BREAK)
                             spawnHitParticles(barrier.x, barrier.y, color = COLOR_ARMOR_SPARK, count = 18)
+                            if (level.enableGlassCannon && boss.phase == 1 && state.internal.sniperExposedTimer <= 0f) {
+                                state.internal.sniperExposedTimer = 2.6f
+                            }
                         } else {
                             emitSound(GameSoundEvent.SHIELD_BLOCK)
                             spawnHitParticles(barrier.x, barrier.y, color = COLOR_ARMOR_SPARK, count = 8)
@@ -3156,6 +3160,7 @@ class BossBattleEngine(
         state.internal.sniperHitsOnPerch = 0
         state.internal.sniperPhaseTimer = 4.5f // Barrage duration before parkour platforms materialize
         state.internal.sniperParkourTimer = 0f
+        state.internal.sniperExposedTimer = 0f
         state.internal.sniperIsFalling = false
         state.internal.sniperLeapTimer = 0f
         boss.x = perchX
@@ -3451,6 +3456,16 @@ class BossBattleEngine(
 
     private fun updateSelenePhase1(dt: Float, targetAim: Float) {
         val boss = state.boss
+        // Hidden post-barrier timer: once her barrier shatters, Selene flees after a short hidden window!
+        if (state.internal.sniperExposedTimer > 0f) {
+            state.internal.sniperExposedTimer -= dt
+            if (state.internal.sniperExposedTimer <= 0f) {
+                spawnHitParticles(boss.x, boss.y, COLOR_LOUISE_PINK, 20)
+                emitSound(GameSoundEvent.BOSS_VANISH)
+                enterSelenePhase1(state.internal.sniperPerchIndex + 1, animateTeleport = true)
+                return
+            }
+        }
         // Timed Parkour window management
         if (state.internal.sniperParkourTimer > 0f) {
             state.internal.sniperParkourTimer -= dt
@@ -3999,14 +4014,9 @@ class BossBattleEngine(
                     return
                 }
             }
-            // Phase-specific flee / recovery after punish hits
+            // Phase-specific flee / recovery after punish hits (Phase 1 uses hidden post-barrier timer!)
             state.internal.sniperHitsOnPerch += 1
             when (boss.phase) {
-                1 -> if (state.internal.sniperHitsOnPerch >= 2) {
-                    spawnHitParticles(boss.x, boss.y, COLOR_LOUISE_PINK, 20)
-                    emitSound(GameSoundEvent.BOSS_VANISH)
-                    enterSelenePhase1(state.internal.sniperPerchIndex + 1, animateTeleport = true)
-                }
                 2 -> if (boss.isStunned && state.internal.sniperHitsOnPerch >= 4) {
                     boss.stunTimer = 0f
                     state.platforms.forEach { it.respawnTimer = 0f }

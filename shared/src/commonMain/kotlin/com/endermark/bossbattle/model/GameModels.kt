@@ -338,6 +338,7 @@ class EngineInternalState(
     var sniperTeleportTimer: Float = 0f,
     var sniperTeleportFromX: Float = 500f,
     var sniperTeleportFromY: Float = 580f,
+    var sniperExposedTimer: Float = 0f,
     var statueRelicIndex: Int = 0,
     var statueSafeX: Float = 1100f,
     var statueSafeY: Float = 1320f,
