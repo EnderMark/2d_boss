@@ -485,6 +485,7 @@ class GameRenderer {
     fun padCenterY(): Float = 1405f
     fun padRadius(): Float = 115f
     fun fireButtonRect(): RectF = RectF(730f, 1320f, 940f, 1495f)
+    fun specialButtonRect(): RectF = RectF(730f, 1145f, 940f, 1290f)
 
     fun isMenuButtonHit(worldX: Float, worldY: Float, state: GameState): Boolean {
         if (state.status == GameStatus.PLAYING) return false
@@ -513,6 +514,7 @@ class GameRenderer {
             ArenaTheme.HANOI_SPA -> drawHanoiSpaBackground(canvas, state)
             ArenaTheme.OMEGA_FINALE -> drawOmegaFinaleBackground(canvas, state)
             ArenaTheme.DEEP_SPACE -> drawDeepSpaceBackground(canvas, state)
+            ArenaTheme.HOLLOW_SANCTUM -> drawHollowSanctumBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
             ArenaTheme.PARIS -> drawParisBackground(canvas, state)
@@ -553,8 +555,10 @@ class GameRenderer {
                 ArenaTheme.HANOI -> drawChanBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.HANOI_SPA -> drawCaramelBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.OMEGA_FINALE -> drawOmegaBoss(canvas, state.boss, state.elapsedTime)
+                ArenaTheme.HOLLOW_SANCTUM -> drawHollowKnightBoss(canvas, state)
                 ArenaTheme.DEEP_SPACE -> {
                     when {
+                        state.level.enablePlayerSpecial -> drawLeviathanBoss(canvas, state)
                         state.level.enableTechLeadLollo -> drawTechLeadLolloBoss(canvas, state)
                         state.level.enableGiantLollo -> drawGiantLolloBoss(canvas, state)
                         state.level.enableTurretFortress -> drawMegaTurretBoss(canvas, state)
@@ -581,6 +585,17 @@ class GameRenderer {
             drawBossDefeatAnimation(canvas, state, state.boss, resolveBossVisualKind(state))
         }
 
+        if (state.player.specialFlashTimer > 0f) {
+            val sp = 1f - (state.player.specialFlashTimer / 0.65f).coerceIn(0f, 1f)
+            val alpha = ((1f - sp) * 230).toInt()
+            scratchStrokePaint.color = Color.argb(alpha, 0, 229, 255)
+            scratchStrokePaint.strokeWidth = 14f * (1f - sp * 0.6f)
+            canvas.drawCircle(state.player.x, state.player.y, 45f + sp * 420f, scratchStrokePaint)
+            scratchStrokePaint.color = Color.argb(alpha, 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 8f
+            canvas.drawCircle(state.player.x, state.player.y, 25f + sp * 310f, scratchStrokePaint)
+        }
+
         when {
             isMelee -> {
                 drawMeleeCharacter(canvas, state.player, state.elapsedTime, state.level.hasShield, state.level.enablePistol)
@@ -603,6 +618,10 @@ class GameRenderer {
             val flashAlpha = ((state.phaseFlashTimer / 0.6f).coerceIn(0f, 1f) * 190).toInt()
             scratchFillPaint.color = Color.argb(flashAlpha, 255, 245, 200)
             canvas.drawRect(0f, 0f, state.worldWidth, state.worldHeight, scratchFillPaint)
+        }
+
+        if (state.status == GameStatus.PLAYING && state.isIntroDialogActive) {
+            drawIntroDialog(canvas, state)
         }
 
         if (state.status != GameStatus.PLAYING) {
@@ -2709,6 +2728,32 @@ class GameRenderer {
 
         // Fire button
         drawControlButton(canvas, fireButtonRect(), "FUOCO", style = ControlStyle.ATTACK)
+
+        // Special Nova-Burst button + charge bar (Level 24)
+        if (state.level.enablePlayerSpecial) {
+            val rect = specialButtonRect()
+            val charge = state.player.specialCharge.coerceIn(0f, 1f)
+            val ready = state.player.isSpecialReady
+            val pulse = 0.5f + 0.5f * sin(state.elapsedTime * 10f)
+            scratchFillPaint.color = if (ready) {
+                Color.argb((160 + pulse * 80).toInt(), 0, 176, 255)
+            } else {
+                Color.argb(130, 26, 35, 62)
+            }
+            canvas.drawRoundRect(rect, 24f, 24f, scratchFillPaint)
+            // Charge fill bar along bottom of button
+            val fillW = (rect.right - rect.left - 16f) * charge
+            if (fillW > 0f) {
+                scratchFillPaint.color = if (ready) 0xFFFFD54F.toInt() else 0xFF00E5FF.toInt()
+                tempRect.set(rect.left + 8f, rect.bottom - 20f, rect.left + 8f + fillW, rect.bottom - 8f)
+                canvas.drawRoundRect(tempRect, 6f, 6f, scratchFillPaint)
+            }
+            scratchStrokePaint.color = if (ready) 0xFFFFD54F.toInt() else 0xFF4FC3F7.toInt()
+            scratchStrokePaint.strokeWidth = if (ready) 6f else 3.5f
+            canvas.drawRoundRect(rect, 24f, 24f, scratchStrokePaint)
+            val label = if (ready) "★ NOVA! ★" else "NOVA ${(charge * 100).toInt()}%"
+            canvas.drawText(label, rect.centerX(), rect.centerY() + 6f, controlLabelPaint)
+        }
     }
 
     private fun drawParticles(canvas: Canvas, state: GameState) {
@@ -2829,7 +2874,9 @@ class GameRenderer {
         ArenaTheme.GOOGLE_ZURICH -> BOSS_KIND_MARCO
         ArenaTheme.HANOI_SPA -> BOSS_KIND_CARAMEL
         ArenaTheme.OMEGA_FINALE -> BOSS_KIND_OMEGA
+        ArenaTheme.HOLLOW_SANCTUM -> BOSS_KIND_HOLLOW
         ArenaTheme.DEEP_SPACE -> when {
+            state.level.enablePlayerSpecial -> BOSS_KIND_LEVIATHAN
             state.level.enableTechLeadLollo -> BOSS_KIND_TECH_LEAD
             state.level.enableGiantLollo -> BOSS_KIND_GIANT_LOLLO
             state.level.enableTurretFortress -> BOSS_KIND_FORTRESS
@@ -3023,6 +3070,34 @@ class GameRenderer {
                 }
                 val alert = if (pulse > 0.5f) "PROD DOWN!" else "MERGE CONFLICT!"
                 drawCenteredBadge(canvas, alert, x, y - r * 1.22f, 0xFF76FF03.toInt())
+            }
+            BOSS_KIND_HOLLOW -> {
+                // Cracked white mask leaking orange infection & dark void wisps
+                scratchStrokePaint.color = 0xFFFF6D00.toInt()
+                scratchStrokePaint.strokeWidth = 4f
+                canvas.drawLine(x - 16f, y - r * 0.72f, x + 4f, y - r * 0.46f, scratchStrokePaint)
+                canvas.drawLine(x + 4f, y - r * 0.46f, x + 22f, y - r * 0.62f, scratchStrokePaint)
+                for (i in 0..3) {
+                    val p = (t * 2.0f + i * 0.25f) % 1f
+                    scratchFillPaint.color = if (i % 2 == 0) {
+                        Color.argb(((1f - p) * 200).toInt(), 255, 109, 0)
+                    } else {
+                        Color.argb(((1f - p) * 180).toInt(), 20, 20, 32)
+                    }
+                    canvas.drawCircle(x + (i - 1.5f) * 28f, y - r * 0.35f - p * 85f, 10f + p * 8f, scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "...NON CEDERE...", x, y - r * 1.38f, 0xFFFFAB40.toInt())
+            }
+            BOSS_KIND_LEVIATHAN -> {
+                // Unstable solar corona rings + sparking plasma fins
+                scratchStrokePaint.color = if (pulse > 0.5f) 0xFFFFD54F.toInt() else 0xFFFF3D00.toInt()
+                scratchStrokePaint.strokeWidth = 6f
+                canvas.drawCircle(x, y, r * (1.18f + pulse * 0.14f), scratchStrokePaint)
+                for (i in 0..3) {
+                    val a = t * 8f + i * 1.57f
+                    scratchFillPaint.color = 0xFFFF9100.toInt()
+                    canvas.drawCircle(x + cos(a) * r * 1.15f, y + sin(a) * r * 0.75f, 10f, scratchFillPaint)
+                }
             }
         }
     }
@@ -3306,7 +3381,304 @@ class GameRenderer {
                 }
                 drawCenteredBadge(canvas, "LGTM... KO", x, y - r * 1.1f, 0xFF76FF03.toInt())
             }
+            BOSS_KIND_HOLLOW -> {
+                // Horned white mask splits into two halves on the ground; luminous Shade ascends with white fireflies
+                for (side in -1..1 step 2) {
+                    canvas.save()
+                    canvas.translate(x + side * (22f + p * 48f), state.groundY - 26f)
+                    canvas.rotate(side * (25f + p * 55f))
+                    scratchFillPaint.color = 0xFFECEFF1.toInt()
+                    tempRect.set(-22f, -28f, 22f, 28f)
+                    canvas.drawOval(tempRect, scratchFillPaint)
+                    canvas.drawOval(tempRect, bossOutlinePaint)
+                    canvas.restore()
+                }
+                // Ascending Shade spirit
+                val shadeY = y - 20f - p * 230f
+                val shadeAlpha = ((1f - (dt / 2.6f).coerceIn(0f, 0.75f)) * 220).toInt()
+                scratchFillPaint.color = Color.argb(shadeAlpha, 28, 32, 48)
+                canvas.drawCircle(x + sin(dt * 4f) * 16f, shadeY, 34f, scratchFillPaint)
+                scratchFillPaint.color = Color.argb(shadeAlpha, 255, 255, 255)
+                canvas.drawCircle(x + sin(dt * 4f) * 16f - 11f, shadeY - 4f, 6f, scratchFillPaint)
+                canvas.drawCircle(x + sin(dt * 4f) * 16f + 11f, shadeY - 4f, 6f, scratchFillPaint)
+                for (i in 0..6) {
+                    val fx = x + sin(dt * 2.5f + i * 1.1f) * (60f + p * 80f)
+                    val fy = y - ((dt * 90f + i * 45f) % 280f)
+                    scratchFillPaint.color = Color.argb(shadeAlpha, 224, 247, 250)
+                    canvas.drawCircle(fx, fy, 5f, scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "...LIBERATO...", x, shadeY - 52f, 0xFFE0F7FA.toInt())
+            }
+            BOSS_KIND_LEVIATHAN -> {
+                // Double golden-cyan supernova collapse + rotating star rays
+                val alpha = ((1f - (dt / 2.2f).coerceIn(0f, 1f)) * 240).toInt()
+                scratchStrokePaint.color = Color.argb(alpha, 255, 213, 79)
+                scratchStrokePaint.strokeWidth = 12f
+                canvas.drawCircle(x, y, 30f + p * 260f, scratchStrokePaint)
+                scratchStrokePaint.color = Color.argb(alpha, 0, 229, 255)
+                scratchStrokePaint.strokeWidth = 8f
+                canvas.drawCircle(x, y, 16f + p * 185f, scratchStrokePaint)
+                for (i in 0..7) {
+                    val a = dt * 2.4f + i * 0.785f
+                    val len = 40f + p * 220f
+                    scratchStrokePaint.color = Color.argb(alpha, 255, 171, 0)
+                    scratchStrokePaint.strokeWidth = 5f
+                    canvas.drawLine(x, y, x + cos(a) * len, y + sin(a) * len, scratchStrokePaint)
+                }
+                drawCenteredBadge(canvas, "SUPERNOVA COLLASSATA!", x, y - r - 24f, 0xFFFFD54F.toInt())
+            }
         }
+    }
+
+    private fun drawHollowSanctumBackground(canvas: Canvas, state: GameState) {
+        skyGradientPaint.shader = LinearGradient(
+            0f, 0f, 0f, state.groundY,
+            0xFF070A18.toInt(), 0xFF151C38.toInt(), Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, state.worldWidth, state.groundY, skyGradientPaint)
+        skyGradientPaint.shader = null
+
+        // Gothic cathedral pillars & pointed arches
+        scratchFillPaint.color = 0xFF0E1328.toInt()
+        for (px in floatArrayOf(110f, 340f, 660f, 890f)) {
+            tempRect.set(px - 28f, 160f, px + 28f, state.groundY)
+            canvas.drawRect(tempRect, scratchFillPaint)
+        }
+        scratchStrokePaint.color = 0xFF28355E.toInt()
+        scratchStrokePaint.strokeWidth = 8f
+        tempRect.set(140f, 170f, 860f, 760f)
+        canvas.drawArc(tempRect, 180f, 180f, false, scratchStrokePaint)
+        tempRect.set(270f, 250f, 730f, 760f)
+        canvas.drawArc(tempRect, 180f, 180f, false, scratchStrokePaint)
+
+        // Glowing pale shrine seal in background
+        scratchStrokePaint.color = Color.argb(55, 224, 247, 250)
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawCircle(state.worldWidth * 0.5f, 520f, 150f, scratchStrokePaint)
+        canvas.drawCircle(state.worldWidth * 0.5f, 520f, 110f, scratchStrokePaint)
+
+        // Floating pale Hollow Knight spores / fireflies
+        val t = state.elapsedTime
+        for (i in 0..14) {
+            val sx = ((i * 79f + sin(t * 0.7f + i) * 45f) % state.worldWidth + state.worldWidth) % state.worldWidth
+            val sy = state.groundY - ((t * (24f + (i % 4) * 10f) + i * 95f) % (state.groundY - 140f))
+            val a = (80 + 110 * (0.5f + 0.5f * sin(t * 3f + i))).toInt()
+            scratchFillPaint.color = Color.argb(a, 225, 245, 254)
+            canvas.drawCircle(sx, sy, 3.5f + (i % 3) * 1.5f, scratchFillPaint)
+        }
+    }
+
+    private fun drawHollowKnightBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val dir = boss.facingDir.toFloat()
+        val t = state.elapsedTime
+        val isHit = boss.hitFlashTimer > 0f
+        val isPhase3 = boss.phase >= 3
+        val accentColor = if (isPhase3) 0xFFFF6D00.toInt() else 0xFFE0F7FA.toInt()
+
+        // --- CLEAR TELEGRAPHING ("TELEPROMPTING") BEFORE EVERY MOVE ---
+        when (boss.action) {
+            BossAction.TELEGRAPH_CHARGE -> {
+                // Bright horizontal dash lane telegraph + pulsing nail gleam!
+                val pulse = 0.5f + 0.5f * sin(t * 36f)
+                scratchStrokePaint.color = Color.argb((140 + pulse * 115).toInt(), 255, if (isPhase3) 109 else 255, if (isPhase3) 0 else 255)
+                scratchStrokePaint.strokeWidth = 8f + pulse * 6f
+                val endX = if (dir > 0f) state.worldWidth - 60f else 60f
+                canvas.drawLine(x + dir * r * 0.5f, y, endX, y, scratchStrokePaint)
+                drawCenteredBadge(canvas, if (dir > 0f) "AFFONDO >>>" else "<<< AFFONDO", x, y - r * 1.48f, accentColor)
+            }
+            BossAction.TELEGRAPH_DIVE -> {
+                // Vertical drop column telegraph down to the ground!
+                val pulse = 0.5f + 0.5f * sin(t * 32f)
+                scratchFillPaint.color = Color.argb((45 + pulse * 55).toInt(), if (isPhase3) 255 else 178, if (isPhase3) 109 else 235, if (isPhase3) 0 else 242)
+                tempRect.set(x - 42f, y + r * 0.4f, x + 42f, state.groundY)
+                canvas.drawRect(tempRect, scratchFillPaint)
+                scratchStrokePaint.color = accentColor
+                scratchStrokePaint.strokeWidth = 5f
+                canvas.drawLine(x, y + r * 0.4f, x, state.groundY, scratchStrokePaint)
+                drawCenteredBadge(canvas, "SCHIANTO vvv", x, y - r * 1.35f, accentColor)
+            }
+            BossAction.TELEGRAPH_VOLLEY -> {
+                // Expanding runic soul ring around raised nail
+                val pulse = 0.5f + 0.5f * sin(t * 28f)
+                scratchStrokePaint.color = accentColor
+                scratchStrokePaint.strokeWidth = 6f
+                canvas.drawCircle(x, y - r * 0.25f, r * (1.15f + pulse * 0.2f), scratchStrokePaint)
+                drawCenteredBadge(canvas, "LAME D'ANIMA!", x, y - r * 1.48f, accentColor)
+            }
+            BossAction.TELEGRAPH_PILLARS -> {
+                // Ground warning pulse before vertical infection pillars erupt
+                scratchStrokePaint.color = 0xFFFF6D00.toInt()
+                scratchStrokePaint.strokeWidth = 8f
+                canvas.drawLine(40f, state.groundY - 6f, state.worldWidth - 40f, state.groundY - 6f, scratchStrokePaint)
+                drawCenteredBadge(canvas, "PILASTRI DEL VUOTO!", x, y - r * 1.48f, 0xFFFF9100.toInt())
+            }
+            else -> Unit
+        }
+
+        // Subtle bow during intro dialog or crouch during telegraph
+        val crouchY = when {
+            state.isIntroDialogActive -> 10f
+            boss.action == BossAction.TELEGRAPH_CHARGE || boss.action == BossAction.TELEGRAPH_PILLARS -> 16f
+            else -> sin(t * 5f) * 5f
+        }
+        val cy = y + crouchY
+
+        // Fluttering tattered dark-indigo cloak
+        val wave = sin(t * 11f) * 14f
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFF1C2236.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - r * 0.45f, cy - r * 0.22f)
+        tempPath.lineTo(x + r * 0.45f, cy - r * 0.22f)
+        tempPath.lineTo(x + r * 0.78f - dir * 14f + wave * 0.4f, cy + r * 0.92f)
+        tempPath.lineTo(x + r * 0.22f, cy + r * 0.72f + wave * 0.2f)
+        tempPath.lineTo(x - r * 0.22f, cy + r * 0.94f - wave * 0.2f)
+        tempPath.lineTo(x - r * 0.78f - dir * 14f - wave * 0.4f, cy + r * 0.86f)
+        tempPath.close()
+        canvas.drawPath(tempPath, bossArmorPaint)
+        canvas.drawPath(tempPath, bossOutlinePaint)
+
+        // Iconic white horned Hollow Knight mask
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFFF5F7FA.toInt()
+        // Curved horns
+        for (side in -1..1 step 2) {
+            tempPath.reset()
+            tempPath.moveTo(x + side * r * 0.22f, cy - r * 0.58f)
+            tempPath.lineTo(x + side * r * 0.52f, cy - r * 1.24f)
+            tempPath.lineTo(x + side * r * 0.14f, cy - r * 0.92f)
+            tempPath.lineTo(x + side * r * 0.36f, cy - r * 0.55f)
+            tempPath.close()
+            canvas.drawPath(tempPath, bossArmorPaint)
+            canvas.drawPath(tempPath, bossOutlinePaint)
+        }
+        // Mask oval
+        tempRect.set(x - r * 0.46f, cy - r * 0.78f, x + r * 0.46f, cy - r * 0.08f)
+        canvas.drawOval(tempRect, bossArmorPaint)
+        canvas.drawOval(tempRect, bossOutlinePaint)
+
+        // Hollow dark eyes (glowing orange Infection in Phase 3!)
+        scratchFillPaint.color = if (isPhase3) 0xFFFF6D00.toInt() else 0xFF0A0D16.toInt()
+        tempRect.set(x - r * 0.28f, cy - r * 0.54f, x - r * 0.08f, cy - r * 0.28f)
+        canvas.drawOval(tempRect, scratchFillPaint)
+        tempRect.set(x + r * 0.08f, cy - r * 0.54f, x + r * 0.28f, cy - r * 0.28f)
+        canvas.drawOval(tempRect, scratchFillPaint)
+
+        // Pure Nail (aculeo) held at the ready, gleaming when telegraphing/charging
+        val nailGlow = boss.action != BossAction.PATROL
+        scratchStrokePaint.color = if (nailGlow) accentColor else 0xFFCFD8DC.toInt()
+        scratchStrokePaint.strokeWidth = if (nailGlow) 11f else 7f
+        val nailTipX = when (boss.action) {
+            BossAction.TELEGRAPH_VOLLEY -> x + dir * 24f
+            BossAction.CHARGING -> x + dir * r * 1.55f
+            else -> x + dir * r * 1.25f
+        }
+        val nailTipY = when (boss.action) {
+            BossAction.TELEGRAPH_VOLLEY -> cy - r * 1.35f
+            BossAction.DIVING -> cy + r * 1.25f
+            else -> cy + r * 0.06f
+        }
+        canvas.drawLine(x + dir * 18f, cy + r * 0.14f, nailTipX, nailTipY, scratchStrokePaint)
+        if (nailGlow) {
+            scratchFillPaint.color = accentColor
+            canvas.drawCircle(nailTipX, nailTipY, 12f, scratchFillPaint)
+        }
+
+        // Phase badge under boss bar
+        val phaseLabel = when (boss.phase) {
+            1 -> "FASE 1/3 • IL GUARDIANO DEL SANCTUM"
+            2 -> "FASE 2/3 • LAME DEL VUOTO"
+            else -> "FASE 3/3 • INFEZIONE RISVEGLIATA!"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(phaseLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawIntroDialog(canvas: Canvas, state: GameState) {
+        val elapsed = 4.8f - state.introDialogTimer
+        val line = when {
+            elapsed < 1.6f -> "\"...Nessuna voce per gridare. Nessuna mente da spezzare...\""
+            elapsed < 3.2f -> "\"Solleva il tuo aculeo, piccolo viandante.\""
+            else -> "\"Mostrami se la tua volontà regge il Vuoto!\""
+        }
+        val boxLeft = 70f
+        val boxRight = state.worldWidth - 70f
+        val boxTop = 260f
+        val boxBottom = 430f
+
+        scratchFillPaint.color = Color.argb(225, 10, 14, 28)
+        tempRect.set(boxLeft, boxTop, boxRight, boxBottom)
+        canvas.drawRoundRect(tempRect, 18f, 18f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFE0F7FA.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawRoundRect(tempRect, 18f, 18f, scratchStrokePaint)
+
+        drawCenteredBadge(canvas, "— IL CAVALIERE VUOTO —", state.worldWidth * 0.5f, boxTop + 44f, 0xFF80DEEA.toInt())
+        drawCenteredBadge(canvas, line, state.worldWidth * 0.5f, boxTop + 102f, 0xFFFFFFFF.toInt())
+        drawCenteredBadge(canvas, "(Premi ATTACCA per saltare)", state.worldWidth * 0.5f, boxBottom - 20f, 0xFF90A4AE.toInt())
+    }
+
+    private fun drawLeviathanBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val t = state.elapsedTime
+        val isHit = boss.hitFlashTimer > 0f
+        val wingFlap = sin(t * 4.5f) * 24f
+
+        // Cosmic energy wings / fins
+        bossArmorPaint.color = when {
+            isHit -> Color.WHITE
+            boss.phase >= 3 -> 0xFFBF360C.toInt()
+            boss.phase == 2 -> 0xFF6A1B9A.toInt()
+            else -> 0xFF006064.toInt()
+        }
+        for (side in -1..1 step 2) {
+            tempPath.reset()
+            tempPath.moveTo(x + side * r * 0.35f, y - r * 0.3f)
+            tempPath.lineTo(x + side * r * 1.65f, y - r * 0.55f + wingFlap)
+            tempPath.lineTo(x + side * r * 1.35f, y + r * 0.45f + wingFlap * 0.6f)
+            tempPath.lineTo(x + side * r * 0.4f, y + r * 0.35f)
+            tempPath.close()
+            canvas.drawPath(tempPath, bossArmorPaint)
+            canvas.drawPath(tempPath, bossOutlinePaint)
+        }
+
+        // Sleek armored leviathan hull
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFF263238.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x, y + r * 1.05f)
+        tempPath.lineTo(x + r * 0.78f, y)
+        tempPath.lineTo(x + r * 0.48f, y - r * 0.88f)
+        tempPath.lineTo(x - r * 0.48f, y - r * 0.88f)
+        tempPath.lineTo(x - r * 0.78f, y)
+        tempPath.close()
+        canvas.drawPath(tempPath, bossArmorPaint)
+        canvas.drawPath(tempPath, bossOutlinePaint)
+
+        // Pulsing Supernova star core
+        val corePulse = 1f + 0.14f * sin(t * 10f)
+        bossCorePaint.color = when {
+            isHit -> Color.WHITE
+            boss.phase >= 3 -> 0xFFFF3D00.toInt()
+            boss.phase == 2 -> 0xFFFFAB00.toInt()
+            else -> 0xFF00E5FF.toInt()
+        }
+        canvas.drawCircle(x, y, r * 0.36f * corePulse, bossCorePaint)
+        canvas.drawCircle(x, y, r * 0.16f, swissCrossWhitePaint)
+
+        val statusText = when (boss.phase) {
+            1 -> "FASE 1/3 • CARICA LA NOVA CON I COLPI!"
+            2 -> "FASE 2/3 • SPIRALE SUPERNOVA!"
+            else -> "FASE 3/3 • COLLASSO STELLARE!"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(statusText, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
     }
 
     companion object {
@@ -3323,5 +3695,7 @@ class GameRenderer {
         private const val BOSS_KIND_FORTRESS = 10
         private const val BOSS_KIND_GIANT_LOLLO = 11
         private const val BOSS_KIND_TECH_LEAD = 12
+        private const val BOSS_KIND_HOLLOW = 13
+        private const val BOSS_KIND_LEVIATHAN = 14
     }
 }

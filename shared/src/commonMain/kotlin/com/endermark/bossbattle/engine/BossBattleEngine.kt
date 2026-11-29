@@ -148,8 +148,66 @@ class BossBattleEngine(
         return true
     }
 
+    fun triggerSpecialAttack(): Boolean {
+        if (state.status != GameStatus.PLAYING || !level.enablePlayerSpecial) {
+            return false
+        }
+        val player = state.player
+        if (!player.isSpecialReady) {
+            return false
+        }
+        player.specialCharge = 0f
+        player.specialFlashTimer = 0.65f
+        player.invulnerableTimer = max(player.invulnerableTimer, 0.7f)
+        emitSound(GameSoundEvent.LASER_FIRE)
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+
+        // Nova-Burst clears nearby enemy projectiles!
+        val clearRadiusSq = 440f * 440f
+        val iter = state.projectiles.iterator()
+        while (iter.hasNext()) {
+            val pr = iter.next()
+            if (!pr.fromPlayer) {
+                val dx = pr.x - player.x
+                val dy = pr.y - player.y
+                if (dx * dx + dy * dy <= clearRadiusSq) {
+                    spawnHitParticles(pr.x, pr.y, color = COLOR_SHIELD_BLOCK_SPARK, count = 4)
+                    iter.remove()
+                }
+            }
+        }
+
+        // 12-way Supernova plasma burst!
+        for (i in 0 until 12) {
+            val a = i * (2.0 * kotlin.math.PI / 12.0) + player.angle.toDouble()
+            val ca = cos(a).toFloat()
+            val sa = sin(a).toFloat()
+            state.projectiles.add(
+                Projectile(
+                    x = player.x + ca * (player.radius + 12f),
+                    y = player.y + sa * (player.radius + 12f),
+                    vx = ca * 960f,
+                    vy = sa * 960f,
+                    radius = 18f,
+                    fromPlayer = true,
+                    damage = 18,
+                    kind = ProjectileKind.PLAYER_BOLT
+                )
+            )
+        }
+        spawnHitParticles(player.x, player.y, color = COLOR_VICTORY_SPARK, count = 20)
+        return true
+    }
+
     fun triggerMeleeAttack(): Boolean {
-        if (state.status != GameStatus.PLAYING || level.mode != BattleMode.MELEE_PLATFORMER) {
+        if (state.status != GameStatus.PLAYING) {
+            return false
+        }
+        if (state.isIntroDialogActive) {
+            state.introDialogTimer = 0f
+            return true
+        }
+        if (level.mode != BattleMode.MELEE_PLATFORMER) {
             return false
         }
         val player = state.player
@@ -224,6 +282,7 @@ class BossBattleEngine(
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
+        state.introDialogTimer = if (level.enableHollowKnight) 4.8f else 0f
         pendingSoundEvents.clear()
         state.internal.moveInput = 0
         state.internal.isFiring = false
@@ -235,6 +294,11 @@ class BossBattleEngine(
         giantLolloAttackIndex = 0
         furiousLaserTimer = FURIOUS_LASER_FIRST_DELAY
         furiousLaserToggle = false
+        state.internal.hollowAttackIndex = 0
+        state.internal.hollowDiveTargetX = state.worldWidth * 0.5f
+        state.internal.leviathanAttackIndex = 0
+        state.player.specialCharge = if (level.enablePlayerSpecial) 0.5f else 0f
+        state.player.specialFlashTimer = 0f
 
         if (level.enablePlatforms) {
             populateInitialPlatforms()
@@ -396,6 +460,11 @@ class BossBattleEngine(
             return
         }
 
+        if (state.introDialogTimer > 0f) {
+            state.introDialogTimer = max(0f, state.introDialogTimer - dt)
+            return
+        }
+
         if (level.enablePlatforms) {
             updatePlatforms(dt)
         }
@@ -475,6 +544,12 @@ class BossBattleEngine(
         if (player.invulnerableTimer > 0f) {
             player.invulnerableTimer = max(0f, player.invulnerableTimer - dt)
         }
+        if (player.specialFlashTimer > 0f) {
+            player.specialFlashTimer = max(0f, player.specialFlashTimer - dt)
+        }
+        if (level.enablePlayerSpecial && player.specialCharge < 1f) {
+            player.specialCharge = min(1f, player.specialCharge + dt * 0.045f)
+        }
 
         if (player.fireCooldown > 0f) {
             player.fireCooldown = max(0f, player.fireCooldown - dt)
@@ -511,6 +586,11 @@ class BossBattleEngine(
         }
         if (boss.stunTimer > 0f) {
             boss.stunTimer = max(0f, boss.stunTimer - dt)
+            return
+        }
+
+        if (level.enablePlayerSpecial) {
+            updateLeviathanBoss(dt)
             return
         }
 
@@ -1546,6 +1626,10 @@ class BossBattleEngine(
         if (boss.hitFlashTimer > 0f) {
             boss.hitFlashTimer = max(0f, boss.hitFlashTimer - dt)
         }
+        if (level.enableHollowKnight) {
+            updateHollowKnightBoss(dt)
+            return
+        }
         if (level.enableBoardOfDirectors) {
             updatePlatformBoardOfDirectors(dt)
             return
@@ -1718,6 +1802,9 @@ class BossBattleEngine(
                         level.bossAttackInterval
                     }
                 }
+            }
+            else -> {
+                boss.action = BossAction.PATROL
             }
         }
     }
@@ -2142,6 +2229,274 @@ class BossBattleEngine(
         }
     }
 
+    private fun updateHollowKnightBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val minX = boss.radius + ARENA_PADDING
+        val maxX = state.worldWidth - boss.radius - ARENA_PADDING
+        val groundBossY = state.groundY - boss.radius
+        val phase = boss.phase
+
+        when (boss.action) {
+            BossAction.PATROL -> {
+                boss.y = groundBossY
+                val dx = player.x - boss.x
+                if (abs(dx) > 12f) {
+                    boss.facingDir = if (dx >= 0f) 1 else -1
+                }
+                val speed = level.bossBaseSpeed * (1f + (phase - 1) * 0.22f)
+                if (abs(dx) > 210f) {
+                    boss.x = (boss.x + boss.facingDir * speed * dt).coerceIn(minX, maxX)
+                }
+                boss.attackCooldown -= dt
+                if (boss.attackCooldown <= 0f) {
+                    val moveCount = if (phase >= 2) 4 else 3
+                    val move = state.internal.hollowAttackIndex % moveCount
+                    state.internal.hollowAttackIndex += 1
+                    when (move) {
+                        0 -> {
+                            boss.action = BossAction.TELEGRAPH_CHARGE
+                            boss.actionTimer = if (phase >= 3) 0.48f else 0.62f
+                            boss.facingDir = if (player.x >= boss.x) 1 else -1
+                            emitSound(GameSoundEvent.BOSS_ATTACK)
+                        }
+                        1 -> {
+                            boss.action = BossAction.TELEGRAPH_DIVE
+                            boss.actionTimer = if (phase >= 3) 0.52f else 0.65f
+                            state.internal.hollowDiveTargetX = player.x.coerceIn(minX, maxX)
+                            emitSound(GameSoundEvent.JUMP)
+                        }
+                        2 -> {
+                            boss.action = BossAction.TELEGRAPH_VOLLEY
+                            boss.actionTimer = if (phase >= 3) 0.46f else 0.58f
+                            boss.facingDir = if (player.x >= boss.x) 1 else -1
+                            emitSound(GameSoundEvent.BOSS_ATTACK)
+                        }
+                        else -> {
+                            boss.action = BossAction.TELEGRAPH_PILLARS
+                            boss.actionTimer = 0.55f
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                    }
+                }
+            }
+
+            BossAction.TELEGRAPH_CHARGE -> {
+                boss.y = groundBossY
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f) {
+                    boss.action = BossAction.CHARGING
+                    boss.actionTimer = 0.52f
+                    emitSound(GameSoundEvent.BOSS_CHARGE)
+                }
+            }
+
+            BossAction.CHARGING -> {
+                boss.y = groundBossY
+                val dashSpeed = 940f + (phase - 1) * 140f
+                boss.x = (boss.x + boss.facingDir * dashSpeed * dt).coerceIn(minX, maxX)
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f || boss.x <= minX + 4f || boss.x >= maxX - 4f) {
+                    boss.action = BossAction.PATROL
+                    boss.attackCooldown = if (phase >= 3) 0.85f else if (phase == 2) 1.15f else 1.45f
+                }
+            }
+
+            BossAction.TELEGRAPH_DIVE -> {
+                // Leap high above target X and hover menacingly before slamming down
+                val hoverY = state.groundY - 460f
+                boss.x += (state.internal.hollowDiveTargetX - boss.x) * (dt * 7.5f).coerceAtMost(1f)
+                boss.y += (hoverY - boss.y) * (dt * 9.5f).coerceAtMost(1f)
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f) {
+                    boss.action = BossAction.DIVING
+                    emitSound(GameSoundEvent.BOSS_CHARGE)
+                }
+            }
+
+            BossAction.DIVING -> {
+                boss.y += 1550f * dt
+                if (boss.y >= groundBossY) {
+                    boss.y = groundBossY
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    spawnHitParticles(boss.x, state.groundY - 12f, color = COLOR_BOSS_HIT_SPARK, count = 16)
+                    val waveSpeed = 480f + (phase - 1) * 85f
+                    for (dir in -1..1 step 2) {
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + dir * 48f,
+                                y = state.groundY - 26f,
+                                vx = dir * waveSpeed,
+                                vy = 0f,
+                                radius = 24f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.SHOCKWAVE
+                            )
+                        )
+                    }
+                    boss.action = BossAction.PATROL
+                    boss.attackCooldown = if (phase >= 3) 0.90f else if (phase == 2) 1.20f else 1.50f
+                }
+            }
+
+            BossAction.TELEGRAPH_VOLLEY -> {
+                boss.y = groundBossY
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f) {
+                    val count = when (phase) {
+                        1 -> 3
+                        2 -> 5
+                        else -> 7
+                    }
+                    val baseAngle = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                    val speed = if (phase >= 2) level.bossEnragedProjectileSpeed else level.bossProjectileSpeed
+                    val spread = 0.24
+                    for (i in 0 until count) {
+                        val a = baseAngle + (i - (count - 1) / 2.0) * spread
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + boss.facingDir * 36f,
+                                y = boss.y - 24f,
+                                vx = (cos(a) * speed).toFloat(),
+                                vy = (sin(a) * speed).toFloat(),
+                                radius = 17f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.BOSS_ORB
+                            )
+                        )
+                    }
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    boss.action = BossAction.PATROL
+                    boss.attackCooldown = if (phase >= 3) 0.95f else if (phase == 2) 1.25f else 1.55f
+                }
+            }
+
+            BossAction.TELEGRAPH_PILLARS -> {
+                boss.y = groundBossY
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f) {
+                    val pillarCount = if (phase >= 3) 4 else 3
+                    val spacing = state.worldWidth / (pillarCount + 1)
+                    for (i in 1..pillarCount) {
+                        val px = (spacing * i + sin(state.elapsedTime + i) * 40f).coerceIn(110f, state.worldWidth - 110f)
+                        state.lasers.add(
+                            LaserBeam(
+                                isHorizontal = false,
+                                position = px,
+                                thickness = 56f,
+                                telegraphTimer = 0.85f,
+                                activeTimer = 0.65f
+                            )
+                        )
+                    }
+                    emitSound(GameSoundEvent.LASER_FIRE)
+                    boss.action = BossAction.PATROL
+                    boss.attackCooldown = if (phase >= 3) 1.15f else 1.45f
+                }
+            }
+
+            BossAction.TELEGRAPH_SHOCKWAVE -> {
+                boss.action = BossAction.PATROL
+            }
+        }
+    }
+
+    private fun updateLeviathanBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val phase = boss.phase
+
+        // Graceful figure-8 cosmic flight across upper/mid space
+        val speedScale = 1f + (phase - 1) * 0.25f
+        val t = state.elapsedTime * 0.85f * speedScale
+        val targetX = state.worldWidth * 0.5f + sin(t) * (state.worldWidth * 0.32f)
+        val targetY = 420f + sin(t * 2f) * 140f
+        boss.x += (targetX - boss.x) * (dt * 3.5f).coerceAtMost(1f)
+        boss.y += (targetY - boss.y) * (dt * 3.5f).coerceAtMost(1f)
+
+        boss.attackCooldown -= dt
+        if (boss.attackCooldown <= 0f) {
+            val pattern = state.internal.leviathanAttackIndex % 3
+            state.internal.leviathanAttackIndex += 1
+            val projSpeed = if (phase >= 2) level.bossEnragedProjectileSpeed else level.bossProjectileSpeed
+            when (pattern) {
+                0 -> {
+                    // Aimed plasma fan
+                    val aim = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                    val count = 3 + phase * 2
+                    for (i in 0 until count) {
+                        val a = aim + (i - (count - 1) / 2.0) * 0.20
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x,
+                                y = boss.y,
+                                vx = (cos(a) * projSpeed).toFloat(),
+                                vy = (sin(a) * projSpeed).toFloat(),
+                                radius = 16f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.BOSS_ORB
+                            )
+                        )
+                    }
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                }
+                1 -> {
+                    // 10-way Supernova spiral ring (great moment for player's Nova-Burst Special!)
+                    val count = 8 + phase * 2
+                    val spinOffset = state.elapsedTime * 1.4
+                    for (i in 0 until count) {
+                        val a = spinOffset + i * (2.0 * kotlin.math.PI / count)
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x,
+                                y = boss.y,
+                                vx = (cos(a) * (projSpeed * 0.82f)).toFloat(),
+                                vy = (sin(a) * (projSpeed * 0.82f)).toFloat(),
+                                radius = 15f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.BOSS_ORB
+                            )
+                        )
+                    }
+                    emitSound(GameSoundEvent.BOSS_CHARGE)
+                }
+                else -> {
+                    // Crossed cosmic laser beams (horizontal + vertical in Phase 2+)
+                    state.lasers.add(
+                        LaserBeam(
+                            isHorizontal = true,
+                            position = player.y.coerceIn(280f, state.worldHeight - 280f),
+                            thickness = 46f,
+                            telegraphTimer = 0.85f,
+                            activeTimer = 0.55f
+                        )
+                    )
+                    if (phase >= 2) {
+                        state.lasers.add(
+                            LaserBeam(
+                                isHorizontal = false,
+                                position = player.x.coerceIn(140f, state.worldWidth - 140f),
+                                thickness = 46f,
+                                telegraphTimer = 0.85f,
+                                activeTimer = 0.55f
+                            )
+                        )
+                    }
+                    emitSound(GameSoundEvent.LASER_FIRE)
+                }
+            }
+            boss.attackCooldown = when (phase) {
+                1 -> level.bossAttackInterval
+                2 -> level.bossEnragedAttackInterval
+                else -> level.bossEnragedAttackInterval * 0.82f
+            }
+        }
+    }
+
     private fun applyDamageToBoss(
         damage: Int,
         hitX: Float,
@@ -2174,6 +2529,9 @@ class BossBattleEngine(
             damage
         }
         boss.hp = max(0, boss.hp - effectiveDamage)
+        if (level.enablePlayerSpecial && state.player.specialCharge < 1f) {
+            state.player.specialCharge = min(1f, state.player.specialCharge + 0.06f)
+        }
         spawnHitParticles(hitX, hitY, color = COLOR_BOSS_HIT_SPARK, count = 8)
 
         if (boss.hp <= 0) {

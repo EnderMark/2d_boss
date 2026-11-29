@@ -19,7 +19,8 @@ enum class ArenaTheme {
     GOOGLE_ZURICH,
     HANOI_SPA,
     OMEGA_FINALE,
-    DEEP_SPACE
+    DEEP_SPACE,
+    HOLLOW_SANCTUM
 }
 
 class BossLevel(
@@ -44,6 +45,8 @@ class BossLevel(
     val enableTechLeadLollo: Boolean = false,
     val enableBoardOfDirectors: Boolean = false,
     val enablePistol: Boolean = false,
+    val enableHollowKnight: Boolean = false,
+    val enablePlayerSpecial: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -462,6 +465,46 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_23 = BossLevel(
+        id = 23,
+        title = "LIVELLO 23 • SANCTUM",
+        bossName = "IL CAVALIERE VUOTO",
+        subtitle = "Stile Hollow Knight • Solo mischia, dialogo iniziale, 3 fasi e mosse telegrafate!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.HOLLOW_SANCTUM,
+        hasShield = false,
+        bossMaxHp = 300,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableLasers = true,
+        enableHollowKnight = true,
+        bossBaseSpeed = 195f,
+        bossAttackInterval = 1.65f,
+        bossEnragedAttackInterval = 1.15f,
+        bossProjectileSpeed = 480f,
+        bossEnragedProjectileSpeed = 590f,
+        isUnlocked = true
+    )
+
+    val LEVEL_24 = BossLevel(
+        id = 24,
+        title = "LIVELLO 24 • SUPERNOVA",
+        bossName = "LEVIATANO SUPERNOVA",
+        subtitle = "Navicella 2D 360° • Carica e scatena l'Attacco Speciale Nova-Burst!",
+        mode = BattleMode.FREE_FLIGHT_SHOOTER,
+        arenaTheme = ArenaTheme.DEEP_SPACE,
+        bossMaxHp = 380,
+        multiPhase = true,
+        enableLasers = true,
+        enablePlayerSpecial = true,
+        bossBaseSpeed = 200f,
+        bossAttackInterval = 1.25f,
+        bossEnragedAttackInterval = 0.85f,
+        bossProjectileSpeed = 460f,
+        bossEnragedProjectileSpeed = 580f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -484,7 +527,9 @@ object LevelCatalog {
         LEVEL_19,
         LEVEL_20,
         LEVEL_21,
-        LEVEL_22
+        LEVEL_22,
+        LEVEL_23,
+        LEVEL_24
     )
 
     fun findById(id: Int): BossLevel {

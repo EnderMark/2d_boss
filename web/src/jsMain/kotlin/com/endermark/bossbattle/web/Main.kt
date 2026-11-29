@@ -171,7 +171,9 @@ private fun initApp() {
         val card = document.createElement("button") as HTMLButtonElement
         card.className = "level-card"
         val badge = when {
+            level.enablePlayerSpecial -> "SPAZIO + NOVA"
             level.mode == BattleMode.FREE_FLIGHT_SHOOTER -> "SPAZIO 360°"
+            level.enableHollowKnight -> "HOLLOW KNIGHT"
             level.enablePistol -> "PLATFORM PISTOLA"
             level.mode == BattleMode.MELEE_PLATFORMER -> "PLATFORM"
             else -> "ARCADE"
@@ -225,7 +227,9 @@ private fun initApp() {
                 if (renderer.attackButtonRect(eng.level.hasShield).contains(wx, wy)) eng.triggerMeleeAttack()
             }
             BattleMode.FREE_FLIGHT_SHOOTER -> {
-                if (renderer.fireButtonRect().contains(wx, wy)) {
+                if (eng.level.enablePlayerSpecial && renderer.specialButtonRect().contains(wx, wy)) {
+                    eng.triggerSpecialAttack()
+                } else if (renderer.fireButtonRect().contains(wx, wy)) {
                     firePointerId = pe.pointerId
                 } else if (wx < 560f || joyPointerId == null) {
                     joyPointerId = pe.pointerId
@@ -280,6 +284,11 @@ private fun initApp() {
         if (firstPress && eng.level.mode == BattleMode.MELEE_PLATFORMER) {
             if (ke.code == "Space" || ke.code == "ArrowUp" || ke.code == "KeyW") eng.triggerJump()
             if (ke.code == "KeyZ" || ke.code == "KeyJ" || ke.code == "Enter") eng.triggerMeleeAttack()
+        }
+        if (firstPress && eng.level.enablePlayerSpecial) {
+            if (ke.code == "KeyX" || ke.code == "KeyE" || ke.code == "ShiftLeft" || ke.code == "ShiftRight") {
+                eng.triggerSpecialAttack()
+            }
         }
         applyInputs()
     })

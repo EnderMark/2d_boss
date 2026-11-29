@@ -125,6 +125,7 @@ class GameSurfaceView(
         val padCy = renderer.padCenterY()
         val padR = renderer.padRadius()
         val fireRect = renderer.fireButtonRect()
+        val specialRect = renderer.specialButtonRect()
 
         var joyX = 0f
         var joyY = 0f
@@ -140,12 +141,21 @@ class GameSurfaceView(
             -1
         }
 
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+            val (sx, sy) = screenToWorld(event.getX(actionIndex), event.getY(actionIndex))
+            if (level.enablePlayerSpecial && specialRect.contains(sx, sy)) {
+                engine.triggerSpecialAttack()
+            }
+        }
+
         if (action != MotionEvent.ACTION_CANCEL) {
             for (i in 0 until event.pointerCount) {
                 if (i == ignoreIndex) continue
                 val (px, py) = screenToWorld(event.getX(i), event.getY(i))
                 if (fireRect.contains(px, py)) {
                     firing = true
+                } else if (level.enablePlayerSpecial && specialRect.contains(px, py)) {
+                    // Handled as discrete tap above
                 } else if (px < engine.state.worldWidth * 0.58f) {
                     joyX = (px - padCx) / padR
                     joyY = (py - padCy) / padR

@@ -299,8 +299,50 @@ class DifferentialGoldenTest {
             defeatHashes.add(defRec.digestHex())
         }
 
-        // At least 14 distinct visual boss archetypes across all 22 levels
-        assertTrue("Expected >= 14 distinct near-death renders, got ${nearDeathHashes.size}", nearDeathHashes.size >= 14)
-        assertTrue("Expected >= 14 distinct defeat renders, got ${defeatHashes.size}", defeatHashes.size >= 14)
+        // At least 16 distinct visual boss archetypes across all 24 levels
+        assertTrue("Expected >= 16 distinct near-death renders, got ${nearDeathHashes.size}", nearDeathHashes.size >= 16)
+        assertTrue("Expected >= 16 distinct defeat renders, got ${defeatHashes.size}", defeatHashes.size >= 16)
+    }
+
+    @Test
+    fun hollowKnightAndSupernovaSpecialMechanicsWork() {
+        // Level 23: Hollow Knight starts with intro dialog, melee-only, skips dialog on attack
+        val hk = BossBattleEngine(level = LevelCatalog.LEVEL_23)
+        hk.handleTapOrRestart()
+        assertTrue("Level 23 should start with intro dialog", hk.state.isIntroDialogActive)
+        assertTrue("Level 23 should be melee-only without pistol", !hk.level.enablePistol && !hk.level.hasShield)
+        hk.triggerMeleeAttack() // skips intro dialog
+        assertTrue("Intro dialog should be skippable", !hk.state.isIntroDialogActive)
+        // Advance until boss telegraphs its first move
+        var sawTelegraph = false
+        for (i in 0 until 200) {
+            hk.update(1f / 60f)
+            if (hk.state.boss.action != com.endermark.bossbattle.model.BossAction.PATROL) {
+                sawTelegraph = true
+                break
+            }
+        }
+        assertTrue("Hollow Knight should perform telegraphed attacks", sawTelegraph)
+
+        // Level 24: 2D ship with Special Nova-Burst clears enemy bullets & fires 12 super bolts
+        val sn = BossBattleEngine(level = LevelCatalog.LEVEL_24)
+        sn.handleTapOrRestart()
+        sn.state.player.specialCharge = 1f
+        sn.state.projectiles.add(
+            com.endermark.bossbattle.model.Projectile(
+                x = sn.state.player.x + 80f,
+                y = sn.state.player.y,
+                vx = -100f,
+                vy = 0f,
+                radius = 15f,
+                fromPlayer = false,
+                damage = 1,
+                kind = com.endermark.bossbattle.model.ProjectileKind.BOSS_ORB
+            )
+        )
+        assertTrue("Special attack should fire when charged", sn.triggerSpecialAttack())
+        assertEquals("Special charge should reset to 0", 0f, sn.state.player.specialCharge, 0.001f)
+        assertTrue("Nearby enemy projectile should be cleared", sn.state.projectiles.none { !it.fromPlayer })
+        assertEquals("Nova-Burst should fire 12 player bolts", 12, sn.state.projectiles.count { it.fromPlayer })
     }
 }

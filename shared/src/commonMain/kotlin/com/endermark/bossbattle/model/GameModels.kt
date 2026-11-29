@@ -11,7 +11,11 @@ enum class BossAction {
     PATROL,
     TELEGRAPH_SHOCKWAVE,
     TELEGRAPH_CHARGE,
-    CHARGING
+    CHARGING,
+    TELEGRAPH_DIVE,
+    DIVING,
+    TELEGRAPH_VOLLEY,
+    TELEGRAPH_PILLARS
 }
 
 enum class ProjectileKind {
@@ -181,7 +185,9 @@ class Player(
     var weapon: WeaponType = WeaponType.SWORD,
     var weaponTimer: Float = 0f,
     var speedBoostTimer: Float = 0f,
-    var damageBoostTimer: Float = 0f
+    var damageBoostTimer: Float = 0f,
+    var specialCharge: Float = 0f,
+    var specialFlashTimer: Float = 0f
 ) {
     val isInvulnerable: Boolean
         get() = invulnerableTimer > 0f
@@ -194,6 +200,9 @@ class Player(
 
     val hasDamageBoost: Boolean
         get() = damageBoostTimer > 0f
+
+    val isSpecialReady: Boolean
+        get() = specialCharge >= 1f
 
     companion object {
         const val MAX_HP = 5
@@ -291,7 +300,10 @@ class EngineInternalState(
     var pickupSequenceIndex: Int = 0,
     var giantLolloAttackIndex: Int = 0,
     var furiousLaserTimer: Float = 2.6f,
-    var furiousLaserToggle: Boolean = false
+    var furiousLaserToggle: Boolean = false,
+    var hollowAttackIndex: Int = 0,
+    var hollowDiveTargetX: Float = 500f,
+    var leviathanAttackIndex: Int = 0
 )
 
 class FrameInput(
@@ -303,6 +315,7 @@ class FrameInput(
     val blocking: Boolean? = null,
     val jumpPressed: Boolean = false,
     val attackPressed: Boolean = false,
+    val specialPressed: Boolean = false,
     val tapOrRestart: Boolean = false
 )
 
@@ -335,6 +348,7 @@ class GameState(
     var lolloTvHit: Boolean = false,
     var lolloSofaHit: Boolean = false,
     var lolloIngolfatoTimer: Float = 0f,
+    var introDialogTimer: Float = 0f,
     val groundY: Float = 1260f,
     val internal: EngineInternalState = EngineInternalState(targetPlayerX = worldWidth / 2f)
 ) {
@@ -346,4 +360,7 @@ class GameState(
 
     val isLolloIngolfato: Boolean
         get() = lolloIngolfatoTimer > 0f
+
+    val isIntroDialogActive: Boolean
+        get() = introDialogTimer > 0f
 }

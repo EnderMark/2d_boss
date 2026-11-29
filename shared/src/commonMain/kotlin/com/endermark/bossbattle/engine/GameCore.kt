@@ -57,6 +57,9 @@ object GameCore {
         if (input.attackPressed) {
             runner.triggerMeleeAttack()
         }
+        if (input.specialPressed) {
+            runner.triggerSpecialAttack()
+        }
         runner.update(dtSeconds)
         return StepResult(
             state = runner.state,
