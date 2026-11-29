@@ -1,5 +1,8 @@
 package com.endermark.bossbattle.web
 
+import com.endermark.bossbattle.audio.BossSoundtracks
+import com.endermark.bossbattle.audio.BossTrack
+import com.endermark.bossbattle.audio.WaveKind
 import com.endermark.bossbattle.model.GameSoundEvent
 import kotlinx.browser.window
 
@@ -8,7 +11,7 @@ class WebSoundManager {
     var musicEnabled: Boolean = true
         set(value) {
             field = value
-            if (!value) stopMusic() else if (isPlayingLevel) startMusic()
+            if (!value) stopMusic() else if (isPlayingLevel) startMusic(currentLevelId)
         }
     var sfxEnabled: Boolean = true
 
@@ -16,13 +19,15 @@ class WebSoundManager {
     private var musicTimerId: Int? = null
     private var musicStep: Int = 0
     private var isPlayingLevel: Boolean = false
+    private var currentLevelId: Int = 1
+    private var currentTrack: BossTrack = BossSoundtracks.forLevel(1)
 
-    private val melodyHz = doubleArrayOf(
-        261.63, 329.63, 392.00, 523.25,
-        392.00, 329.63, 293.66, 349.23,
-        440.00, 587.33, 440.00, 349.23,
-        329.63, 392.00, 493.88, 659.25
-    )
+    private fun waveName(kind: WaveKind): String = when (kind) {
+        WaveKind.SQUARE -> "square"
+        WaveKind.SAW -> "sawtooth"
+        WaveKind.TRIANGLE -> "triangle"
+        WaveKind.SINE -> "sine"
+    }
 
     fun unlock() {
         if (ctx == null) {
@@ -33,19 +38,39 @@ class WebSoundManager {
         }
     }
 
-    fun startMusic() {
+    fun startMusic(levelId: Int = currentLevelId) {
+        stopMusic()
+        currentLevelId = levelId
+        currentTrack = BossSoundtracks.forLevel(levelId)
+        musicStep = 0
         isPlayingLevel = true
-        if (!musicEnabled || musicTimerId != null) return
+        if (!musicEnabled) return
         unlock()
+        val track = currentTrack
+        val leadType = waveName(track.leadWave)
+        val bassType = waveName(track.bassWave)
+        val durSec = (track.stepMs / 1000.0) * 0.92
         musicTimerId = window.setInterval({
             if (!musicEnabled || volume <= 0.01) return@setInterval
-            val freq = melodyHz[musicStep % melodyHz.size]
+            val idx = musicStep % track.leadHz.size
+            val leadFreq = track.leadHz[idx]
+            val bassFreq = track.bassHz[idx]
+            val arpFreq = track.arpHz[idx]
+            val drum = track.drumMask[idx % track.drumMask.size]
             musicStep += 1
-            playTone(freq, 0.14, "square", 0.08 * volume)
-            if (musicStep % 2 == 0) {
-                playTone(freq * 0.5, 0.16, "triangle", 0.09 * volume)
+            if (leadFreq > 0.0) {
+                playTone(leadFreq, durSec, leadType, 0.075 * volume)
             }
-        }, 185)
+            if (bassFreq > 0.0) {
+                playTone(bassFreq, durSec * 1.15, bassType, 0.095 * volume)
+            }
+            if (arpFreq > 0.0) {
+                playTone(arpFreq, durSec * 0.75, "triangle", 0.045 * volume)
+            }
+            if (drum == 1 || drum == 3) {
+                playSweep(135.0, 42.0, 0.07, "sine", 0.08 * volume)
+            }
+        }, track.stepMs)
     }
 
     fun stopMusic() {

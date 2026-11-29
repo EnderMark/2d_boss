@@ -26,7 +26,8 @@ class GameSurfaceView(
     private val soundManager = SoundManager(
         initialVolume = audioSettings.masterVolume,
         initialMusicEnabled = audioSettings.musicEnabled,
-        initialSfxEnabled = audioSettings.sfxEnabled
+        initialSfxEnabled = audioSettings.sfxEnabled,
+        levelId = level.id
     )
     private val stateLock = Any()
 

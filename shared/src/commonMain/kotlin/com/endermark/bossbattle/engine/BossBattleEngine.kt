@@ -347,6 +347,10 @@ class BossBattleEngine(
         state.internal.sniperDashCooldown = 0f
         state.internal.sniperTeleportTimer = 0f
         state.internal.sniperExposedTimer = 0f
+        state.internal.sniperHurtTimer = 0f
+        state.internal.sniperTransitionTimer = 0f
+        state.internal.sniperBombPatternIndex = 0
+        state.internal.sniperReflectFeedbackTimer = 0f
         state.internal.statueRelicIndex = 0
         state.internal.statueSafeX = 1100f
         state.internal.statueSafeY = 1620f
@@ -2117,8 +2121,8 @@ class BossBattleEngine(
                 }
             }
 
-            // Boss body contact vs Player (skip if boss is stunned!)
-            if (!boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
+            // Boss body contact vs Player (skip if boss is stunned or Selene!)
+            if (!level.enableGlassCannon && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
                     player.x, player.y, player.radius * 0.9f,
                     boss.x, boss.y, boss.radius * 0.85f
                 )
@@ -3225,12 +3229,21 @@ class BossBattleEngine(
         val boss = state.boss
         state.internal.sniperTeleportFromX = boss.x
         state.internal.sniperTeleportFromY = boss.y
-        state.internal.sniperTeleportTimer = 0.58f
+        state.internal.sniperTeleportTimer = 0.62f
+        state.internal.sniperTransitionTimer = 0.95f
         boss.phase = 2
         state.phaseFlashTimer = 0.55f
         state.cameraY = 0f
+        state.projectiles.clear()
         state.barriers.clear()
         state.platforms.clear()
+        // Gently push player down if they were up on Phase 1's high balcony so they land cleanly on the floor!
+        if (state.player.y < 860f) {
+            state.player.y = max(state.player.y, 700f)
+            state.player.vy = max(state.player.vy, 280f)
+            state.player.onGround = false
+            spawnHitParticles(state.player.x, state.player.y, COLOR_ARMOR_SPARK, 12)
+        }
         // 3 high unreachable platforms materializing with staggered glow
         state.platforms.add(MovingPlatform(x = 210f, y = 550f, width = 210f, vx = 0f, minX = 210f, maxX = 210f, spawnTimer = 0.45f))
         state.platforms.add(MovingPlatform(x = 500f, y = 470f, width = 220f, vx = 0f, minX = 500f, maxX = 500f, spawnTimer = 0.55f))
@@ -3254,9 +3267,11 @@ class BossBattleEngine(
         val boss = state.boss
         state.internal.sniperTeleportFromX = boss.x
         state.internal.sniperTeleportFromY = boss.y
-        state.internal.sniperTeleportTimer = 0.58f
+        state.internal.sniperTeleportTimer = 0.62f
+        state.internal.sniperTransitionTimer = 0.85f
         boss.phase = 3
         state.phaseFlashTimer = 0.60f
+        state.projectiles.clear()
         state.barriers.clear()
         state.platforms.clear()
         state.cameraX = 0f
@@ -3299,6 +3314,8 @@ class BossBattleEngine(
         val boss = state.boss
         boss.phase = 4
         state.phaseFlashTimer = 0.65f
+        state.internal.sniperTransitionTimer = 0.75f
+        state.projectiles.clear()
         state.barriers.clear()
         state.platforms.clear()
         state.cameraX = 0f
@@ -3322,13 +3339,15 @@ class BossBattleEngine(
 
     private fun handleSeleneReflectedHit(hitX: Float, hitY: Float) {
         val boss = state.boss
-        boss.hitFlashTimer = BOSS_HIT_FLASH_DURATION
+        boss.hitFlashTimer = 0.28f
+        state.internal.sniperHurtTimer = 0.40f
+        state.internal.sniperReflectFeedbackTimer = 0.80f
         when (boss.phase) {
             2 -> {
                 // Reflected golden orb damages Selene's current platform!
                 state.internal.sniperPlatformHp -= 1
                 emitSound(GameSoundEvent.ARMOR_BREAK)
-                spawnHitParticles(boss.x, boss.y + boss.radius, COLOR_VICTORY_SPARK, 20)
+                spawnHitParticles(boss.x, boss.y + boss.radius, COLOR_VICTORY_SPARK, 26)
                 if (state.internal.sniperPlatformHp <= 0) {
                     // Shatter her platform -> REAL FALLING ANIMATION to the floor -> stunned for up to 4 hits!
                     val perch = state.platforms.getOrNull(state.internal.sniperPerchIndex)
@@ -3340,20 +3359,20 @@ class BossBattleEngine(
                     state.internal.sniperLeapTimer = 0f
                     state.internal.sniperHitsOnPerch = 0
                     boss.action = BossAction.PATROL
-                    spawnHitParticles(boss.x, boss.y + boss.radius, COLOR_ARMOR_SPARK, 26)
+                    spawnHitParticles(boss.x, boss.y + boss.radius, COLOR_ARMOR_SPARK, 30)
                 }
             }
             3 -> {
                 // Reflected golden orb gives brief mini-stun; after 5 she collapses exhausted!
                 state.internal.sniperChaseReflects += 1
                 emitSound(GameSoundEvent.ARMOR_BREAK)
-                spawnHitParticles(hitX, hitY, COLOR_VICTORY_SPARK, 18)
+                spawnHitParticles(hitX, hitY, COLOR_VICTORY_SPARK, 24)
                 boss.action = BossAction.PATROL
                 if (state.internal.sniperChaseReflects >= 5) {
                     state.internal.sniperExhausted = true
                     boss.stunTimer = 5.0f
                     state.internal.sniperHitsOnPerch = 0
-                    spawnHitParticles(boss.x, boss.y, COLOR_SHIELD_BLOCK_SPARK, 28)
+                    spawnHitParticles(boss.x, boss.y, COLOR_SHIELD_BLOCK_SPARK, 32)
                 } else {
                     boss.stunTimer = 0.85f
                 }
@@ -3392,6 +3411,12 @@ class BossBattleEngine(
         if (state.internal.sniperTeleportTimer > 0f) {
             state.internal.sniperTeleportTimer = max(0f, state.internal.sniperTeleportTimer - dt)
         }
+        if (state.internal.sniperHurtTimer > 0f) {
+            state.internal.sniperHurtTimer = max(0f, state.internal.sniperHurtTimer - dt)
+        }
+        if (state.internal.sniperReflectFeedbackTimer > 0f) {
+            state.internal.sniperReflectFeedbackTimer = max(0f, state.internal.sniperReflectFeedbackTimer - dt)
+        }
 
         // REAL FALLING ANIMATION when knocked off a shattered platform or entering Phase 4!
         if (state.internal.sniperIsFalling) {
@@ -3409,6 +3434,12 @@ class BossBattleEngine(
                     state.internal.sniperHitsOnPerch = 0
                 }
             }
+            return
+        }
+
+        // Clean phase transition breath before resuming attacks
+        if (state.internal.sniperTransitionTimer > 0f) {
+            state.internal.sniperTransitionTimer = max(0f, state.internal.sniperTransitionTimer - dt)
             return
         }
 
@@ -3615,19 +3646,57 @@ class BossBattleEngine(
                 boss.actionTimer -= dt
                 if (boss.actionTimer <= 0f) {
                     val dx = state.player.x - boss.x
-                    for (off in floatArrayOf(-140f, 140f)) {
-                        state.projectiles.add(
-                            Projectile(
-                                x = boss.x,
-                                y = boss.y + 10f,
-                                vx = (dx * 0.75f + off).coerceIn(-360f, 360f),
-                                vy = -160f,
-                                radius = 20f,
-                                fromPlayer = false,
-                                damage = 1,
-                                kind = ProjectileKind.LUNAR_BOMB
+                    val pattern = state.internal.sniperBombPatternIndex % 3
+                    state.internal.sniperBombPatternIndex += 1
+                    when (pattern) {
+                        0 -> {
+                            // Pattern A: High Mortar Arcs spanning wide across the arena
+                            val spreads = floatArrayOf(-240f, 0f, 240f)
+                            val vys = floatArrayOf(-340f, -210f, -340f)
+                            for (i in 0..2) {
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x, y = boss.y + 8f,
+                                        vx = (dx * 0.55f + spreads[i]).coerceIn(-420f, 420f),
+                                        vy = vys[i], radius = 20f, fromPlayer = false, damage = 1,
+                                        kind = ProjectileKind.LUNAR_BOMB
+                                    )
+                                )
+                            }
+                        }
+                        1 -> {
+                            // Pattern B: Fast Low Carpet Sweep across the player's side
+                            val dirSign = if (dx >= 0f) 1f else -1f
+                            for (i in 0..2) {
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x, y = boss.y + 12f,
+                                        vx = (dirSign * (130f + i * 145f)).coerceIn(-440f, 440f),
+                                        vy = -50f - i * 35f, radius = 19f, fromPlayer = false, damage = 1,
+                                        kind = ProjectileKind.LUNAR_BOMB
+                                    )
+                                )
+                            }
+                        }
+                        else -> {
+                            // Pattern C: Targeted Converging Cluster + Center Trap
+                            state.projectiles.add(
+                                Projectile(
+                                    x = boss.x, y = boss.y + 10f,
+                                    vx = (dx * 0.92f).coerceIn(-400f, 400f),
+                                    vy = -120f, radius = 22f, fromPlayer = false, damage = 1,
+                                    kind = ProjectileKind.LUNAR_BOMB
+                                )
                             )
-                        )
+                            state.projectiles.add(
+                                Projectile(
+                                    x = boss.x, y = boss.y + 10f,
+                                    vx = (dx * 0.92f + state.player.vx * 0.5f).coerceIn(-420f, 420f),
+                                    vy = -260f, radius = 18f, fromPlayer = false, damage = 1,
+                                    kind = ProjectileKind.LUNAR_BOMB
+                                )
+                            )
+                        }
                     }
                     emitSound(GameSoundEvent.BOSS_CHARGE)
                     boss.action = BossAction.PATROL
@@ -4000,6 +4069,12 @@ class BossBattleEngine(
 
         // Multi-phase transitions
         if (level.enableGlassCannon) {
+            // Strong hit feedback & interrupt Selene's attack whenever she takes damage!
+            boss.hitFlashTimer = 0.24f
+            state.internal.sniperHurtTimer = 0.36f
+            boss.action = BossAction.PATROL
+            boss.attackCooldown = max(boss.attackCooldown, 1.0f)
+            spawnHitParticles(hitX, hitY, color = COLOR_LOUISE_PINK, count = 16)
             when {
                 boss.phase == 1 && boss.hpRatio <= 0.75f -> {
                     enterSelenePhase2()

@@ -2055,6 +2055,35 @@ class GameRenderer {
                     tempPath.close()
                     canvas.drawPath(tempPath, scratchFillPaint)
                 }
+
+                // Phase 2 Platform Integrity indicator: cracks + 2 glowing diamonds under Selene's current platform!
+                if (state.level.enableGlassCannon && state.boss.phase == 2 && idx == state.internal.sniperPerchIndex && !state.boss.isStunned) {
+                    val platHp = state.internal.sniperPlatformHp
+                    if (platHp <= 1) {
+                        // Glowing orange-gold fracture cracks across the damaged platform!
+                        scratchStrokePaint.color = 0xFFFFAB40.toInt()
+                        scratchStrokePaint.strokeWidth = 4.5f
+                        canvas.drawLine(platform.x - 42f, top + 2f, platform.x - 10f, bottom + 5f, scratchStrokePaint)
+                        canvas.drawLine(platform.x + 14f, top + 2f, platform.x + 44f, bottom + 5f, scratchStrokePaint)
+                    }
+                    // 2 Integrity Diamonds showing remaining reflected hits needed to shatter the platform!
+                    for (d in 0..1) {
+                        val dx = platform.x + (if (d == 0) -24f else 24f)
+                        val dy = bottom + 46f
+                        val intact = d < platHp
+                        tempPath.reset()
+                        tempPath.moveTo(dx, dy - 13f)
+                        tempPath.lineTo(dx + 11f, dy)
+                        tempPath.lineTo(dx, dy + 13f)
+                        tempPath.lineTo(dx - 11f, dy)
+                        tempPath.close()
+                        scratchFillPaint.color = if (intact) 0xFFFFD54F.toInt() else Color.argb(90, 55, 71, 79)
+                        canvas.drawPath(tempPath, scratchFillPaint)
+                        scratchStrokePaint.color = if (intact) Color.WHITE else 0xFFFF5252.toInt()
+                        scratchStrokePaint.strokeWidth = 3f
+                        canvas.drawPath(tempPath, scratchStrokePaint)
+                    }
+                }
                 return@forEachIndexed
             }
 
@@ -5044,9 +5073,54 @@ class GameRenderer {
             canvas.drawCircle(x, y, r * (1.20f + pulse * 0.10f), scratchStrokePaint)
         }
 
+        // Reflected orb impact shockwave burst (Phase 2 platform hit & Phase 3 seal break!)
+        val refTimer = state.internal.sniperReflectFeedbackTimer
+        if (refTimer > 0f) {
+            val rp = 1f - (refTimer / 0.80f).coerceIn(0f, 1f)
+            val rAlpha = ((1f - rp) * 240).toInt().coerceIn(0, 240)
+            val burstY = if (boss.phase == 2) y + r else y
+            scratchStrokePaint.color = Color.argb(rAlpha, 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 10f * (1f - rp * 0.6f)
+            canvas.drawCircle(x, burstY, 32f + rp * 210f, scratchStrokePaint)
+            scratchStrokePaint.color = Color.argb(rAlpha, 0, 229, 255)
+            scratchStrokePaint.strokeWidth = 5f
+            canvas.drawCircle(x, burstY, 18f + rp * 145f, scratchStrokePaint)
+        }
+
+        // Strong hurt damage feedback ring when Selene is struck!
+        val hurtTimer = state.internal.sniperHurtTimer
+        if (hurtTimer > 0f) {
+            val hp = 1f - (hurtTimer / 0.36f).coerceIn(0f, 1f)
+            val hAlpha = ((1f - hp) * 235).toInt().coerceIn(0, 235)
+            scratchStrokePaint.color = Color.argb(hAlpha, 255, 64, 129)
+            scratchStrokePaint.strokeWidth = 9f * (1f - hp * 0.5f)
+            canvas.drawCircle(x, y, r * (0.9f + hp * 0.9f), scratchStrokePaint)
+        }
+
+        // Phase 3: 5 Lunar Seal Gems arcing above Selene showing 0/5 -> 5/5 reflections!
+        if (boss.phase == 3 && !isFalling) {
+            val reflects = state.internal.sniperChaseReflects
+            for (i in 0 until 5) {
+                val a = -2.45f + i * 0.44f
+                val gx = x + cos(a) * (r * 1.48f)
+                val gy = y + sin(a) * (r * 1.48f)
+                val lit = i < reflects
+                scratchFillPaint.color = if (lit) 0xFFFFD54F.toInt() else Color.argb(135, 74, 20, 140)
+                canvas.drawCircle(gx, gy, if (lit) 12f else 9f, scratchFillPaint)
+                scratchStrokePaint.color = if (lit) 0xFF00E5FF.toInt() else 0xFFE040FB.toInt()
+                scratchStrokePaint.strokeWidth = if (lit) 3.5f else 2.5f
+                canvas.drawCircle(gx, gy, if (lit) 12f else 9f, scratchStrokePaint)
+            }
+        }
+
         val floatY = if (isStunned) y + 14f else y + sin(t * 4.5f) * 4f
 
         canvas.save()
+        if (hurtTimer > 0f) {
+            // Visible flinch/recoil backward when damaged!
+            val recoil = (hurtTimer / 0.36f).coerceIn(0f, 1f)
+            canvas.translate(-dir * 18f * recoil, -6f * recoil)
+        }
         if (tpTimer > 0f) {
             // Smooth horizontal materialization from beam of lunar light!
             val tpP = (1f - (tpTimer / 0.58f).coerceIn(0f, 1f))

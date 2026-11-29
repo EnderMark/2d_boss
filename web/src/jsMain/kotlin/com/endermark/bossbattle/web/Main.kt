@@ -153,7 +153,7 @@ private fun initApp() {
         menuScreen.style.display = "none"
         gameScreen.style.display = "block"
         resizeCanvas()
-        sound.startMusic()
+        sound.startMusic(level.id)
     }
 
     fun returnToMenu() {

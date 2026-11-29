@@ -13,7 +13,8 @@ import kotlin.random.Random
 class SoundManager(
     initialVolume: Float = AudioSettings.DEFAULT_VOLUME,
     initialMusicEnabled: Boolean = true,
-    initialSfxEnabled: Boolean = true
+    initialSfxEnabled: Boolean = true,
+    levelId: Int = 1
 ) {
 
     private class ActiveVoice(
@@ -22,7 +23,7 @@ class SoundManager(
     )
 
     private val sfxCache: Map<GameSoundEvent, FloatArray> = buildSfxBuffers()
-    private val musicLoop: FloatArray = synthesizeBossMusicLoop()
+    private val musicLoop: FloatArray = synthesizeBossMusicLoop(levelId)
     private val activeVoices = CopyOnWriteArrayList<ActiveVoice>()
 
     @Volatile
@@ -158,38 +159,49 @@ class SoundManager(
         }
     }
 
-    private fun synthesizeBossMusicLoop(): FloatArray {
-        val stepDurationSec = 0.16
-        val leadNotes = doubleArrayOf(
-            293.66, 0.0, 349.23, 392.00,
-            440.00, 0.0, 392.00, 349.23,
-            329.63, 0.0, 293.66, 261.63,
-            293.66, 349.23, 440.00, 523.25
-        )
-        val bassNotes = doubleArrayOf(
-            146.83, 146.83, 174.61, 174.61,
-            196.00, 196.00, 174.61, 174.61,
-            130.81, 130.81, 146.83, 146.83,
-            110.00, 130.81, 146.83, 146.83
-        )
-        val samplesPerStep = (SAMPLE_RATE * stepDurationSec).toInt()
-        val out = FloatArray(samplesPerStep * leadNotes.size)
+    private fun sampleWave(kind: WaveKind, phase: Double): Double {
+        val norm = phase - kotlin.math.floor(phase)
+        return when (kind) {
+            WaveKind.SQUARE -> if (norm < 0.5) 1.0 else -1.0
+            WaveKind.SAW -> 2.0 * norm - 1.0
+            WaveKind.TRIANGLE -> 1.0 - 4.0 * kotlin.math.abs(norm - 0.5)
+            WaveKind.SINE -> sin(2.0 * PI * norm)
+        }
+    }
 
-        for (step in leadNotes.indices) {
-            val leadFreq = leadNotes[step]
-            val bassFreq = bassNotes[step]
+    private fun synthesizeBossMusicLoop(levelId: Int): FloatArray {
+        val track = BossSoundtracks.forLevel(levelId)
+        val stepDurationSec = track.stepMs / 1000.0
+        val samplesPerStep = (SAMPLE_RATE * stepDurationSec).toInt()
+        val totalSteps = track.leadHz.size
+        val out = FloatArray(samplesPerStep * totalSteps)
+        val rng = Random(levelId * 9973)
+
+        for (step in 0 until totalSteps) {
+            val leadFreq = track.leadHz[step]
+            val bassFreq = track.bassHz[step]
+            val arpFreq = track.arpHz[step]
+            val drum = track.drumMask[step % track.drumMask.size]
             val start = step * samplesPerStep
             for (i in 0 until samplesPerStep) {
                 val t = i.toDouble() / SAMPLE_RATE
-                val env = exp(-t * 5.5)
                 val lead = if (leadFreq > 0.0) {
-                    val s = sin(2.0 * PI * leadFreq * t)
-                    (if (s >= 0.0) 1.0 else -1.0) * 0.09 * env
-                } else {
-                    0.0
+                    sampleWave(track.leadWave, leadFreq * t) * 0.085 * exp(-t * 4.8)
+                } else 0.0
+                val bass = if (bassFreq > 0.0) {
+                    sampleWave(track.bassWave, bassFreq * t) * 0.12 * exp(-t * 3.2)
+                } else 0.0
+                val arp = if (arpFreq > 0.0) {
+                    sampleWave(WaveKind.TRIANGLE, arpFreq * t) * 0.055 * exp(-t * 7.5)
+                } else 0.0
+                val perc = when (drum) {
+                    1 -> sin(2.0 * PI * (120.0 * exp(-t * 28.0)) * t) * 0.11 * exp(-t * 18.0)
+                    2 -> (rng.nextDouble() * 2.0 - 1.0) * 0.032 * exp(-t * 42.0)
+                    3 -> (sin(2.0 * PI * (150.0 * exp(-t * 22.0)) * t) * 0.09 +
+                        (rng.nextDouble() * 2.0 - 1.0) * 0.04) * exp(-t * 22.0)
+                    else -> 0.0
                 }
-                val bass = sin(2.0 * PI * bassFreq * t) * 0.12 * exp(-t * 3.0)
-                out[start + i] = (lead + bass).toFloat()
+                out[start + i] = (lead + bass + arp + perc).toFloat()
             }
         }
         return out

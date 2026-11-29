@@ -458,6 +458,21 @@ class DifferentialGoldenTest {
         sel.update(0.02f)
         assertEquals("Phase 4 first melee hit should be parried (0 damage)", hpBeforeP4, sel.state.boss.hp)
 
+        // Verify touching Selene does NOT deal contact damage!
+        val playerHpBeforeTouch = sel.state.player.hp
+        sel.state.player.x = sel.state.boss.x
+        sel.state.player.y = sel.state.boss.y
+        sel.state.player.invulnerableTimer = 0f
+        sel.update(0.02f)
+        assertEquals("Touching Selene should not deal contact damage", playerHpBeforeTouch, sel.state.player.hp)
+
+        // Verify all 28 bosses have distinct 64-step soundtracks
+        val t26 = com.endermark.bossbattle.audio.BossSoundtracks.forLevel(26)
+        val t27 = com.endermark.bossbattle.audio.BossSoundtracks.forLevel(27)
+        val t28 = com.endermark.bossbattle.audio.BossSoundtracks.forLevel(28)
+        assertEquals("Soundtracks should be 64-step multi-section compositions", 64, t27.leadHz.size)
+        assertTrue("Distinct bosses should have distinct soundtracks", !t26.leadHz.contentEquals(t27.leadHz) && !t27.leadHz.contentEquals(t28.leadHz))
+
         // Level 28: Giant Statue scrolling temple, breakable platforms, Solar Relic -> 6 shots -> respawn cycle
         val st = BossBattleEngine(level = LevelCatalog.LEVEL_28)
         st.handleTapOrRestart()
