@@ -424,5 +424,50 @@ class DifferentialGoldenTest {
             sel.state.player.meleeTimer = 0f
         }
         assertTrue("Selene should flee to another terrace after 2 hits", sel.state.internal.sniperPerchIndex != initialPerch)
+
+        // Level 28: Giant Statue scrolling temple, breakable platforms, Solar Relic -> 6 shots -> respawn cycle
+        val st = BossBattleEngine(level = LevelCatalog.LEVEL_28)
+        st.handleTapOrRestart()
+        assertEquals("Level 28 should have 12 temple platforms", 12, st.state.platforms.size)
+        assertTrue("Level 28 should have breakable platforms", st.state.platforms.any { it.isBreakable })
+        assertTrue("Level 28 should have moving platforms", st.state.platforms.any { it.vx != 0f })
+        assertTrue("Level 28 should spawn initial Solar Relic", st.state.pickups.isNotEmpty())
+
+        // Camera scrolls when player moves right
+        val initialCamX = st.state.cameraX
+        st.state.player.x = 1650f
+        st.state.player.y = 1480f - st.state.player.radius
+        repeat(20) { st.update(0.03f) }
+        assertTrue("Camera X should scroll right to follow player", st.state.cameraX > initialCamX + 200f)
+
+        // Breakable platform crumbles after landing on it
+        val breakable = st.state.platforms.first { it.isBreakable }
+        st.state.player.x = breakable.x
+        st.state.player.y = breakable.y - st.state.player.radius - 4f
+        st.state.player.vy = 180f
+        st.update(0.03f)
+        assertTrue("Breakable platform should start crumbling on landing", breakable.crumbleTimer > 0f)
+        repeat(30) { st.update(0.03f) }
+        assertTrue("Breakable platform should break after crumble duration", breakable.isBroken)
+
+        // Collecting Solar Relic grants 6 shots; firing 6 shots damages statue & spawns next relic
+        val firstRelic = st.state.pickups.first()
+        val firstRelicX = firstRelic.x
+        st.state.player.x = firstRelic.x
+        st.state.player.y = firstRelic.y
+        st.update(0.02f)
+        assertEquals("Solar Relic should grant 6 shots", 6, st.state.player.statueAmmo)
+        assertTrue("Solar Relic pickup should be consumed", st.state.pickups.isEmpty())
+
+        val initialBossHp = st.state.boss.hp
+        repeat(6) {
+            st.state.player.meleeCooldown = 0f
+            st.triggerMeleeAttack()
+            repeat(40) { st.update(0.02f) }
+        }
+        assertEquals("All 6 Solar shots should be spent", 0, st.state.player.statueAmmo)
+        assertTrue("Solar shots should damage the Giant Statue", st.state.boss.hp < initialBossHp)
+        assertTrue("A new Solar Relic should spawn for the next cycle", st.state.pickups.isNotEmpty())
+        assertTrue("Next Solar Relic should be at a new location", st.state.pickups.first().x != firstRelicX)
     }
 }

@@ -215,6 +215,35 @@ class BossBattleEngine(
         if (player.meleeCooldown > 0f || player.isBlocking) {
             return false
         }
+        if (level.enableGiantStatue && player.statueAmmo > 0) {
+            player.meleeTimer = 0.14f
+            player.meleeCooldown = 0.24f
+            player.meleeHitApplied = true
+            player.statueAmmo -= 1
+            emitSound(GameSoundEvent.PLAYER_SHOT)
+            val boss = state.boss
+            val angle = atan2((boss.y - player.y).toDouble(), (boss.x - player.x).toDouble())
+            val ca = cos(angle).toFloat()
+            val sa = sin(angle).toFloat()
+            player.facingDir = if (boss.x >= player.x) 1 else -1
+            state.projectiles.add(
+                Projectile(
+                    x = player.x + ca * (player.radius + 14f),
+                    y = player.y + sa * (player.radius + 14f),
+                    vx = ca * 1080f,
+                    vy = sa * 1080f,
+                    radius = 18f,
+                    fromPlayer = true,
+                    damage = 15,
+                    kind = ProjectileKind.PLAYER_BOLT
+                )
+            )
+            spawnHitParticles(player.x + ca * 30f, player.y + sa * 30f, COLOR_VICTORY_SPARK, 8)
+            if (player.statueAmmo == 0 && boss.hp > 0) {
+                spawnNextStatueRelic()
+            }
+            return true
+        }
         if (level.enablePistol) {
             player.meleeTimer = 0.12f
             player.meleeCooldown = 0.26f
@@ -285,6 +314,8 @@ class BossBattleEngine(
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
         state.introDialogTimer = if (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon) 4.8f else 0f
+        state.cameraX = 0f
+        state.cameraY = 0f
         pendingSoundEvents.clear()
         state.internal.moveInput = 0
         state.internal.isFiring = false
@@ -304,8 +335,13 @@ class BossBattleEngine(
         state.internal.sniperPerchIndex = 0
         state.internal.sniperHitsOnPerch = 0
         state.internal.sniperAimAngle = 3.1416f
+        state.internal.statueRelicIndex = 0
+        state.internal.statueSafeX = 1100f
+        state.internal.statueSafeY = 1620f
+        state.internal.statueAttackIndex = 0
         state.player.specialCharge = if (level.enablePlayerSpecial) 0.5f else 0f
         state.player.specialFlashTimer = 0f
+        state.player.statueAmmo = 0
         state.boss.staggerCounter = 0
         state.boss.staggerDecayTimer = 0f
 
@@ -321,8 +357,8 @@ class BossBattleEngine(
 
         if (level.mode == BattleMode.MELEE_PLATFORMER) {
             state.player.apply {
-                x = state.worldWidth * 0.24f
-                y = state.groundY - radius
+                x = if (level.enableGiantStatue) 1100f else state.worldWidth * 0.24f
+                y = if (level.enableGiantStatue) 1620f - radius else state.groundY - radius
                 hp = maxHp
                 invulnerableTimer = 0f
                 fireCooldown = 0f
@@ -340,10 +376,11 @@ class BossBattleEngine(
                 weaponTimer = 0f
                 speedBoostTimer = 0f
                 damageBoostTimer = 0f
+                statueAmmo = 0
             }
             state.boss.apply {
-                x = state.worldWidth * 0.76f
-                y = state.groundY - radius
+                x = if (level.enableGiantStatue) 1100f else state.worldWidth * 0.76f
+                y = if (level.enableGiantStatue) 920f else state.groundY - radius
                 hp = maxHp
                 displayedHp = maxHp.toFloat()
                 armor = level.bossMaxArmor
@@ -351,7 +388,7 @@ class BossBattleEngine(
                 phase = 1
                 stunTimer = 0f
                 velocityX = -level.bossBaseSpeed
-                attackCooldown = 1.2f
+                attackCooldown = if (level.enableGiantStatue) 1.5f else 1.2f
                 hitFlashTimer = 0f
                 action = BossAction.PATROL
                 actionTimer = 0f
@@ -362,6 +399,11 @@ class BossBattleEngine(
             }
             if (level.enableGlassCannon) {
                 placeSniperOnPerch(0)
+            }
+            if (level.enableGiantStatue) {
+                state.cameraX = (state.player.x - state.worldWidth * 0.5f).coerceIn(0f, STATUE_WORLD_WIDTH - state.worldWidth)
+                state.cameraY = (state.player.y - state.worldHeight * 0.58f).coerceIn(0f, STATUE_WORLD_HEIGHT - state.worldHeight)
+                spawnNextStatueRelic()
             }
             if (level.enableBoardOfDirectors) {
                 state.secondaryBoss = Boss(
@@ -405,6 +447,7 @@ class BossBattleEngine(
                 weaponTimer = 0f
                 speedBoostTimer = 0f
                 damageBoostTimer = 0f
+                statueAmmo = 0
             }
             state.boss.apply {
                 x = if (level.enableBoardOfDirectors) state.worldWidth * 0.28f else state.worldWidth / 2f
@@ -496,7 +539,7 @@ class BossBattleEngine(
                 updateShooterBoss(dt)
             }
         }
-        if (level.enablePickups) {
+        if (level.enablePickups || level.enableGiantStatue) {
             updatePickups(dt)
         }
         if (level.enableLasers) {
@@ -1285,6 +1328,7 @@ class BossBattleEngine(
         if (player.vy >= 0f && state.platforms.isNotEmpty()) {
             val newBottom = player.y + player.radius
             for (platform in state.platforms) {
+                if (platform.isBroken) continue
                 val halfW = platform.width / 2f
                 val withinX = player.x + player.radius * 0.5f >= platform.x - halfW &&
                     player.x - player.radius * 0.5f <= platform.x + halfW
@@ -1295,23 +1339,55 @@ class BossBattleEngine(
                     player.onGround = true
                     player.jumpsRemaining = Player.MAX_JUMPS
                     landedOnPlatform = true
+                    if (platform.isBreakable && platform.crumbleTimer <= 0f) {
+                        platform.crumbleTimer = 0.01f
+                    } else if (level.enableGiantStatue && !platform.isBreakable && platform.vx == 0f) {
+                        state.internal.statueSafeX = platform.x
+                        state.internal.statueSafeY = platform.y
+                    }
                     break
                 }
             }
         }
 
-        player.x = player.x.coerceIn(margin, state.worldWidth - margin)
+        val maxWorldX = if (level.enableGiantStatue) STATUE_WORLD_WIDTH else state.worldWidth
+        player.x = player.x.coerceIn(margin, maxWorldX - margin)
 
         if (!landedOnPlatform) {
-            val floorY = state.groundY - player.radius
-            if (player.y >= floorY) {
-                player.y = floorY
-                player.vy = 0f
-                player.onGround = true
-                player.jumpsRemaining = Player.MAX_JUMPS
-            } else {
+            if (level.enableGiantStatue) {
                 player.onGround = false
+                if (player.y > STATUE_WORLD_HEIGHT + 40f) {
+                    player.x = state.internal.statueSafeX
+                    player.y = state.internal.statueSafeY - player.radius - 10f
+                    player.vx = 0f
+                    player.vy = 0f
+                    player.onGround = false
+                    player.jumpsRemaining = Player.MAX_JUMPS
+                    applyDamageToPlayer(1)
+                    if (state.status == GameStatus.PLAYING) {
+                        player.invulnerableTimer = max(player.invulnerableTimer, 1.5f)
+                        spawnHitParticles(player.x, player.y, COLOR_PLAYER_HIT_SPARK, 12)
+                    }
+                }
+            } else {
+                val floorY = state.groundY - player.radius
+                if (player.y >= floorY) {
+                    player.y = floorY
+                    player.vy = 0f
+                    player.onGround = true
+                    player.jumpsRemaining = Player.MAX_JUMPS
+                } else {
+                    player.onGround = false
+                }
             }
+        }
+
+        if (level.enableGiantStatue) {
+            val targetCamX = (player.x - state.worldWidth * 0.5f).coerceIn(0f, STATUE_WORLD_WIDTH - state.worldWidth)
+            val targetCamY = (player.y - state.worldHeight * 0.54f).coerceIn(0f, STATUE_WORLD_HEIGHT - state.worldHeight)
+            val camAlpha = (dt * 7.5f).coerceIn(0f, 1f)
+            state.cameraX += (targetCamX - state.cameraX) * camAlpha
+            state.cameraY += (targetCamY - state.cameraY) * camAlpha
         }
 
         if (player.invulnerableTimer > 0f) {
@@ -1655,6 +1731,10 @@ class BossBattleEngine(
             updateGlassCannonBoss(dt)
             return
         }
+        if (level.enableGiantStatue) {
+            updateGiantStatueBoss(dt)
+            return
+        }
         if (level.enableBoardOfDirectors) {
             updatePlatformBoardOfDirectors(dt)
             return
@@ -1844,6 +1924,8 @@ class BossBattleEngine(
     }
 
     private fun updateProjectiles(dt: Float) {
+        val boundW = if (level.enableGiantStatue) STATUE_WORLD_WIDTH else state.worldWidth
+        val boundH = if (level.enableGiantStatue) STATUE_WORLD_HEIGHT else state.worldHeight
         val iterator = state.projectiles.iterator()
         while (iterator.hasNext()) {
             val projectile = iterator.next()
@@ -1851,9 +1933,9 @@ class BossBattleEngine(
             projectile.y += projectile.vy * dt
 
             val outOfBounds = projectile.x < -projectile.radius * 3f ||
-                projectile.x > state.worldWidth + projectile.radius * 3f ||
+                projectile.x > boundW + projectile.radius * 3f ||
                 projectile.y < -projectile.radius * 3f ||
-                projectile.y > state.worldHeight + projectile.radius * 3f
+                projectile.y > boundH + projectile.radius * 3f
             if (outOfBounds) {
                 iterator.remove()
             }
@@ -1864,7 +1946,7 @@ class BossBattleEngine(
         val boss = state.boss
         val player = state.player
 
-        if (level.mode == BattleMode.MELEE_PLATFORMER && !boss.isVanished) {
+        if (level.mode == BattleMode.MELEE_PLATFORMER && !boss.isVanished && !level.enableGiantStatue) {
             // Player melee swing vs Boss
             if (player.isAttacking && !player.meleeHitApplied) {
                 val reach = when (player.weapon) {
@@ -3188,7 +3270,7 @@ class BossBattleEngine(
             val isOmega = level.arenaTheme == ArenaTheme.OMEGA_FINALE
             if (boss.phase == 1 && boss.hpRatio <= 0.66f) {
                 boss.phase = 2
-                if (!level.enableTechLeadLollo && !level.enableGlassCannon) {
+                if (!level.enableTechLeadLollo && !level.enableGlassCannon && !level.enableGiantStatue) {
                     val newArmor = if (isOmega) 70 else 50
                     boss.armor = newArmor
                     boss.maxArmor = newArmor
@@ -3204,7 +3286,7 @@ class BossBattleEngine(
                 spawnHitParticles(boss.x, boss.y, color = COLOR_ARMOR_SPARK, count = 18)
             } else if (boss.phase == 2 && boss.hpRatio <= 0.33f) {
                 boss.phase = 3
-                if (!level.enableTechLeadLollo && !level.enableGlassCannon) {
+                if (!level.enableTechLeadLollo && !level.enableGlassCannon && !level.enableGiantStatue) {
                     val newArmor = if (isOmega) 60 else 40
                     boss.armor = newArmor
                     boss.maxArmor = newArmor
@@ -3546,20 +3628,24 @@ class BossBattleEngine(
     }
 
     private fun updatePickups(dt: Float) {
-        pickupSpawnTimer -= dt
-        if (pickupSpawnTimer <= 0f && state.pickups.size < MAX_ACTIVE_PICKUPS) {
-            spawnNextPickup()
-            pickupSpawnTimer = PICKUP_SPAWN_INTERVAL
+        if (!level.enableGiantStatue) {
+            pickupSpawnTimer -= dt
+            if (pickupSpawnTimer <= 0f && state.pickups.size < MAX_ACTIVE_PICKUPS) {
+                spawnNextPickup()
+                pickupSpawnTimer = PICKUP_SPAWN_INTERVAL
+            }
         }
 
         val player = state.player
         val iterator = state.pickups.iterator()
         while (iterator.hasNext()) {
             val pickup = iterator.next()
-            pickup.life -= dt
-            if (pickup.life <= 0f) {
-                iterator.remove()
-                continue
+            if (!level.enableGiantStatue) {
+                pickup.life -= dt
+                if (pickup.life <= 0f) {
+                    iterator.remove()
+                    continue
+                }
             }
             if (circlesCollide(player.x, player.y, player.radius + 10f, pickup.x, pickup.y, pickup.radius)) {
                 applyPickup(pickup)
@@ -3587,9 +3673,192 @@ class BossBattleEngine(
         state.pickups.add(ArenaPickup(x = x, y = y, kind = kind))
     }
 
+    private fun spawnNextStatueRelic() {
+        state.pickups.clear()
+        val spots = listOf(
+            Pair(1900f, 1420f), // Far-Right Sanctuary Ledge
+            Pair(320f, 980f),   // Upper-Left Altar
+            Pair(300f, 1420f),  // Far-Left Sanctuary Ledge
+            Pair(1880f, 980f),  // Upper-Right Altar
+            Pair(1100f, 600f)   // Summit Crown
+        )
+        val spot = spots[state.internal.statueRelicIndex % spots.size]
+        state.internal.statueRelicIndex += 1
+        state.pickups.add(
+            ArenaPickup(
+                x = spot.first,
+                y = spot.second,
+                radius = 38f,
+                kind = PickupKind.POWER_SURGE,
+                life = 9999f
+            )
+        )
+        spawnHitParticles(spot.first, spot.second, COLOR_VICTORY_SPARK, 14)
+    }
+
+    private fun updateGiantStatueBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        boss.x = 1100f
+        boss.y = 920f
+        boss.facingDir = if (player.x >= boss.x) 1 else -1
+
+        when (boss.action) {
+            BossAction.PATROL -> {
+                boss.attackCooldown -= dt
+                if (boss.attackCooldown <= 0f) {
+                    val idx = state.internal.statueAttackIndex
+                    state.internal.statueAttackIndex += 1
+                    val patternCount = if (boss.phase >= 2) 3 else 2
+                    val pattern = idx % patternCount
+                    when (pattern) {
+                        0 -> {
+                            // Aimed Stone Boulder Volley
+                            boss.action = BossAction.TELEGRAPH_SHOCKWAVE
+                            boss.actionTimer = when (boss.phase) {
+                                1 -> 0.72f
+                                2 -> 0.58f
+                                else -> 0.46f
+                            }
+                        }
+                        1 -> {
+                            // Sweeping Eye Laser(s)
+                            boss.action = BossAction.TELEGRAPH_CHARGE
+                            boss.actionTimer = when (boss.phase) {
+                                1 -> 0.65f
+                                2 -> 0.52f
+                                else -> 0.42f
+                            }
+                        }
+                        else -> {
+                            // Temple Rubble Rain (Phase 2+)
+                            boss.action = BossAction.TELEGRAPH_DIVE
+                            boss.actionTimer = if (boss.phase >= 3) 0.48f else 0.62f
+                        }
+                    }
+                }
+            }
+
+            BossAction.TELEGRAPH_SHOCKWAVE -> {
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f) {
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    val speed = when (boss.phase) {
+                        1 -> level.bossProjectileSpeed
+                        2 -> level.bossEnragedProjectileSpeed
+                        else -> level.bossEnragedProjectileSpeed * 1.12f
+                    }
+                    val baseAngle = atan2((player.y - (boss.y - 40f)).toDouble(), (player.x - boss.x).toDouble())
+                    val offsets = when (boss.phase) {
+                        1 -> listOf(-0.14, 0.14)
+                        2 -> listOf(-0.22, 0.0, 0.22)
+                        else -> listOf(-0.30, -0.10, 0.10, 0.30)
+                    }
+                    for (off in offsets) {
+                        val a = baseAngle + off
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x,
+                                y = boss.y - 40f,
+                                vx = (cos(a) * speed).toFloat(),
+                                vy = (sin(a) * speed).toFloat(),
+                                radius = 24f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.HOT_STONE
+                            )
+                        )
+                    }
+                    spawnHitParticles(boss.x, boss.y - 40f, COLOR_VICTORY_SPARK, 12)
+                    boss.action = BossAction.PATROL
+                    boss.attackCooldown = when (boss.phase) {
+                        1 -> level.bossAttackInterval
+                        2 -> level.bossEnragedAttackInterval
+                        else -> 1.15f
+                    }
+                }
+            }
+
+            BossAction.TELEGRAPH_CHARGE -> {
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f) {
+                    emitSound(GameSoundEvent.BOSS_CHARGE)
+                    val telegraph = when (boss.phase) {
+                        1 -> 0.95f
+                        2 -> 0.85f
+                        else -> 0.72f
+                    }
+                    state.lasers.add(
+                        LaserBeam(
+                            isHorizontal = true,
+                            position = player.y.coerceIn(580f, 1660f),
+                            thickness = 46f,
+                            telegraphTimer = telegraph,
+                            activeTimer = 0.54f
+                        )
+                    )
+                    if (boss.phase >= 2) {
+                        state.lasers.add(
+                            LaserBeam(
+                                isHorizontal = false,
+                                position = player.x.coerceIn(160f, STATUE_WORLD_WIDTH - 160f),
+                                thickness = 46f,
+                                telegraphTimer = telegraph + 0.12f,
+                                activeTimer = 0.54f
+                            )
+                        )
+                    }
+                    boss.action = BossAction.PATROL
+                    boss.attackCooldown = when (boss.phase) {
+                        1 -> level.bossAttackInterval
+                        2 -> level.bossEnragedAttackInterval
+                        else -> 1.20f
+                    }
+                }
+            }
+
+            BossAction.TELEGRAPH_DIVE -> {
+                boss.actionTimer -= dt
+                if (boss.actionTimer <= 0f) {
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    val count = if (boss.phase >= 3) 6 else 4
+                    val fallSpeed = if (boss.phase >= 3) 480f else 410f
+                    for (i in 0 until count) {
+                        val spread = (i - (count - 1) / 2f) * 210f
+                        val rx = (player.x + spread).coerceIn(120f, STATUE_WORLD_WIDTH - 120f)
+                        val ry = max(120f, player.y - 680f - (i % 2) * 90f)
+                        state.projectiles.add(
+                            Projectile(
+                                x = rx,
+                                y = ry,
+                                vx = 0f,
+                                vy = fallSpeed,
+                                radius = 24f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.HOT_STONE
+                            )
+                        )
+                    }
+                    boss.action = BossAction.PATROL
+                    boss.attackCooldown = if (boss.phase >= 3) 1.20f else level.bossEnragedAttackInterval
+                }
+            }
+
+            else -> {
+                boss.action = BossAction.PATROL
+            }
+        }
+    }
+
     private fun applyPickup(pickup: ArenaPickup) {
         val player = state.player
         emitSound(GameSoundEvent.PICKUP)
+        if (level.enableGiantStatue) {
+            player.statueAmmo = STATUE_RELIC_AMMO
+            spawnHitParticles(pickup.x, pickup.y, COLOR_VICTORY_SPARK, 22)
+            return
+        }
         spawnHitParticles(pickup.x, pickup.y, COLOR_PICKUP_SPARK, 12)
         when (pickup.kind) {
             PickupKind.WEAPON_HAMMER -> {
@@ -3709,6 +3978,26 @@ class BossBattleEngine(
             state.platforms.add(MovingPlatform(x = 500f, y = 665f, width = 240f, vx = 0f, minX = 500f, maxX = 500f))
             return
         }
+        if (level.enableGiantStatue) {
+            // 12 temple platforms across 2200x2050 world: fixed, moving, and breakable!
+            // Tier 1 (Bottom Sanctuary)
+            state.platforms.add(MovingPlatform(x = 1100f, y = 1620f, width = 320f, vx = 0f, minX = 1100f, maxX = 1100f))
+            state.platforms.add(MovingPlatform(x = 680f, y = 1560f, width = 200f, vx = 0f, minX = 680f, maxX = 680f, isBreakable = true))
+            state.platforms.add(MovingPlatform(x = 1520f, y = 1560f, width = 200f, vx = 0f, minX = 1520f, maxX = 1520f, isBreakable = true))
+            state.platforms.add(MovingPlatform(x = 300f, y = 1480f, width = 240f, vx = 0f, minX = 300f, maxX = 300f))
+            state.platforms.add(MovingPlatform(x = 1900f, y = 1480f, width = 240f, vx = 0f, minX = 1900f, maxX = 1900f))
+            // Tier 2 (Mid Moving Gondolas)
+            state.platforms.add(MovingPlatform(x = 560f, y = 1320f, width = 210f, vx = 140f, minX = 360f, maxX = 880f))
+            state.platforms.add(MovingPlatform(x = 1640f, y = 1320f, width = 210f, vx = -140f, minX = 1320f, maxX = 1840f))
+            // Tier 3 (Upper Breakable & Fixed Altars)
+            state.platforms.add(MovingPlatform(x = 1100f, y = 1120f, width = 210f, vx = 0f, minX = 1100f, maxX = 1100f, isBreakable = true))
+            state.platforms.add(MovingPlatform(x = 320f, y = 1040f, width = 240f, vx = 0f, minX = 320f, maxX = 320f))
+            state.platforms.add(MovingPlatform(x = 1880f, y = 1040f, width = 240f, vx = 0f, minX = 1880f, maxX = 1880f))
+            // Tier 4 (Crown Skyway)
+            state.platforms.add(MovingPlatform(x = 850f, y = 830f, width = 220f, vx = 165f, minX = 560f, maxX = 1640f))
+            state.platforms.add(MovingPlatform(x = 1100f, y = 660f, width = 220f, vx = 0f, minX = 1100f, maxX = 1100f, isBreakable = true))
+            return
+        }
         state.platforms.add(
             MovingPlatform(
                 x = state.worldWidth * 0.32f,
@@ -3738,6 +4027,21 @@ class BossBattleEngine(
             else -> 1.45f
         }
         for (platform in state.platforms) {
+            if (platform.isBreakable) {
+                if (platform.respawnTimer > 0f) {
+                    platform.respawnTimer = max(0f, platform.respawnTimer - dt)
+                    continue
+                }
+                if (platform.crumbleTimer > 0f) {
+                    platform.crumbleTimer += dt
+                    if (platform.crumbleTimer >= 0.75f) {
+                        platform.crumbleTimer = 0f
+                        platform.respawnTimer = 3.2f
+                        spawnHitParticles(platform.x, platform.y, COLOR_JUMP_DUST, 12)
+                        continue
+                    }
+                }
+            }
             platform.x += platform.vx * phaseSpeedBoost * dt
             if (platform.x <= platform.minX) {
                 platform.x = platform.minX
@@ -3922,6 +4226,7 @@ class BossBattleEngine(
         val isMelee = level.mode == BattleMode.MELEE_PLATFORMER
         val playerRadius = 36f
         val bossRadius = when {
+            level.enableGiantStatue -> 155f
             level.enableGiantLollo -> 128f
             level.enableBoardOfDirectors && isMelee -> 66f
             level.enableBoardOfDirectors -> 78f
@@ -4123,5 +4428,8 @@ class BossBattleEngine(
         const val STAGGER_STUN_DURATION = 2.6f
         const val ECLIPSE_STAGGER_THRESHOLD = 14
         const val ECLIPSE_STUN_DURATION = 3.0f
+        const val STATUE_WORLD_WIDTH = 2200f
+        const val STATUE_WORLD_HEIGHT = 2050f
+        const val STATUE_RELIC_AMMO = 6
     }
 }

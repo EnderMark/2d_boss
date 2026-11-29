@@ -177,6 +177,7 @@ private fun initApp() {
             level.enableStaggerBoss -> "HOLLOW • STAGGER"
             level.enableHollowKnight -> "HOLLOW KNIGHT"
             level.enableGlassCannon -> "GLASS CANNON"
+            level.enableGiantStatue -> "SCROLLING 2D"
             level.enablePistol -> "PLATFORM PISTOLA"
             level.mode == BattleMode.MELEE_PLATFORMER -> "PLATFORM"
             else -> "ARCADE"

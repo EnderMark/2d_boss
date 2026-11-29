@@ -509,6 +509,13 @@ class GameRenderer {
 
         val isMelee = state.level.mode == BattleMode.MELEE_PLATFORMER
         val isFreeFlight = state.level.mode == BattleMode.FREE_FLIGHT_SHOOTER
+        val useCamera = state.level.enableGiantStatue
+
+        if (useCamera) {
+            canvas.save()
+            canvas.translate(-state.cameraX, -state.cameraY)
+        }
+
         when (state.level.arenaTheme) {
             ArenaTheme.HANOI -> drawHanoiBackground(canvas, state)
             ArenaTheme.HANOI_SPA -> drawHanoiSpaBackground(canvas, state)
@@ -516,24 +523,27 @@ class GameRenderer {
             ArenaTheme.DEEP_SPACE -> drawDeepSpaceBackground(canvas, state)
             ArenaTheme.HOLLOW_SANCTUM -> drawHollowSanctumBackground(canvas, state)
             ArenaTheme.CRYSTAL_TERRACE -> drawCrystalTerraceBackground(canvas, state)
+            ArenaTheme.ANCIENT_TEMPLE -> drawAncientTempleBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
             ArenaTheme.PARIS -> drawParisBackground(canvas, state)
             ArenaTheme.GOOGLE_ZURICH -> drawGoogleCampusBackground(canvas, state)
             else -> drawArenaGrid(canvas, state.worldWidth, if (isMelee) state.groundY else state.worldHeight)
         }
-        if (isMelee || (state.level.arenaTheme != ArenaTheme.SPACE && state.level.arenaTheme != ArenaTheme.DEEP_SPACE)) {
+        if (!useCamera && (isMelee || (state.level.arenaTheme != ArenaTheme.SPACE && state.level.arenaTheme != ArenaTheme.DEEP_SPACE))) {
             drawGroundArena(canvas, state)
         }
 
         drawMovingPlatforms(canvas, state)
-        val secondaryBoss = state.secondaryBoss
-        if (state.level.enableBoardOfDirectors && secondaryBoss != null) {
-            drawDualBossHealthBars(canvas, state.boss, secondaryBoss, state.worldWidth, state.level.multiPhase)
-        } else if (state.level.enableTurretFortress && state.hasActiveTurrets) {
-            drawFortressSealedBar(canvas, state)
-        } else {
-            drawBossHealthBar(canvas, state.boss, state.worldWidth, state.level.multiPhase)
+        if (!useCamera) {
+            val secondaryBoss = state.secondaryBoss
+            if (state.level.enableBoardOfDirectors && secondaryBoss != null) {
+                drawDualBossHealthBars(canvas, state.boss, secondaryBoss, state.worldWidth, state.level.multiPhase)
+            } else if (state.level.enableTurretFortress && state.hasActiveTurrets) {
+                drawFortressSealedBar(canvas, state)
+            } else {
+                drawBossHealthBar(canvas, state.boss, state.worldWidth, state.level.multiPhase)
+            }
         }
         drawPickups(canvas, state)
         drawLasers(canvas, state)
@@ -558,6 +568,7 @@ class GameRenderer {
                 ArenaTheme.HANOI_SPA -> drawCaramelBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.OMEGA_FINALE -> drawOmegaBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.CRYSTAL_TERRACE -> drawCrystalSniperBoss(canvas, state)
+                ArenaTheme.ANCIENT_TEMPLE -> drawGiantStatueBoss(canvas, state)
                 ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
                     drawAshenWardenBoss(canvas, state)
                 } else {
@@ -605,19 +616,30 @@ class GameRenderer {
         }
 
         when {
+            isMelee -> drawMeleeCharacter(canvas, state.player, state.elapsedTime, state.level.hasShield, state.level.enablePistol || state.player.statueAmmo > 0)
+            isFreeFlight -> drawRotatedPlayerShip(canvas, state.player, state.elapsedTime)
+            else -> drawPlayerShip(canvas, state.player, state.elapsedTime)
+        }
+
+        if (useCamera) {
+            canvas.restore()
+            drawBossHealthBar(canvas, state.boss, state.worldWidth, state.level.multiPhase)
+        }
+
+        when {
             isMelee -> {
-                drawMeleeCharacter(canvas, state.player, state.elapsedTime, state.level.hasShield, state.level.enablePistol)
                 val hudY = if (state.boss.maxArmor > 0) 204f else 178f
                 drawPlayerHud(canvas, state.player, baseY = hudY, showWeaponStatus = state.level.enablePickups)
-                drawMeleeControls(canvas, state.level.hasShield, state.level.enablePistol)
+                if (state.level.enableGiantStatue) {
+                    drawStatueHud(canvas, state)
+                }
+                drawMeleeControls(canvas, state.level.hasShield, state.level.enablePistol || state.player.statueAmmo > 0)
             }
             isFreeFlight -> {
-                drawRotatedPlayerShip(canvas, state.player, state.elapsedTime)
                 drawPlayerHud(canvas, state.player, baseY = 178f, showWeaponStatus = false)
                 drawFreeFlightControls(canvas, state)
             }
             else -> {
-                drawPlayerShip(canvas, state.player, state.elapsedTime)
                 drawPlayerHud(canvas, state.player, baseY = state.worldHeight - 76f, showWeaponStatus = false)
             }
         }
@@ -1916,11 +1938,57 @@ class GameRenderer {
 
     private fun drawMovingPlatforms(canvas: Canvas, state: GameState) {
         for (platform in state.platforms) {
+            if (platform.isBroken) continue
+            val shakeX = if (platform.crumbleTimer > 0f) sin(state.elapsedTime * 70f) * 6f else 0f
             val halfW = platform.width / 2f
-            val left = platform.x - halfW
-            val right = platform.x + halfW
+            val left = platform.x - halfW + shakeX
+            val right = platform.x + halfW + shakeX
             val top = platform.y
             val bottom = platform.y + platform.height
+
+            if (state.level.arenaTheme == ArenaTheme.ANCIENT_TEMPLE) {
+                when {
+                    platform.isBreakable -> {
+                        val crumbleRatio = (platform.crumbleTimer / 0.75f).coerceIn(0f, 1f)
+                        scratchFillPaint.color = if (crumbleRatio > 0f) 0xFFBF360C.toInt() else 0xFF8D5524.toInt()
+                        tempRect.set(left, top, right, bottom + 6f)
+                        canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+                        scratchStrokePaint.color = if (crumbleRatio > 0f) 0xFFFFAB40.toInt() else 0xFFD7A86E.toInt()
+                        scratchStrokePaint.strokeWidth = 3.5f
+                        canvas.drawRoundRect(tempRect, 8f, 8f, scratchStrokePaint)
+                        // Visible cracks across breakable stone
+                        scratchStrokePaint.color = 0xFF3E2723.toInt()
+                        scratchStrokePaint.strokeWidth = 3f
+                        val mid = (left + right) * 0.5f
+                        canvas.drawLine(mid - 35f, top + 2f, mid - 12f, bottom + 4f, scratchStrokePaint)
+                        canvas.drawLine(mid + 18f, top + 2f, mid + 38f, bottom + 4f, scratchStrokePaint)
+                    }
+                    platform.vx != 0f -> {
+                        // Moving bronze temple gondola with glowing cyan runes
+                        scratchFillPaint.color = 0xFF37474F.toInt()
+                        tempRect.set(left, top, right, bottom + 5f)
+                        canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
+                        scratchStrokePaint.color = 0xFF26C6DA.toInt()
+                        scratchStrokePaint.strokeWidth = 3.5f
+                        canvas.drawRoundRect(tempRect, 10f, 10f, scratchStrokePaint)
+                        canvas.drawCircle(left + 26f, bottom + 8f, 6f, hanoiLanternGoldPaint)
+                        canvas.drawCircle(right - 26f, bottom + 8f, 6f, hanoiLanternGoldPaint)
+                    }
+                    else -> {
+                        // Fixed carved sandstone altar with gold trim
+                        scratchFillPaint.color = 0xFF5D4E3C.toInt()
+                        tempRect.set(left, top, right, bottom + 10f)
+                        canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+                        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+                        scratchStrokePaint.strokeWidth = 3.5f
+                        canvas.drawRoundRect(tempRect, 8f, 8f, scratchStrokePaint)
+                        scratchFillPaint.color = 0xFF3E3429.toInt()
+                        canvas.drawRect(left + 18f, bottom + 10f, left + 36f, bottom + 26f, scratchFillPaint)
+                        canvas.drawRect(right - 36f, bottom + 10f, right - 18f, bottom + 26f, scratchFillPaint)
+                    }
+                }
+                continue
+            }
 
             if (state.level.arenaTheme == ArenaTheme.CRYSTAL_TERRACE) {
                 // Pretty marble & rose-gold crystal balcony with hanging prism pendants
@@ -1963,7 +2031,12 @@ class GameRenderer {
         val warnColor = Color.argb(180, 255, 82, 82)
         val outerBeamColor = Color.argb(190, 255, 23, 68)
         val midBeamColor = Color.argb(230, 255, 213, 79)
-        val verticalEndY = if (state.level.mode == BattleMode.MELEE_PLATFORMER) state.groundY else state.worldHeight
+        val maxX = if (state.level.enableGiantStatue) 2200f else state.worldWidth
+        val verticalEndY = when {
+            state.level.enableGiantStatue -> 2050f
+            state.level.mode == BattleMode.MELEE_PLATFORMER -> state.groundY
+            else -> state.worldHeight
+        }
 
         for (laser in state.lasers) {
             if (laser.telegraphTimer > 0f) {
@@ -1971,7 +2044,7 @@ class GameRenderer {
                 scratchStrokePaint.color = warnColor
                 scratchStrokePaint.strokeWidth = pulse.coerceAtLeast(3f)
                 if (laser.isHorizontal) {
-                    canvas.drawLine(0f, laser.position, state.worldWidth, laser.position, scratchStrokePaint)
+                    canvas.drawLine(0f, laser.position, maxX, laser.position, scratchStrokePaint)
                 } else {
                     canvas.drawLine(laser.position, 0f, laser.position, verticalEndY, scratchStrokePaint)
                 }
@@ -1979,10 +2052,10 @@ class GameRenderer {
                 val halfT = laser.thickness / 2f
                 if (laser.isHorizontal) {
                     scratchFillPaint.color = outerBeamColor
-                    canvas.drawRect(0f, laser.position - halfT, state.worldWidth, laser.position + halfT, scratchFillPaint)
+                    canvas.drawRect(0f, laser.position - halfT, maxX, laser.position + halfT, scratchFillPaint)
                     scratchFillPaint.color = midBeamColor
-                    canvas.drawRect(0f, laser.position - halfT * 0.6f, state.worldWidth, laser.position + halfT * 0.6f, scratchFillPaint)
-                    canvas.drawRect(0f, laser.position - halfT * 0.25f, state.worldWidth, laser.position + halfT * 0.25f, swissCrossWhitePaint)
+                    canvas.drawRect(0f, laser.position - halfT * 0.6f, maxX, laser.position + halfT * 0.6f, scratchFillPaint)
+                    canvas.drawRect(0f, laser.position - halfT * 0.25f, maxX, laser.position + halfT * 0.25f, swissCrossWhitePaint)
                 } else {
                     scratchFillPaint.color = outerBeamColor
                     canvas.drawRect(laser.position - halfT, 0f, laser.position + halfT, verticalEndY, scratchFillPaint)
@@ -2907,6 +2980,7 @@ class GameRenderer {
         ArenaTheme.OMEGA_FINALE -> BOSS_KIND_OMEGA
         ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) BOSS_KIND_ASHEN else BOSS_KIND_HOLLOW
         ArenaTheme.CRYSTAL_TERRACE -> BOSS_KIND_SELENE
+        ArenaTheme.ANCIENT_TEMPLE -> BOSS_KIND_STATUE
         ArenaTheme.DEEP_SPACE -> when {
             state.level.enableEclipseBoss -> BOSS_KIND_ECLIPSE
             state.level.enablePlayerSpecial -> BOSS_KIND_LEVIATHAN
@@ -3166,6 +3240,18 @@ class GameRenderer {
                     val p = (t * 2.2f + i * 0.2f) % 1f
                     scratchFillPaint.color = if (i % 2 == 0) 0xFF80DEEA.toInt() else 0xFFF48FB1.toInt()
                     canvas.drawCircle(x + (i - 2) * 26f, y - r * 0.4f + p * 95f, 7f, scratchFillPaint)
+                }
+            }
+            BOSS_KIND_STATUE -> {
+                // Glowing solar fractures across ancient stone monolith + falling stone dust
+                scratchStrokePaint.color = Color.argb((140 + pulse * 115).toInt(), 255, 193, 7)
+                scratchStrokePaint.strokeWidth = 6f
+                canvas.drawLine(x - r * 0.55f, y - r * 0.7f, x - r * 0.12f, y + r * 0.1f, scratchStrokePaint)
+                canvas.drawLine(x + r * 0.5f, y - r * 0.5f, x + r * 0.1f, y + r * 0.4f, scratchStrokePaint)
+                for (i in 0..5) {
+                    val p = (t * 1.9f + i * 0.17f) % 1f
+                    scratchFillPaint.color = 0xFF8D6E63.toInt()
+                    canvas.drawCircle(x + (i - 2.5f) * 44f, y - r * 0.2f + p * 140f, 8f, scratchFillPaint)
                 }
             }
         }
@@ -3558,6 +3644,216 @@ class GameRenderer {
                 drawXEyes(canvas, 0f, -12f, 11f, 5f)
                 canvas.restore()
                 drawCenteredBadge(canvas, "...CRISTALLO INFRANTO...", x, y - r - 22f, 0xFFF48FB1.toInt())
+            }
+            BOSS_KIND_STATUE -> {
+                // Colossal stone statue shatters into crumbling sandstone blocks & rising solar beam
+                val alpha = ((1f - (dt / 2.5f).coerceIn(0f, 0.7f)) * 240).toInt()
+                scratchFillPaint.color = Color.argb(alpha, 255, 213, 79)
+                canvas.drawRect(x - 36f * (1f - p * 0.4f), y - r * 2.2f, x + 36f * (1f - p * 0.4f), y + r * 1.4f, scratchFillPaint)
+                for (i in 0..9) {
+                    val a = i * 0.628f + dt * 0.7f
+                    val dist = 40f + p * 210f
+                    val bx = x + cos(a) * dist
+                    val by = y + sin(a) * dist * 0.7f + p * 120f
+                    scratchFillPaint.color = Color.argb(alpha, 121, 102, 82)
+                    tempRect.set(bx - 18f, by - 14f, bx + 18f, by + 14f)
+                    canvas.drawRoundRect(tempRect, 4f, 4f, scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "...COLOSSO IN FRANTUMI...", x, y - r - 30f, 0xFFFFD54F.toInt())
+            }
+        }
+    }
+
+    private fun drawAncientTempleBackground(canvas: Canvas, state: GameState) {
+        val worldW = 2200f
+        val worldH = 2050f
+        skyGradientPaint.shader = LinearGradient(
+            0f, 0f, 0f, worldH,
+            intArrayOf(0xFF14110E.toInt(), 0xFF2B2118.toInt(), 0xFF473322.toInt(), 0xFF1A0F0A.toInt()),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, worldW, worldH, skyGradientPaint)
+        skyGradientPaint.shader = null
+
+        // Ancient towering temple stone pillars across the scrolling world
+        for (px in floatArrayOf(180f, 620f, 1100f, 1580f, 2020f)) {
+            scratchFillPaint.color = 0xFF2E241C.toInt()
+            canvas.drawRect(px - 42f, 120f, px + 42f, worldH, scratchFillPaint)
+            scratchStrokePaint.color = 0xFF5D4632.toInt()
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawLine(px - 16f, 140f, px - 16f, worldH, scratchStrokePaint)
+            canvas.drawLine(px + 16f, 140f, px + 16f, worldH, scratchStrokePaint)
+        }
+
+        // Glowing golden sun shafts from temple ceiling
+        val beamAlpha = (28 + 12 * sin(state.elapsedTime * 1.5f)).toInt()
+        scratchFillPaint.color = Color.argb(beamAlpha, 255, 213, 79)
+        for (bx in floatArrayOf(400f, 1100f, 1800f)) {
+            tempPath.reset()
+            tempPath.moveTo(bx - 70f, 0f)
+            tempPath.lineTo(bx + 70f, 0f)
+            tempPath.lineTo(bx + 180f, worldH)
+            tempPath.lineTo(bx - 180f, worldH)
+            tempPath.close()
+            canvas.drawPath(tempPath, scratchFillPaint)
+        }
+
+        // Abyss warning mist at the bottom of the temple
+        skyGradientPaint.shader = LinearGradient(
+            0f, 1740f, 0f, worldH,
+            Color.argb(0, 20, 10, 8), Color.argb(235, 18, 6, 6), Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 1740f, worldW, worldH, skyGradientPaint)
+        skyGradientPaint.shader = null
+    }
+
+    private fun drawGiantStatueBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val t = state.elapsedTime
+        val isHit = boss.hitFlashTimer > 0f
+        val hoverY = sin(t * 1.8f) * 8f
+
+        // Pure visual telegraph aura (NO text)
+        when (boss.action) {
+            BossAction.TELEGRAPH_SHOCKWAVE -> {
+                val pulse = 0.5f + 0.5f * sin(t * 28f)
+                scratchStrokePaint.color = Color.argb((110 + pulse * 130).toInt(), 255, 87, 34)
+                scratchStrokePaint.strokeWidth = 10f
+                canvas.drawCircle(x, y - 40f, r * (1.22f + pulse * 0.12f), scratchStrokePaint)
+            }
+            BossAction.TELEGRAPH_CHARGE -> {
+                val pulse = 0.5f + 0.5f * sin(t * 32f)
+                scratchStrokePaint.color = Color.argb((120 + pulse * 130).toInt(), 255, 23, 68)
+                scratchStrokePaint.strokeWidth = 12f
+                canvas.drawCircle(x, y - 56f, r * (1.15f + pulse * 0.14f), scratchStrokePaint)
+            }
+            BossAction.TELEGRAPH_DIVE -> {
+                val pulse = 0.5f + 0.5f * sin(t * 26f)
+                scratchStrokePaint.color = Color.argb((120 + pulse * 120).toInt(), 255, 213, 79)
+                scratchStrokePaint.strokeWidth = 10f
+                canvas.drawCircle(x, y, r * (1.30f + pulse * 0.10f), scratchStrokePaint)
+            }
+            else -> Unit
+        }
+
+        canvas.save()
+        canvas.translate(x, y + hoverY)
+
+        val stoneMain = if (isHit) 0xFFFFF8E1.toInt() else 0xFF6D5D4E.toInt()
+        val stoneDark = if (isHit) 0xFFFFECB3.toInt() else 0xFF4A3E33.toInt()
+        val goldTrim = 0xFFFFD54F.toInt()
+
+        // Monumental stone torso & pedestal
+        scratchFillPaint.color = stoneDark
+        tempRect.set(-r * 0.92f, -r * 0.10f, r * 0.92f, r * 1.15f)
+        canvas.drawRoundRect(tempRect, 22f, 22f, scratchFillPaint)
+
+        // Carved shoulder blocks
+        scratchFillPaint.color = stoneMain
+        tempRect.set(-r * 1.25f, -r * 0.35f, -r * 0.68f, r * 0.35f)
+        canvas.drawRoundRect(tempRect, 16f, 16f, scratchFillPaint)
+        tempRect.set(r * 0.68f, -r * 0.35f, r * 1.25f, r * 0.35f)
+        canvas.drawRoundRect(tempRect, 16f, 16f, scratchFillPaint)
+
+        // Floating stone fists on sides
+        val fistBob = sin(t * 3.2f) * 18f
+        scratchFillPaint.color = stoneMain
+        tempRect.set(-r * 1.58f, r * 0.10f + fistBob, -r * 1.12f, r * 0.62f + fistBob)
+        canvas.drawRoundRect(tempRect, 18f, 18f, scratchFillPaint)
+        tempRect.set(r * 1.12f, r * 0.10f - fistBob, r * 1.58f, r * 0.62f - fistBob)
+        canvas.drawRoundRect(tempRect, 18f, 18f, scratchFillPaint)
+        scratchStrokePaint.color = goldTrim
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawRoundRect(tempRect, 18f, 18f, scratchStrokePaint)
+
+        // Glowing chest solar core
+        val coreColor = when (boss.phase) {
+            1 -> 0xFFFFB300.toInt()
+            2 -> 0xFFFF7043.toInt()
+            else -> 0xFFFF1744.toInt()
+        }
+        scratchFillPaint.color = coreColor
+        canvas.drawCircle(0f, r * 0.32f, 34f + 4f * sin(t * 6f), scratchFillPaint)
+        scratchStrokePaint.color = goldTrim
+        scratchStrokePaint.strokeWidth = 5f
+        canvas.drawCircle(0f, r * 0.32f, 44f, scratchStrokePaint)
+
+        // Giant carved stone head
+        scratchFillPaint.color = stoneMain
+        tempRect.set(-r * 0.62f, -r * 1.02f, r * 0.62f, -r * 0.04f)
+        canvas.drawRoundRect(tempRect, 24f, 24f, scratchFillPaint)
+        scratchStrokePaint.color = goldTrim
+        scratchStrokePaint.strokeWidth = 5f
+        canvas.drawRoundRect(tempRect, 24f, 24f, scratchStrokePaint)
+
+        // Crown headdress
+        scratchFillPaint.color = goldTrim
+        tempPath.reset()
+        tempPath.moveTo(-r * 0.55f, -r * 1.02f)
+        tempPath.lineTo(-r * 0.35f, -r * 1.38f)
+        tempPath.lineTo(0f, -r * 1.14f)
+        tempPath.lineTo(r * 0.35f, -r * 1.38f)
+        tempPath.lineTo(r * 0.55f, -r * 1.02f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+
+        // Glowing statue eyes
+        val eyeColor = if (boss.action != BossAction.PATROL) 0xFFFF1744.toInt() else 0xFFFFD54F.toInt()
+        scratchFillPaint.color = eyeColor
+        canvas.drawCircle(-r * 0.25f, -r * 0.56f, 16f, scratchFillPaint)
+        canvas.drawCircle(r * 0.25f, -r * 0.56f, 16f, scratchFillPaint)
+        canvas.drawCircle(-r * 0.25f, -r * 0.56f, 7f, swissCrossWhitePaint)
+        canvas.drawCircle(r * 0.25f, -r * 0.56f, 7f, swissCrossWhitePaint)
+
+        canvas.restore()
+    }
+
+    private fun drawStatueHud(canvas: Canvas, state: GameState) {
+        val ammo = state.player.statueAmmo
+        if (ammo > 0) {
+            // Blazing Solar Ammo counter badge
+            val badgeX = state.worldWidth - 260f
+            val badgeY = 178f
+            tempRect.set(badgeX, badgeY - 28f, state.worldWidth - 28f, badgeY + 28f)
+            scratchFillPaint.color = Color.argb(205, 45, 28, 12)
+            canvas.drawRoundRect(tempRect, 14f, 14f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFFD54F.toInt()
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawRoundRect(tempRect, 14f, 14f, scratchStrokePaint)
+            phaseBadgePaint.color = 0xFFFFD54F.toInt()
+            phaseBadgePaint.textAlign = Paint.Align.CENTER
+            canvas.drawText("SOLARE: $ammo/6", (badgeX + state.worldWidth - 28f) * 0.5f, badgeY + 9f, phaseBadgePaint)
+            phaseBadgePaint.textAlign = Paint.Align.LEFT
+        } else {
+            // Directional indicator pointing to the Solar Relic when off-screen!
+            val relic = state.pickups.firstOrNull()
+            if (relic != null) {
+                val screenX = relic.x - state.cameraX
+                val screenY = relic.y - state.cameraY
+                val onScreen = screenX in 40f..(state.worldWidth - 40f) && screenY in 180f..(state.worldHeight - 260f)
+                if (!onScreen) {
+                    val cx = state.worldWidth * 0.5f
+                    val cy = state.worldHeight * 0.48f
+                    val angle = atan2((screenY - cy).toDouble(), (screenX - cx).toDouble()).toFloat()
+                    val indX = (cx + cos(angle) * 390f).coerceIn(72f, state.worldWidth - 72f)
+                    val indY = (cy + sin(angle) * 480f).coerceIn(240f, state.worldHeight - 310f)
+                    val pulse = 0.85f + 0.15f * sin(state.elapsedTime * 10f)
+                    canvas.save()
+                    canvas.translate(indX, indY)
+                    canvas.rotate(angle * 180f / 3.1415927f)
+                    scratchFillPaint.color = 0xFFFFD54F.toInt()
+                    tempPath.reset()
+                    tempPath.moveTo(24f * pulse, 0f)
+                    tempPath.lineTo(-14f * pulse, -15f * pulse)
+                    tempPath.lineTo(-8f * pulse, 0f)
+                    tempPath.lineTo(-14f * pulse, 15f * pulse)
+                    tempPath.close()
+                    canvas.drawPath(tempPath, scratchFillPaint)
+                    canvas.restore()
+                }
             }
         }
     }
@@ -4604,5 +4900,6 @@ class GameRenderer {
         private const val BOSS_KIND_ASHEN = 15
         private const val BOSS_KIND_ECLIPSE = 16
         private const val BOSS_KIND_SELENE = 17
+        private const val BOSS_KIND_STATUE = 18
     }
 }

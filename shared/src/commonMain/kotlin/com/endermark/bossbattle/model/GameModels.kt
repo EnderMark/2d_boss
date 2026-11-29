@@ -89,8 +89,14 @@ class MovingPlatform(
     val height: Float = 22f,
     var vx: Float,
     val minX: Float,
-    val maxX: Float
-)
+    val maxX: Float,
+    val isBreakable: Boolean = false,
+    var crumbleTimer: Float = 0f,
+    var respawnTimer: Float = 0f
+) {
+    val isBroken: Boolean
+        get() = respawnTimer > 0f
+}
 
 class LaserBeam(
     val isHorizontal: Boolean,
@@ -187,7 +193,8 @@ class Player(
     var speedBoostTimer: Float = 0f,
     var damageBoostTimer: Float = 0f,
     var specialCharge: Float = 0f,
-    var specialFlashTimer: Float = 0f
+    var specialFlashTimer: Float = 0f,
+    var statueAmmo: Int = 0
 ) {
     val isInvulnerable: Boolean
         get() = invulnerableTimer > 0f
@@ -310,7 +317,11 @@ class EngineInternalState(
     var eclipseAttackIndex: Int = 0,
     var sniperPerchIndex: Int = 0,
     var sniperHitsOnPerch: Int = 0,
-    var sniperAimAngle: Float = 3.1416f
+    var sniperAimAngle: Float = 3.1416f,
+    var statueRelicIndex: Int = 0,
+    var statueSafeX: Float = 1100f,
+    var statueSafeY: Float = 1320f,
+    var statueAttackIndex: Int = 0
 )
 
 class CrystalBarrier(
@@ -370,6 +381,8 @@ class GameState(
     var lolloSofaHit: Boolean = false,
     var lolloIngolfatoTimer: Float = 0f,
     var introDialogTimer: Float = 0f,
+    var cameraX: Float = 0f,
+    var cameraY: Float = 0f,
     val groundY: Float = 1260f,
     val internal: EngineInternalState = EngineInternalState(targetPlayerX = worldWidth / 2f)
 ) {

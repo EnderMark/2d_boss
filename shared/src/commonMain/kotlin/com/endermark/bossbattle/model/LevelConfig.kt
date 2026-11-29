@@ -21,7 +21,8 @@ enum class ArenaTheme {
     OMEGA_FINALE,
     DEEP_SPACE,
     HOLLOW_SANCTUM,
-    CRYSTAL_TERRACE
+    CRYSTAL_TERRACE,
+    ANCIENT_TEMPLE
 }
 
 class BossLevel(
@@ -51,6 +52,7 @@ class BossLevel(
     val enableStaggerBoss: Boolean = false,
     val enableEclipseBoss: Boolean = false,
     val enableGlassCannon: Boolean = false,
+    val enableGiantStatue: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -569,6 +571,27 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_28 = BossLevel(
+        id = 28,
+        title = "LIVELLO 28 • TEMPIO ANTICO",
+        bossName = "IL COLOSSO DI PIETRA",
+        subtitle = "Scrolling 2D • Salta tra piattaforme fisse, mobili e fragili, raccogli la Reliquia Solare per sparare al Colosso!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.ANCIENT_TEMPLE,
+        hasShield = false,
+        bossMaxHp = 260,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableLasers = true,
+        enableGiantStatue = true,
+        bossBaseSpeed = 120f,
+        bossAttackInterval = 1.90f,
+        bossEnragedAttackInterval = 1.45f,
+        bossProjectileSpeed = 420f,
+        bossEnragedProjectileSpeed = 520f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -596,7 +619,8 @@ object LevelCatalog {
         LEVEL_24,
         LEVEL_25,
         LEVEL_26,
-        LEVEL_27
+        LEVEL_27,
+        LEVEL_28
     )
 
     fun findById(id: Int): BossLevel {
