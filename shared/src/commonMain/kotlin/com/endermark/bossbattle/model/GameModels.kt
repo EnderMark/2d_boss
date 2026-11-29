@@ -230,7 +230,8 @@ class Boss(
     var facingDir: Int = -1,
     var vanishTimer: Float = 0f,
     var hitsSinceVanish: Int = 0,
-    var defeatTime: Float = 0f
+    var defeatTime: Float = 0f,
+    var staggerCounter: Int = 0
 ) {
     val hpRatio: Float
         get() = (hp.toFloat() / maxHp.toFloat()).coerceIn(0f, 1f)

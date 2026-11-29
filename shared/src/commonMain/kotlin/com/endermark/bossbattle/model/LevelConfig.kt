@@ -47,6 +47,7 @@ class BossLevel(
     val enablePistol: Boolean = false,
     val enableHollowKnight: Boolean = false,
     val enablePlayerSpecial: Boolean = false,
+    val enableStaggerBoss: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -505,6 +506,26 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_25 = BossLevel(
+        id = 25,
+        title = "LIVELLO 25 • FORGIA SPENTA",
+        bossName = "IL CUSTODE DI CENERE",
+        subtitle = "Stile Hollow Knight • Ritmo lento, boss corazzato: stunnalo per infliggere danno x2.5!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.HOLLOW_SANCTUM,
+        hasShield = false,
+        bossMaxHp = 460,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableStaggerBoss = true,
+        bossBaseSpeed = 120f,
+        bossAttackInterval = 2.25f,
+        bossEnragedAttackInterval = 1.75f,
+        bossProjectileSpeed = 350f,
+        bossEnragedProjectileSpeed = 430f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -529,7 +550,8 @@ object LevelCatalog {
         LEVEL_21,
         LEVEL_22,
         LEVEL_23,
-        LEVEL_24
+        LEVEL_24,
+        LEVEL_25
     )
 
     fun findById(id: Int): BossLevel {

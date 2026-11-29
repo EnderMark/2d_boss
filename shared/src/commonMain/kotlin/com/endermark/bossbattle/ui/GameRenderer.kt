@@ -555,7 +555,11 @@ class GameRenderer {
                 ArenaTheme.HANOI -> drawChanBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.HANOI_SPA -> drawCaramelBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.OMEGA_FINALE -> drawOmegaBoss(canvas, state.boss, state.elapsedTime)
-                ArenaTheme.HOLLOW_SANCTUM -> drawHollowKnightBoss(canvas, state)
+                ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
+                    drawAshenWardenBoss(canvas, state)
+                } else {
+                    drawHollowKnightBoss(canvas, state)
+                }
                 ArenaTheme.DEEP_SPACE -> {
                     when {
                         state.level.enablePlayerSpecial -> drawLeviathanBoss(canvas, state)
@@ -2875,7 +2879,7 @@ class GameRenderer {
         ArenaTheme.GOOGLE_ZURICH -> BOSS_KIND_MARCO
         ArenaTheme.HANOI_SPA -> BOSS_KIND_CARAMEL
         ArenaTheme.OMEGA_FINALE -> BOSS_KIND_OMEGA
-        ArenaTheme.HOLLOW_SANCTUM -> BOSS_KIND_HOLLOW
+        ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) BOSS_KIND_ASHEN else BOSS_KIND_HOLLOW
         ArenaTheme.DEEP_SPACE -> when {
             state.level.enablePlayerSpecial -> BOSS_KIND_LEVIATHAN
             state.level.enableTechLeadLollo -> BOSS_KIND_TECH_LEAD
@@ -3098,6 +3102,18 @@ class GameRenderer {
                     val a = t * 8f + i * 1.57f
                     scratchFillPaint.color = 0xFFFF9100.toInt()
                     canvas.drawCircle(x + cos(a) * r * 1.15f, y + sin(a) * r * 0.75f, 10f, scratchFillPaint)
+                }
+            }
+            BOSS_KIND_ASHEN -> {
+                // Glowing ember cracks across heavy plate + rising ash sparks
+                scratchStrokePaint.color = 0xFFFFAB00.toInt()
+                scratchStrokePaint.strokeWidth = 4.5f
+                canvas.drawLine(x - 28f, y - r * 0.35f, x + 6f, y + r * 0.12f, scratchStrokePaint)
+                canvas.drawLine(x + 6f, y + r * 0.12f, x + 32f, y - r * 0.15f, scratchStrokePaint)
+                for (i in 0..4) {
+                    val p = (t * 1.8f + i * 0.2f) % 1f
+                    scratchFillPaint.color = Color.argb(((1f - p) * 210).toInt(), 255, 145, 0)
+                    canvas.drawCircle(x + (i - 2) * 26f, y + r * 0.1f - p * 110f, 8f * (1f - p * 0.4f), scratchFillPaint)
                 }
             }
         }
@@ -3428,6 +3444,30 @@ class GameRenderer {
                 }
                 drawCenteredBadge(canvas, "SUPERNOVA COLLASSATA!", x, y - r - 24f, 0xFFFFD54F.toInt())
             }
+            BOSS_KIND_ASHEN -> {
+                // Heavy armor plates collapse on the floor, helmet rolls aside, ember flame fades into ash
+                scratchFillPaint.color = 0xFFCFD8DC.toInt()
+                tempRect.set(x - 66f, state.groundY - 40f, x + 42f, state.groundY - 4f)
+                canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
+                canvas.drawRoundRect(tempRect, 10f, 10f, bossOutlinePaint)
+                // Rolling helmet
+                canvas.save()
+                canvas.translate(x + 48f + p * 85f, state.groundY - 28f)
+                canvas.rotate(p * 210f)
+                scratchFillPaint.color = 0xFFECEFF1.toInt()
+                canvas.drawCircle(0f, 0f, 28f, scratchFillPaint)
+                canvas.drawCircle(0f, 0f, 28f, bossOutlinePaint)
+                canvas.restore()
+                // Fading ember wisps rising from the empty armor
+                val alpha = ((1f - (dt / 2.6f).coerceIn(0f, 0.78f)) * 220).toInt()
+                for (i in 0..5) {
+                    val ax = x + sin(dt * 3f + i * 1.2f) * (35f + p * 50f)
+                    val ay = state.groundY - 30f - ((dt * 75f + i * 40f) % 210f)
+                    scratchFillPaint.color = Color.argb(alpha, 255, 171, 64)
+                    canvas.drawCircle(ax, ay, 7f, scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "...CENERE ALLA CENERE...", x, y - r * 0.8f, 0xFFFFCC80.toInt())
+            }
         }
     }
 
@@ -3670,6 +3710,7 @@ class GameRenderer {
     }
 
     private fun drawIntroDialog(canvas: Canvas, state: GameState) {
+        val isAshen = state.level.enableStaggerBoss
         val total = 4.8f
         val elapsed = (total - state.introDialogTimer).coerceIn(0f, total)
         val page = when {
@@ -3677,16 +3718,34 @@ class GameRenderer {
             elapsed < 3.2f -> 1
             else -> 2
         }
-        val line1 = when (page) {
-            0 -> "\"Nessuna voce per gridare..."
-            1 -> "\"Solleva il tuo aculeo,"
-            else -> "\"Mostrami se la tua volontà"
+        val line1 = if (isAshen) {
+            when (page) {
+                0 -> "\"La forgia si è spenta..."
+                1 -> "\"Colpisci la mia corazza:"
+                else -> "\"Spezza il mio equilibrio"
+            }
+        } else {
+            when (page) {
+                0 -> "\"Nessuna voce per gridare..."
+                1 -> "\"Solleva il tuo aculeo,"
+                else -> "\"Mostrami se la tua volontà"
+            }
         }
-        val line2 = when (page) {
-            0 -> "nessuna mente da spezzare.\""
-            1 -> "piccolo viandante.\""
-            else -> "regge l'oscurità del Vuoto!\""
+        val line2 = if (isAshen) {
+            when (page) {
+                0 -> "ma il mio martello veglia.\""
+                1 -> "stunnami, se ne sei capace!\""
+                else -> "o cadi sotto la cenere!\""
+            }
+        } else {
+            when (page) {
+                0 -> "nessuna mente da spezzare.\""
+                1 -> "piccolo viandante.\""
+                else -> "regge l'oscurità del Vuoto!\""
+            }
         }
+        val accent = if (isAshen) 0xFFFFAB40.toInt() else 0xFF80DEEA.toInt()
+        val speaker = if (isAshen) "IL CUSTODE DI CENERE" else "IL CAVALIERE VUOTO"
 
         // Subtle focus scrim so the dialog pops cleanly without hiding the arena
         scratchFillPaint.color = Color.argb(95, 4, 6, 16)
@@ -3701,24 +3760,23 @@ class GameRenderer {
         scratchFillPaint.color = Color.argb(238, 12, 16, 32)
         tempRect.set(boxLeft, boxTop, boxRight, boxBottom)
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchFillPaint)
-        scratchStrokePaint.color = 0xFFE0F7FA.toInt()
+        scratchStrokePaint.color = if (isAshen) 0xFFFFE0B2.toInt() else 0xFFE0F7FA.toInt()
         scratchStrokePaint.strokeWidth = 4f
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchStrokePaint)
-        scratchStrokePaint.color = Color.argb(90, 128, 222, 234)
+        scratchStrokePaint.color = Color.argb(90, if (isAshen) 255 else 128, if (isAshen) 171 else 222, if (isAshen) 64 else 234)
         scratchStrokePaint.strokeWidth = 2f
         tempRect.set(boxLeft + 10f, boxTop + 10f, boxRight - 10f, boxBottom - 10f)
         canvas.drawRoundRect(tempRect, 16f, 16f, scratchStrokePaint)
 
-        // Left portrait medallion with miniature Hollow Knight horned mask
+        // Left portrait medallion with miniature horned mask
         val px = boxLeft + 88f
         val py = (boxTop + boxBottom) * 0.5f - 6f
         scratchFillPaint.color = 0xFF1A223B.toInt()
         canvas.drawCircle(px, py, 56f, scratchFillPaint)
-        scratchStrokePaint.color = 0xFF80DEEA.toInt()
+        scratchStrokePaint.color = accent
         scratchStrokePaint.strokeWidth = 3f
         canvas.drawCircle(px, py, 56f, scratchStrokePaint)
-        // Mini white horns + mask
-        scratchFillPaint.color = 0xFFF5F7FA.toInt()
+        scratchFillPaint.color = if (isAshen) 0xFFE0E0E0.toInt() else 0xFFF5F7FA.toInt()
         for (side in -1..1 step 2) {
             tempPath.reset()
             tempPath.moveTo(px + side * 12f, py - 10f)
@@ -3729,13 +3787,13 @@ class GameRenderer {
         }
         tempRect.set(px - 24f, py - 16f, px + 24f, py + 24f)
         canvas.drawOval(tempRect, scratchFillPaint)
-        scratchFillPaint.color = 0xFF0A0D16.toInt()
+        scratchFillPaint.color = if (isAshen) 0xFFFF6D00.toInt() else 0xFF0A0D16.toInt()
         canvas.drawCircle(px - 9f, py + 4f, 6f, scratchFillPaint)
         canvas.drawCircle(px + 9f, py + 4f, 6f, scratchFillPaint)
 
         // Speaker name + 2-line clean dialogue text
         val textCenterX = (boxLeft + 160f + boxRight - 24f) * 0.5f
-        drawCenteredBadge(canvas, "IL CAVALIERE VUOTO", textCenterX, boxTop + 52f, 0xFF80DEEA.toInt())
+        drawCenteredBadge(canvas, speaker, textCenterX, boxTop + 52f, accent)
         canvas.drawText(line1, textCenterX, boxTop + 108f, subtitlePaint)
         canvas.drawText(line2, textCenterX, boxTop + 148f, subtitlePaint)
 
@@ -3840,6 +3898,220 @@ class GameRenderer {
         phaseBadgePaint.textAlign = Paint.Align.LEFT
     }
 
+    private fun drawAshenWardenBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val dir = boss.facingDir.toFloat()
+        val t = state.elapsedTime
+        val isHit = boss.hitFlashTimer > 0f
+        val isStunned = boss.isStunned
+        val amber = 0xFFFFAB40.toInt()
+
+        // --- PURE VISUAL TELEGRAPHING (NO TEXT) ---
+        if (!isStunned) {
+            when (boss.action) {
+                BossAction.TELEGRAPH_SHOCKWAVE -> {
+                    val pulse = 0.5f + 0.5f * sin(t * 28f)
+                    scratchStrokePaint.color = Color.argb((150 + pulse * 105).toInt(), 255, 171, 64)
+                    scratchStrokePaint.strokeWidth = 7f + pulse * 4f
+                    tempRect.set(x - r * 1.15f, y - r * 1.45f, x + r * 1.15f, y + r * 0.45f)
+                    canvas.drawArc(tempRect, 200f, 140f, false, scratchStrokePaint)
+                    // Ground shock target ring
+                    tempRect.set(x + dir * 56f - 54f, state.groundY - 16f, x + dir * 56f + 54f, state.groundY + 8f)
+                    canvas.drawOval(tempRect, scratchStrokePaint)
+                }
+                BossAction.TELEGRAPH_CHARGE -> {
+                    val pulse = 0.5f + 0.5f * sin(t * 32f)
+                    scratchStrokePaint.color = Color.argb((150 + pulse * 105).toInt(), 255, 171, 64)
+                    scratchStrokePaint.strokeWidth = 8f + pulse * 4f
+                    val endX = if (dir > 0f) state.worldWidth - 60f else 60f
+                    canvas.drawLine(x + dir * r * 0.6f, y, endX, y, scratchStrokePaint)
+                    for (i in 1..3) {
+                        val ax = x + dir * (r * 0.95f + i * 95f)
+                        if (ax > 70f && ax < state.worldWidth - 70f) {
+                            canvas.drawLine(ax - dir * 18f, y - 16f, ax, y, scratchStrokePaint)
+                            canvas.drawLine(ax - dir * 18f, y + 16f, ax, y, scratchStrokePaint)
+                        }
+                    }
+                }
+                BossAction.TELEGRAPH_DIVE -> {
+                    val pulse = 0.5f + 0.5f * sin(t * 28f)
+                    scratchFillPaint.color = Color.argb((45 + pulse * 55).toInt(), 255, 171, 64)
+                    tempRect.set(x - 48f, y + r * 0.4f, x + 48f, state.groundY)
+                    canvas.drawRect(tempRect, scratchFillPaint)
+                    scratchStrokePaint.color = amber
+                    scratchStrokePaint.strokeWidth = 5f
+                    canvas.drawLine(x, y + r * 0.4f, x, state.groundY, scratchStrokePaint)
+                    tempRect.set(x - 68f - pulse * 14f, state.groundY - 16f, x + 68f + pulse * 14f, state.groundY + 10f)
+                    canvas.drawOval(tempRect, scratchStrokePaint)
+                }
+                BossAction.TELEGRAPH_VOLLEY -> {
+                    val pulse = 0.5f + 0.5f * sin(t * 26f)
+                    scratchStrokePaint.color = amber
+                    scratchStrokePaint.strokeWidth = 6f
+                    canvas.drawCircle(x, y - r * 0.2f, r * (1.18f + pulse * 0.18f), scratchStrokePaint)
+                    scratchStrokePaint.strokeWidth = 3f
+                    canvas.drawCircle(x, y - r * 0.2f, r * (0.90f + (1f - pulse) * 0.14f), scratchStrokePaint)
+                }
+                else -> Unit
+            }
+        }
+
+        // Kneeling pose when stunned, heavy crouch during windup
+        val offsetY = when {
+            isStunned -> 24f
+            state.isIntroDialogActive -> 8f
+            boss.action == BossAction.TELEGRAPH_CHARGE -> 14f
+            else -> sin(t * 3.5f) * 4f
+        }
+        val cy = y + offsetY
+
+        // Visible cyan armor barrier when Phase 2/3 armor is active
+        if (boss.hasArmor) {
+            val armorPulse = 1.32f + 0.05f * sin(t * 9f)
+            scratchStrokePaint.color = Color.argb(210, 38, 198, 218)
+            scratchStrokePaint.strokeWidth = 11f
+            canvas.drawCircle(x, cy, r * armorPulse, scratchStrokePaint)
+            canvas.drawCircle(x, cy, r * (armorPulse - 0.12f), shieldAuraPaint)
+        }
+
+        // Golden vulnerability ring + orbiting stars when STUNNED (2.5x damage!)
+        if (isStunned) {
+            val pulse = 0.5f + 0.5f * sin(t * 14f)
+            scratchStrokePaint.color = Color.argb((170 + pulse * 85).toInt(), 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 8f
+            canvas.drawCircle(x, cy, r * (1.24f + pulse * 0.06f), scratchStrokePaint)
+            for (i in 0..3) {
+                val a = t * 5.5f + i * 1.57f
+                canvas.drawCircle(x + cos(a) * (r * 0.65f), cy - r * 0.98f + sin(a) * 14f, 9f, hanoiLanternGoldPaint)
+            }
+        }
+
+        // 1. Broad tattered crimson-ash mantle with silver edge
+        val wave = sin(t * 8f) * 10f
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFF4E2A2A.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - r * 0.68f, cy - r * 0.24f)
+        tempPath.lineTo(x + r * 0.68f, cy - r * 0.24f)
+        tempPath.lineTo(x + r * 0.96f - dir * 10f + wave * 0.35f, cy + r * 0.90f)
+        tempPath.lineTo(x + r * 0.28f, cy + r * 0.78f)
+        tempPath.lineTo(x - r * 0.28f, cy + r * 0.92f)
+        tempPath.lineTo(x - r * 0.96f - dir * 10f - wave * 0.35f, cy + r * 0.86f)
+        tempPath.close()
+        canvas.drawPath(tempPath, bossArmorPaint)
+        scratchStrokePaint.color = 0xFFB0BEC5.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // 2. Heavy armored legs
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFF78909C.toInt()
+        tempRect.set(x - r * 0.42f, cy + r * 0.45f, x - r * 0.12f, cy + r * 0.96f)
+        canvas.drawRoundRect(tempRect, 10f, 10f, bossArmorPaint)
+        canvas.drawRoundRect(tempRect, 10f, 10f, bossOutlinePaint)
+        tempRect.set(x + r * 0.12f, cy + r * 0.45f, x + r * 0.42f, cy + r * 0.96f)
+        canvas.drawRoundRect(tempRect, 10f, 10f, bossArmorPaint)
+        canvas.drawRoundRect(tempRect, 10f, 10f, bossOutlinePaint)
+
+        // 3. Bulky False-Knight / Ashen pale-steel carapace torso
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFFCFD8DC.toInt()
+        tempRect.set(x - r * 0.66f, cy - r * 0.22f, x + r * 0.66f, cy + r * 0.62f)
+        canvas.drawRoundRect(tempRect, 26f, 26f, bossArmorPaint)
+        canvas.drawRoundRect(tempRect, 26f, 26f, bossOutlinePaint)
+
+        // Glowing ember furnace grill in chest
+        scratchFillPaint.color = if (isStunned) 0xFFFFD54F.toInt() else 0xFFFF6D00.toInt()
+        canvas.drawCircle(x, cy + r * 0.16f, r * 0.22f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFF37474F.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawLine(x - r * 0.22f, cy + r * 0.16f, x + r * 0.22f, cy + r * 0.16f, scratchStrokePaint)
+        canvas.drawLine(x, cy - r * 0.06f, x, cy + r * 0.38f, scratchStrokePaint)
+
+        // 4. Massive curved shoulder pauldrons
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFFECEFF1.toInt()
+        for (side in -1..1 step 2) {
+            tempRect.set(
+                x + side * r * 0.36f - r * 0.32f,
+                cy - r * 0.32f,
+                x + side * r * 0.36f + r * 0.32f,
+                cy + r * 0.20f
+            )
+            canvas.drawOval(tempRect, bossArmorPaint)
+            canvas.drawOval(tempRect, bossOutlinePaint)
+        }
+
+        // 5. Broad horned ash-white knight helmet
+        bossArmorPaint.color = if (isHit) Color.WHITE else 0xFFF5F7FA.toInt()
+        for (side in -1..1 step 2) {
+            tempPath.reset()
+            tempPath.moveTo(x + side * r * 0.28f, cy - r * 0.56f)
+            tempPath.lineTo(x + side * r * 0.68f, cy - r * 1.08f)
+            tempPath.lineTo(x + side * r * 0.20f, cy - r * 0.86f)
+            tempPath.close()
+            canvas.drawPath(tempPath, bossArmorPaint)
+            canvas.drawPath(tempPath, bossOutlinePaint)
+        }
+        tempRect.set(x - r * 0.52f, cy - r * 0.80f, x + r * 0.52f, cy - r * 0.12f)
+        canvas.drawRoundRect(tempRect, 24f, 24f, bossArmorPaint)
+        canvas.drawRoundRect(tempRect, 24f, 24f, bossOutlinePaint)
+
+        // Helmet visor slit + glowing eyes (or X-eyes when stunned!)
+        if (isStunned) {
+            drawXEyes(canvas, x, cy - r * 0.44f, r * 0.20f, 8f)
+        } else {
+            scratchFillPaint.color = 0xFF1A1E2E.toInt()
+            tempRect.set(x - r * 0.34f, cy - r * 0.54f, x + r * 0.34f, cy - r * 0.34f)
+            canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+            scratchFillPaint.color = if (boss.phase >= 3) 0xFFFF3D00.toInt() else 0xFFFFAB40.toInt()
+            canvas.drawCircle(x - r * 0.16f, cy - r * 0.44f, 8f, scratchFillPaint)
+            canvas.drawCircle(x + r * 0.16f, cy - r * 0.44f, 8f, scratchFillPaint)
+        }
+
+        // 6. Huge heavy iron mace (raised overhead during slam/volley, dropped when stunned!)
+        val maceX = when {
+            isStunned -> x + dir * r * 0.95f
+            boss.action == BossAction.TELEGRAPH_SHOCKWAVE || boss.action == BossAction.TELEGRAPH_VOLLEY -> x - dir * 14f
+            else -> x + dir * r * 1.18f
+        }
+        val maceY = when {
+            isStunned -> state.groundY - 22f
+            boss.action == BossAction.TELEGRAPH_SHOCKWAVE || boss.action == BossAction.TELEGRAPH_VOLLEY -> cy - r * 1.32f
+            else -> cy + r * 0.18f
+        }
+        scratchStrokePaint.color = 0xFF90A4AE.toInt()
+        scratchStrokePaint.strokeWidth = 10f
+        canvas.drawLine(x + dir * 24f, cy + r * 0.12f, maceX, maceY, scratchStrokePaint)
+        bossArmorPaint.color = if (boss.action != BossAction.PATROL && !isStunned) amber else 0xFF546E7A.toInt()
+        canvas.drawCircle(maceX, maceY, 28f, bossArmorPaint)
+        canvas.drawCircle(maceX, maceY, 28f, bossOutlinePaint)
+
+        // 7. 6-pip Stagger Gauge under boss HP bar (or pulsing gold STUNNATO x2.5 banner!)
+        val pipStartX = 52f
+        val pipY = 152f
+        for (i in 0 until 6) {
+            val filled = isStunned || i < boss.staggerCounter
+            scratchFillPaint.color = when {
+                isStunned -> 0xFFFFD54F.toInt()
+                filled -> 0xFFFFAB40.toInt()
+                else -> 0xFF263238.toInt()
+            }
+            tempRect.set(pipStartX + i * 32f, pipY - 8f, pipStartX + i * 32f + 24f, pipY + 8f)
+            canvas.drawRoundRect(tempRect, 4f, 4f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFFE0B2.toInt()
+            scratchStrokePaint.strokeWidth = 2f
+            canvas.drawRoundRect(tempRect, 4f, 4f, scratchStrokePaint)
+        }
+        val statusLabel = if (isStunned) {
+            "STUNNATO! • DANNO CRITICO x2.5!"
+        } else {
+            "FASE ${boss.phase}/3 • EQUILIBRIO ${boss.staggerCounter}/6"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
     companion object {
         private const val BOSS_KIND_SHADOW = 0
         private const val BOSS_KIND_IRON = 1
@@ -3856,5 +4128,6 @@ class GameRenderer {
         private const val BOSS_KIND_TECH_LEAD = 12
         private const val BOSS_KIND_HOLLOW = 13
         private const val BOSS_KIND_LEVIATHAN = 14
+        private const val BOSS_KIND_ASHEN = 15
     }
 }

@@ -344,5 +344,25 @@ class DifferentialGoldenTest {
         assertEquals("Special charge should reset to 0", 0f, sn.state.player.specialCharge, 0.001f)
         assertTrue("Nearby enemy projectile should be cleared", sn.state.projectiles.none { !it.fromPlayer })
         assertEquals("Nova-Burst should fire 12 player bolts", 12, sn.state.projectiles.count { it.fromPlayer })
+
+        // Level 25: Ashen Warden staggers into STUN after 6 melee hits and takes 2.5x damage while stunned
+        val aw = BossBattleEngine(level = LevelCatalog.LEVEL_25)
+        aw.handleTapOrRestart()
+        aw.state.introDialogTimer = 0f
+        aw.state.player.x = aw.state.boss.x - 95f
+        aw.state.player.facingDir = 1
+        for (hit in 1..BossBattleEngine.STAGGER_HITS_THRESHOLD) {
+            aw.state.player.meleeCooldown = 0f
+            aw.triggerMeleeAttack()
+            aw.update(0.05f)
+            aw.state.player.meleeTimer = 0f
+        }
+        assertTrue("Ashen Warden should be stunned after 6 hits", aw.state.boss.isStunned)
+        val hpBeforeCrit = aw.state.boss.hp
+        aw.state.player.meleeCooldown = 0f
+        aw.triggerMeleeAttack()
+        aw.update(0.05f)
+        val critDamage = hpBeforeCrit - aw.state.boss.hp
+        assertTrue("Stunned Ashen Warden should take 2.5x critical melee damage (>= 25), got $critDamage", critDamage >= 25)
     }
 }

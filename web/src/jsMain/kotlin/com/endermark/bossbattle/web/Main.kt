@@ -173,6 +173,7 @@ private fun initApp() {
         val badge = when {
             level.enablePlayerSpecial -> "SPAZIO + NOVA"
             level.mode == BattleMode.FREE_FLIGHT_SHOOTER -> "SPAZIO 360°"
+            level.enableStaggerBoss -> "HOLLOW • STAGGER"
             level.enableHollowKnight -> "HOLLOW KNIGHT"
             level.enablePistol -> "PLATFORM PISTOLA"
             level.mode == BattleMode.MELEE_PLATFORMER -> "PLATFORM"
