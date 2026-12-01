@@ -38,7 +38,9 @@ enum class ProjectileKind {
     TV,
     FART_CLOUD,
     REFLECTABLE_ORB,
-    LUNAR_BOMB
+    LUNAR_BOMB,
+    FORGE_HAMMER,
+    MAGMA_SLAG
 }
 
 enum class WeaponType(val displayName: String) {
@@ -347,7 +349,29 @@ class EngineInternalState(
     var statueRelicIndex: Int = 0,
     var statueSafeX: Float = 1100f,
     var statueSafeY: Float = 1320f,
-    var statueAttackIndex: Int = 0
+    var statueAttackIndex: Int = 0,
+    var forgeLavaTelegraph: Float = 0f,
+    var forgeLavaActive: Float = 0f,
+    var forgeAttackIndex: Int = 0,
+    var forgeHammerStuckTimer: Float = 0f,
+    var forgeArmorActive: Boolean = false,
+    var forgeValvesRemaining: Int = 0,
+    var forgeLeapTimer: Float = 0f,
+    var forgeLeapStartX: Float = 500f,
+    var forgeLeapStartY: Float = 1100f,
+    var forgeLeapEndX: Float = 500f,
+    var forgeLeapEndY: Float = 1100f,
+    var forgeCometTimer: Float = 0f,
+    var forgeCometVx: Float = 0f,
+    var forgeCometVy: Float = 0f,
+    var forgeHurtTimer: Float = 0f,
+    var forgeTransitionTimer: Float = 0f,
+    var forgeOverheatTimer: Float = 0f,
+    var forgeTargetRingX: Float = 500f,
+    var forgeTargetRingTimer: Float = 0f,
+    var forgePerchIndex: Int = 0,
+    var forgeHitsWhileStunned: Int = 0,
+    var forgeLavaCycleTimer: Float = 4.2f
 )
 
 class CrystalBarrier(

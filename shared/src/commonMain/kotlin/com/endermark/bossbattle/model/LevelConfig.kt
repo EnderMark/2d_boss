@@ -22,7 +22,8 @@ enum class ArenaTheme {
     DEEP_SPACE,
     HOLLOW_SANCTUM,
     CRYSTAL_TERRACE,
-    ANCIENT_TEMPLE
+    ANCIENT_TEMPLE,
+    VOLCANIC_FORGE
 }
 
 class BossLevel(
@@ -54,6 +55,7 @@ class BossLevel(
     val enableGlassCannon: Boolean = false,
     val enableGiantStatue: Boolean = false,
     val startInFinalPhase: Boolean = false,
+    val enableForgeMaster: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -614,6 +616,27 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_30 = BossLevel(
+        id = 30,
+        title = "LIVELLO 30 • FORGIA VULCANICA",
+        bossName = "EFESTO",
+        subtitle = "4 Fasi • Colate di magma, valvole di raffreddamento, comete di fuoco e duello coi martelli!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.VOLCANIC_FORGE,
+        hasShield = false,
+        bossMaxHp = 400,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableLasers = true,
+        enableForgeMaster = true,
+        bossBaseSpeed = 215f,
+        bossAttackInterval = 1.35f,
+        bossEnragedAttackInterval = 0.95f,
+        bossProjectileSpeed = 520f,
+        bossEnragedProjectileSpeed = 640f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -643,7 +666,8 @@ object LevelCatalog {
         LEVEL_26,
         LEVEL_27,
         LEVEL_28,
-        LEVEL_29
+        LEVEL_29,
+        LEVEL_30
     )
 
     fun findById(id: Int): BossLevel {

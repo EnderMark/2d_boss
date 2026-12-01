@@ -19,8 +19,8 @@ import org.junit.Test
 class BossBattleEngineTest {
 
     @Test
-    fun levelCatalogContainsAllTwentyNineLevels() {
-        assertEquals(29, LevelCatalog.levels.size)
+    fun levelCatalogContainsAllThirtyLevels() {
+        assertEquals(30, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -920,5 +920,77 @@ class BossBattleEngineTest {
         engine.update(0.016f)
         assertEquals(3, lollo.phase)
         assertEquals(3, ivanone.phase)
+    }
+
+    @Test
+    fun efestoLevel30FourPhasesAndMechanicsWork() {
+        val engine = BossBattleEngine(level = LevelCatalog.LEVEL_30)
+        engine.startGame()
+        // Skip intro dialog
+        engine.state.introDialogTimer = 0f
+
+        assertEquals(1, engine.state.boss.phase)
+        assertEquals(400, engine.state.boss.maxHp)
+        assertEquals(3, engine.state.platforms.size)
+
+        // Zero contact damage when touching Efesto
+        engine.state.player.x = engine.state.boss.x
+        engine.state.player.y = engine.state.boss.y
+        val hpBefore = engine.state.player.hp
+        engine.update(0.016f)
+        assertEquals(hpBefore, engine.state.player.hp)
+
+        // Push to Phase 2 (<= 75% HP): Magma Tide + Magma Armor + 2 Cyan Cooling Valves!
+        engine.state.boss.hp = 301
+        engine.state.player.x = engine.state.boss.x - 50f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.facingDir = 1
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(2, engine.state.boss.phase)
+        assertTrue(engine.state.internal.forgeArmorActive)
+        assertEquals(2, engine.state.internal.forgeValvesRemaining)
+        assertTrue(engine.state.internal.forgeLavaActive > 0f)
+        assertEquals(5, engine.state.platforms.size)
+
+        // Slash both Cooling Valves -> shatters Magma Armor and stuns Efesto!
+        engine.state.internal.forgeTransitionTimer = 0f
+        for (valve in engine.state.barriers.toList()) {
+            engine.state.player.x = valve.x - 36f
+            engine.state.player.y = valve.y
+            engine.state.player.facingDir = 1
+            engine.state.player.meleeCooldown = 0f
+            engine.state.player.meleeTimer = 0f
+            engine.triggerMeleeAttack()
+            engine.update(0.016f)
+        }
+        assertFalse(engine.state.internal.forgeArmorActive)
+        assertTrue(engine.state.boss.isStunned)
+
+        // Push to Phase 3 (<= 50% HP): 5 multi-tier bridges, magma recedes!
+        engine.state.boss.hp = 201
+        engine.state.player.x = engine.state.boss.x - 40f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.facingDir = 1
+        engine.state.player.meleeCooldown = 0f
+        engine.state.player.meleeTimer = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(3, engine.state.boss.phase)
+        assertEquals(0f, engine.state.internal.forgeLavaActive)
+        assertEquals(5, engine.state.platforms.size)
+
+        // Push to Phase 4 (<= 25% HP): 2 tactical side platforms!
+        engine.state.internal.forgeTransitionTimer = 0f
+        engine.state.boss.hp = 101
+        engine.state.player.x = engine.state.boss.x - 40f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.facingDir = 1
+        engine.state.player.meleeCooldown = 0f
+        engine.state.player.meleeTimer = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(4, engine.state.boss.phase)
+        assertEquals(2, engine.state.platforms.size)
     }
 }

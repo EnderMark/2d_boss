@@ -313,7 +313,7 @@ class BossBattleEngine(
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
-        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon)) 4.8f else 0f
+        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster)) 4.8f else 0f
         state.cameraX = 0f
         state.cameraY = 0f
         pendingSoundEvents.clear()
@@ -356,6 +356,21 @@ class BossBattleEngine(
         state.internal.statueSafeX = 1100f
         state.internal.statueSafeY = 1620f
         state.internal.statueAttackIndex = 0
+        state.internal.forgeLavaTelegraph = 0f
+        state.internal.forgeLavaActive = 0f
+        state.internal.forgeAttackIndex = 0
+        state.internal.forgeHammerStuckTimer = 0f
+        state.internal.forgeArmorActive = false
+        state.internal.forgeValvesRemaining = 0
+        state.internal.forgeLeapTimer = 0f
+        state.internal.forgeCometTimer = 0f
+        state.internal.forgeHurtTimer = 0f
+        state.internal.forgeTransitionTimer = 0f
+        state.internal.forgeOverheatTimer = 0f
+        state.internal.forgeTargetRingTimer = 0f
+        state.internal.forgePerchIndex = 0
+        state.internal.forgeHitsWhileStunned = 0
+        state.internal.forgeLavaCycleTimer = 4.2f
         state.player.specialCharge = if (level.enablePlayerSpecial) 0.5f else 0f
         state.player.specialFlashTimer = 0f
         state.player.statueAmmo = 0
@@ -427,6 +442,9 @@ class BossBattleEngine(
                 } else {
                     enterSelenePhase1(0)
                 }
+            }
+            if (level.enableForgeMaster) {
+                enterForgePhase1()
             }
             if (level.enableGiantStatue) {
                 state.cameraX = (state.player.x - state.worldWidth * 0.5f).coerceIn(0f, STATUE_WORLD_WIDTH - state.worldWidth)
@@ -1381,8 +1399,8 @@ class BossBattleEngine(
         val maxWorldX = if (level.enableGiantStatue) STATUE_WORLD_WIDTH else state.worldWidth
         player.x = player.x.coerceIn(margin, maxWorldX - margin)
 
-        // Strictly impassable collision against active CrystalBarriers (cannot walk through OR over them!)
-        if (state.barriers.isNotEmpty()) {
+        // Strictly impassable collision against active CrystalBarriers (skip for Efesto Cooling Valves!)
+        if (state.barriers.isNotEmpty() && !level.enableForgeMaster) {
             for (b in state.barriers) {
                 if (b.isDestroyed) continue
                 val halfW = b.width * 0.5f + player.radius * 0.85f
@@ -1440,10 +1458,25 @@ class BossBattleEngine(
             } else {
                 val floorY = state.groundY - player.radius
                 if (player.y >= floorY) {
-                    player.y = floorY
-                    player.vy = 0f
-                    player.onGround = true
-                    player.jumpsRemaining = Player.MAX_JUMPS
+                    if (level.enableForgeMaster && state.internal.forgeLavaActive > 0f) {
+                        // Touching active magma bounces player high back into the air with full jumps!
+                        player.y = floorY - 6f
+                        player.vy = -860f
+                        player.onGround = false
+                        player.jumpsRemaining = Player.MAX_JUMPS
+                        spawnHitParticles(player.x, state.groundY, 0xFFFF6D00.toInt(), 16)
+                        if (!player.isInvulnerable) {
+                            applyDamageToPlayer(1)
+                            if (state.status == GameStatus.PLAYING) {
+                                player.invulnerableTimer = max(player.invulnerableTimer, 1.35f)
+                            }
+                        }
+                    } else {
+                        player.y = floorY
+                        player.vy = 0f
+                        player.onGround = true
+                        player.jumpsRemaining = Player.MAX_JUMPS
+                    }
                 } else {
                     player.onGround = false
                 }
@@ -1807,6 +1840,10 @@ class BossBattleEngine(
             updateGlassCannonBoss(dt)
             return
         }
+        if (level.enableForgeMaster) {
+            updateForgeMasterBoss(dt)
+            return
+        }
         if (level.enableGiantStatue) {
             updateGiantStatueBoss(dt)
             return
@@ -2013,9 +2050,23 @@ class BossBattleEngine(
             val projectile = iterator.next()
             if (projectile.kind == ProjectileKind.LUNAR_BOMB) {
                 projectile.vy += 880f * dt
+            } else if (projectile.kind == ProjectileKind.MAGMA_SLAG) {
+                projectile.vy += 760f * dt
+            } else if (projectile.kind == ProjectileKind.FORGE_HAMMER) {
+                val dxBack = state.boss.x - projectile.x
+                projectile.vx += dxBack * 1.35f * dt
+                projectile.vy += (state.boss.y - projectile.y) * 0.35f * dt
             }
             projectile.x += projectile.vx * dt
             projectile.y += projectile.vy * dt
+
+            if (projectile.kind == ProjectileKind.MAGMA_SLAG && projectile.y >= state.groundY - projectile.radius) {
+                if (projectile.vy > 180f) {
+                    projectile.y = state.groundY - projectile.radius
+                    projectile.vy = -projectile.vy * 0.68f
+                    spawnHitParticles(projectile.x, state.groundY, color = 0xFFFF6D00.toInt(), count = 8)
+                }
+            }
 
             if (projectile.kind == ProjectileKind.LUNAR_BOMB) {
                 val detonateY = if (level.enableGlassCannon && state.boss.phase == 3) {
@@ -2079,8 +2130,8 @@ class BossBattleEngine(
                 }
                 val strikeX = player.x + player.facingDir * reach
                 val strikeY = player.y
-                if (level.enableGlassCannon) {
-                    // Melee swing ONLY reflects special glowing REFLECTABLE_ORB shots back at Selene!
+                if (level.enableGlassCannon || level.enableForgeMaster) {
+                    // Melee swing reflects special glowing REFLECTABLE_ORB shots back at the boss!
                     for (pr in state.projectiles) {
                         if (pr.fromPlayer || pr.kind != ProjectileKind.REFLECTABLE_ORB) continue
                         if (circlesCollide(strikeX, strikeY, hitRadius + 28f, pr.x, pr.y, pr.radius + 12f)) {
@@ -2108,6 +2159,8 @@ class BossBattleEngine(
                             spawnHitParticles(barrier.x, barrier.y, color = COLOR_ARMOR_SPARK, count = 18)
                             if (level.enableGlassCannon && boss.phase == 1 && state.internal.sniperExposedTimer <= 0f) {
                                 state.internal.sniperExposedTimer = 2.6f
+                            } else if (level.enableForgeMaster) {
+                                handleForgeValveDestroyed(barrier.x, barrier.y)
                             }
                         } else {
                             emitSound(GameSoundEvent.SHIELD_BLOCK)
@@ -2133,8 +2186,8 @@ class BossBattleEngine(
                 }
             }
 
-            // Boss body contact vs Player (skip if boss is stunned or Selene!)
-            if (!level.enableGlassCannon && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
+            // Boss body contact vs Player (skip if boss is stunned, Selene, or Efesto!)
+            if (!level.enableGlassCannon && !level.enableForgeMaster && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
                     player.x, player.y, player.radius * 0.9f,
                     boss.x, boss.y, boss.radius * 0.85f
                 )
@@ -2320,6 +2373,11 @@ class BossBattleEngine(
                         }
                     } else if (level.enableGlassCannon) {
                         handleSeleneReflectedHit(projectile.x, projectile.y)
+                        if (state.status != GameStatus.PLAYING) {
+                            return
+                        }
+                    } else if (level.enableForgeMaster) {
+                        handleForgeReflectedHit(projectile.x, projectile.y)
                         if (state.status != GameStatus.PLAYING) {
                             return
                         }
@@ -4137,7 +4195,10 @@ class BossBattleEngine(
         }
 
         val isStaggerType = level.enableStaggerBoss || level.enableEclipseBoss
+        val isForgeVulnerable = level.enableForgeMaster && (boss.isStunned || state.internal.forgeHammerStuckTimer > 0f || state.internal.forgeOverheatTimer > 0f)
         val effectiveDamage = when {
+            level.enableForgeMaster && state.internal.forgeArmorActive -> max(2, (damage * 7) / 20) // 35% chip while Magma Armor is active -> slash Cyan Valves!
+            isForgeVulnerable -> (damage * 3) / 2 // 1.5x crit when hammer stuck, stunned, or overheated!
             level.enableTechLeadLollo && boss.phase >= 3 -> max(1, damage / 2)
             isStaggerType && boss.isStunned -> (damage * 11) / 5 // 2.2x crit while stunned!
             level.enableStaggerBoss -> max(1, (damage * 3) / 4) // -25% heavy plate reduction
@@ -4173,8 +4234,12 @@ class BossBattleEngine(
                 spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 26)
             }
         }
-        val sparkColor = if (isStaggerType && boss.isStunned) COLOR_VICTORY_SPARK else COLOR_BOSS_HIT_SPARK
-        spawnHitParticles(hitX, hitY, color = sparkColor, count = if (isStaggerType && boss.isStunned) 14 else 8)
+        val sparkColor = when {
+            level.enableForgeMaster && state.internal.forgeArmorActive -> 0xFF00E5FF.toInt()
+            isForgeVulnerable || (isStaggerType && boss.isStunned) -> COLOR_VICTORY_SPARK
+            else -> COLOR_BOSS_HIT_SPARK
+        }
+        spawnHitParticles(hitX, hitY, color = sparkColor, count = if (isForgeVulnerable || (isStaggerType && boss.isStunned)) 14 else 8)
 
         if (boss.hp <= 0) {
             state.status = GameStatus.VICTORY
@@ -4188,7 +4253,7 @@ class BossBattleEngine(
             return
         }
 
-        emitSound(GameSoundEvent.BOSS_HIT)
+        emitSound(if (level.enableForgeMaster && state.internal.forgeArmorActive) GameSoundEvent.SHIELD_BLOCK else GameSoundEvent.BOSS_HIT)
 
         // Multi-phase transitions
         if (level.enableGlassCannon) {
@@ -4239,6 +4304,33 @@ class BossBattleEngine(
                     boss.stunTimer = 0f
                     boss.action = BossAction.TELEGRAPH_DIVE
                     boss.actionTimer = 0.16f
+                }
+            }
+        } else if (level.enableForgeMaster) {
+            boss.hitFlashTimer = 0.22f
+            state.internal.forgeHurtTimer = 0.28f
+            spawnHitParticles(hitX, hitY, color = if (isForgeVulnerable) COLOR_VICTORY_SPARK else 0xFFFF6D00.toInt(), count = 14)
+            when {
+                boss.phase == 1 && boss.hpRatio <= 0.75f -> {
+                    enterForgePhase2()
+                    return
+                }
+                boss.phase == 2 && boss.hpRatio <= 0.50f -> {
+                    enterForgePhase3()
+                    return
+                }
+                boss.phase == 3 && boss.hpRatio <= 0.25f -> {
+                    enterForgePhase4()
+                    return
+                }
+            }
+            if (boss.isStunned) {
+                state.internal.forgeHitsWhileStunned += 1
+                if (boss.phase == 2 && state.internal.forgeHitsWhileStunned >= 5) {
+                    // Recover magma armor and respawn valves after a huge 5-hit punish combo!
+                    boss.stunTimer = 0f
+                    state.internal.forgeHitsWhileStunned = 0
+                    spawnForgePhase2Valves()
                 }
             }
         } else if (level.multiPhase) {
@@ -4935,10 +5027,663 @@ class BossBattleEngine(
         }
     }
 
+    // =========================================================================
+    // LEVEL 30: EFESTO — IL SIGNORE DELLA FORGIA (4-Phase Volcanic Forge Boss)
+    // =========================================================================
+
+    private fun enterForgePhase1() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 1
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.25f
+        boss.x = w * 0.74f
+        boss.y = state.groundY - boss.radius
+        boss.facingDir = -1
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.internal.forgeLavaTelegraph = 0f
+        state.internal.forgeLavaActive = 0f
+        state.internal.forgeLavaCycleTimer = 4.2f
+        state.internal.forgeAttackIndex = 0
+        state.internal.forgeHammerStuckTimer = 0f
+        state.internal.forgeArmorActive = false
+        state.internal.forgeValvesRemaining = 0
+        state.internal.forgeLeapTimer = 0f
+        state.internal.forgeCometTimer = 0f
+        state.internal.forgeOverheatTimer = 0f
+        state.internal.forgeTargetRingTimer = 0f
+        state.internal.forgeHitsWhileStunned = 0
+
+        state.platforms.clear()
+        // 3 suspended forge iron platforms above the magma floor
+        state.platforms.add(MovingPlatform(x = w * 0.22f, y = 1045f, width = 210f, vx = 0f, minX = w * 0.22f, maxX = w * 0.22f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.50f, y = 875f, width = 220f, vx = 0f, minX = w * 0.50f, maxX = w * 0.50f, spawnTimer = 0.55f))
+        state.platforms.add(MovingPlatform(x = w * 0.78f, y = 1045f, width = 210f, vx = 0f, minX = w * 0.78f, maxX = w * 0.78f, spawnTimer = 0.45f))
+    }
+
+    private fun enterForgePhase2() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 2
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.35f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.phaseFlashTimer = 0.65f
+        state.internal.forgeTransitionTimer = 1.15f
+        state.internal.forgeHammerStuckTimer = 0f
+        state.internal.forgeLavaTelegraph = 0f
+        state.internal.forgeLavaActive = 999f // Permanent Magma Tide during Phase 2!
+        state.internal.forgeAttackIndex = 0
+        state.internal.forgeLeapTimer = 0f
+        state.internal.forgeCometTimer = 0f
+        state.internal.forgeTargetRingTimer = 0f
+        state.internal.forgeHitsWhileStunned = 0
+
+        state.platforms.clear()
+        // 0: Central Forge Anvil (fixed)
+        state.platforms.add(MovingPlatform(x = w * 0.50f, y = 965f, width = 230f, vx = 0f, minX = w * 0.50f, maxX = w * 0.50f, spawnTimer = 0.45f))
+        // 1 & 2: Lower Moving Conveyor Iron Platforms above magma
+        state.platforms.add(MovingPlatform(x = w * 0.24f, y = 1105f, width = 200f, vx = 105f, minX = 145f, maxX = 385f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.76f, y = 1105f, width = 200f, vx = -105f, minX = 615f, maxX = 855f, spawnTimer = 0.45f))
+        // 3 & 4: Upper Valve Catwalks
+        state.platforms.add(MovingPlatform(x = w * 0.20f, y = 805f, width = 195f, vx = 0f, minX = w * 0.20f, maxX = w * 0.20f, spawnTimer = 0.55f))
+        state.platforms.add(MovingPlatform(x = w * 0.80f, y = 805f, width = 195f, vx = 0f, minX = w * 0.80f, maxX = w * 0.80f, spawnTimer = 0.55f))
+
+        // Lift player cleanly onto a safe platform so they never get hit by the rising magma transition!
+        if (state.player.y > 1060f) {
+            state.player.y = 980f
+            state.player.vy = -380f
+            state.player.onGround = false
+            state.player.jumpsRemaining = Player.MAX_JUMPS
+        }
+        state.player.invulnerableTimer = max(state.player.invulnerableTimer, 1.4f)
+
+        boss.x = w * 0.50f
+        boss.y = 660f
+        spawnForgePhase2Valves()
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+        spawnHitParticles(boss.x, boss.y, color = 0xFFFF6D00.toInt(), count = 26)
+    }
+
+    private fun spawnForgePhase2Valves() {
+        val w = state.worldWidth
+        state.barriers.clear()
+        state.internal.forgeArmorActive = true
+        state.internal.forgeValvesRemaining = 2
+        // Two interactive Cyan Cooling Valves perched on the upper left & right catwalks!
+        state.barriers.add(CrystalBarrier(x = w * 0.20f, y = 742f, width = 56f, height = 84f, hp = 1, maxHp = 1, spawnTimer = 0.45f))
+        state.barriers.add(CrystalBarrier(x = w * 0.80f, y = 742f, width = 56f, height = 84f, hp = 1, maxHp = 1, spawnTimer = 0.45f))
+    }
+
+    private fun handleForgeValveDestroyed(vx: Float, vy: Float) {
+        val boss = state.boss
+        state.internal.forgeValvesRemaining = state.barriers.count { !it.isDestroyed }
+        spawnHitParticles(vx, vy, color = 0xFF00E5FF.toInt(), count = 24)
+        if (state.internal.forgeValvesRemaining <= 0) {
+            // Both Cooling Valves shattered -> Cryo-Steam Blast cracks Magma Armor & stuns Efesto!
+            state.internal.forgeArmorActive = false
+            state.internal.forgeHitsWhileStunned = 0
+            state.lasers.clear()
+            state.projectiles.clear()
+            boss.stunTimer = 4.2f
+            boss.action = BossAction.PATROL
+            boss.x = state.worldWidth * 0.50f
+            boss.y = 965f - boss.radius
+            state.phaseFlashTimer = 0.40f
+            emitSound(GameSoundEvent.ARMOR_BREAK)
+            spawnHitParticles(boss.x, boss.y, color = 0xFF00E5FF.toInt(), count = 30)
+            spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 18)
+        } else {
+            boss.hitFlashTimer = 0.18f
+            spawnHitParticles(boss.x, boss.y, color = 0xFF00E5FF.toInt(), count = 14)
+        }
+    }
+
+    private fun enterForgePhase3() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 3
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.25f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.phaseFlashTimer = 0.65f
+        state.internal.forgeTransitionTimer = 1.15f
+        state.internal.forgeArmorActive = false
+        state.internal.forgeValvesRemaining = 0
+        state.internal.forgeLavaTelegraph = 0f
+        state.internal.forgeLavaActive = 0f
+        state.internal.forgeAttackIndex = 0
+        state.internal.forgeLeapTimer = 0f
+        state.internal.forgeCometTimer = 0f
+        state.internal.forgeTargetRingTimer = 0f
+
+        state.platforms.clear()
+        // 5 multi-tier forge bridges (fixed center + crumbling outer bridges for thrilling aerial mobility!)
+        state.platforms.add(MovingPlatform(x = w * 0.22f, y = 1065f, width = 195f, vx = 0f, minX = w * 0.22f, maxX = w * 0.22f, isBreakable = true, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.78f, y = 1065f, width = 195f, vx = 0f, minX = w * 0.78f, maxX = w * 0.78f, isBreakable = true, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.50f, y = 895f, width = 225f, vx = 0f, minX = w * 0.50f, maxX = w * 0.50f, spawnTimer = 0.50f))
+        state.platforms.add(MovingPlatform(x = w * 0.19f, y = 740f, width = 180f, vx = 0f, minX = w * 0.19f, maxX = w * 0.19f, isBreakable = true, spawnTimer = 0.55f))
+        state.platforms.add(MovingPlatform(x = w * 0.81f, y = 740f, width = 180f, vx = 0f, minX = w * 0.81f, maxX = w * 0.81f, isBreakable = true, spawnTimer = 0.55f))
+
+        boss.x = w * 0.50f
+        boss.y = 630f
+        state.player.invulnerableTimer = max(state.player.invulnerableTimer, 1.2f)
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+        spawnHitParticles(boss.x, boss.y, color = 0xFFFFAB40.toInt(), count = 26)
+    }
+
+    private fun handleForgeReflectedHit(hitX: Float, hitY: Float) {
+        val boss = state.boss
+        // Deflected Unstable Plasma-Core slams into Efesto -> huge implosion + 3.2s stun on center anvil!
+        state.internal.forgeCometTimer = 0f
+        state.internal.forgeLeapTimer = 0f
+        boss.stunTimer = 3.2f
+        boss.action = BossAction.PATROL
+        boss.x = state.worldWidth * 0.50f
+        boss.y = 895f - boss.radius
+        state.phaseFlashTimer = 0.35f
+        emitSound(GameSoundEvent.ARMOR_BREAK)
+        spawnHitParticles(hitX, hitY, color = 0xFF00E5FF.toInt(), count = 26)
+        spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 20)
+        applyDamageToBoss(24, hitX, hitY)
+    }
+
+    private fun enterForgePhase4() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 4
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.05f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.phaseFlashTimer = 0.70f
+        state.internal.forgeTransitionTimer = 1.15f
+        state.internal.forgeArmorActive = false
+        state.internal.forgeLavaTelegraph = 0f
+        state.internal.forgeLavaActive = 0f
+        state.internal.forgeAttackIndex = 0
+        state.internal.forgeLeapTimer = 0f
+        state.internal.forgeCometTimer = 0f
+        state.internal.forgeOverheatTimer = 0f
+        state.internal.forgeTargetRingTimer = 0f
+
+        state.platforms.clear()
+        // 2 low tactical side platforms for heroic aerial dodges & jump-slashes!
+        state.platforms.add(MovingPlatform(x = w * 0.20f, y = 1075f, width = 195f, vx = 0f, minX = w * 0.20f, maxX = w * 0.20f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.80f, y = 1075f, width = 195f, vx = 0f, minX = w * 0.80f, maxX = w * 0.80f, spawnTimer = 0.45f))
+
+        boss.x = if (state.player.x < w * 0.5f) w * 0.78f else w * 0.22f
+        boss.y = state.groundY - boss.radius
+        state.player.invulnerableTimer = max(state.player.invulnerableTimer, 1.25f)
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+        spawnHitParticles(boss.x, boss.y, color = 0xFFFF3D00.toInt(), count = 30)
+    }
+
+    private fun startForgeLeapTo(targetX: Float, targetY: Float, duration: Float = 0.52f) {
+        val boss = state.boss
+        state.internal.forgeLeapStartX = boss.x
+        state.internal.forgeLeapStartY = boss.y
+        state.internal.forgeLeapEndX = targetX.coerceIn(boss.radius + ARENA_PADDING, state.worldWidth - boss.radius - ARENA_PADDING)
+        state.internal.forgeLeapEndY = targetY
+        state.internal.forgeLeapTimer = duration
+        emitSound(GameSoundEvent.JUMP)
+    }
+
+    private fun updateForgeMasterBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val internal = state.internal
+        val w = state.worldWidth
+        val minX = boss.radius + ARENA_PADDING
+        val maxX = w - boss.radius - ARENA_PADDING
+
+        if (internal.forgeHurtTimer > 0f) {
+            internal.forgeHurtTimer = max(0f, internal.forgeHurtTimer - dt)
+        }
+        if (internal.forgeTransitionTimer > 0f) {
+            internal.forgeTransitionTimer = max(0f, internal.forgeTransitionTimer - dt)
+            return
+        }
+        if (internal.forgeTargetRingTimer > 0f) {
+            internal.forgeTargetRingTimer = max(0f, internal.forgeTargetRingTimer - dt)
+        }
+
+        // Tick Cooling Valve spawn / hit flash timers
+        for (b in state.barriers) {
+            if (b.hitFlashTimer > 0f) b.hitFlashTimer = max(0f, b.hitFlashTimer - dt)
+            if (b.spawnTimer > 0f) b.spawnTimer = max(0f, b.spawnTimer - dt)
+        }
+
+        // Parabolic leap animation
+        if (internal.forgeLeapTimer > 0f) {
+            val totalDur = 0.52f
+            internal.forgeLeapTimer = max(0f, internal.forgeLeapTimer - dt)
+            val p = (1f - internal.forgeLeapTimer / totalDur).coerceIn(0f, 1f)
+            val arcLift = sin(p * PI.toFloat()) * 210f
+            boss.x = internal.forgeLeapStartX + (internal.forgeLeapEndX - internal.forgeLeapStartX) * p
+            boss.y = internal.forgeLeapStartY + (internal.forgeLeapEndY - internal.forgeLeapStartY) * p - arcLift
+            boss.facingDir = if (player.x >= boss.x) 1 else -1
+            if (internal.forgeLeapTimer <= 0f) {
+                boss.x = internal.forgeLeapEndX
+                boss.y = internal.forgeLeapEndY
+                // Landing shockwave if this was a Seismic Leap / Anvil Smash
+                if (boss.action == BossAction.DIVING) {
+                    boss.action = BossAction.PATROL
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    spawnHitParticles(boss.x, state.groundY, color = 0xFFFFAB40.toInt(), count = 20)
+                    for (dir in intArrayOf(-1, 1)) {
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + dir * 40f,
+                                y = state.groundY - 22f,
+                                vx = dir * (if (boss.phase == 4) 560f else 480f),
+                                vy = 0f,
+                                radius = 24f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.SHOCKWAVE
+                            )
+                        )
+                    }
+                    if (boss.phase == 1) {
+                        // Hammer gets stuck in the forge floor -> 2.15s punish window!
+                        internal.forgeHammerStuckTimer = 2.15f
+                        boss.attackCooldown = 1.25f
+                    } else {
+                        boss.attackCooldown = 0.96f
+                    }
+                }
+            }
+            return
+        }
+
+        // Stunned state (Phase 2 valves shattered or Phase 3 plasma-core deflected)
+        if (boss.stunTimer > 0f) {
+            boss.stunTimer = max(0f, boss.stunTimer - dt)
+            if (boss.stunTimer <= 0f && boss.phase == 2 && !internal.forgeArmorActive) {
+                // Re-ignite Magma Armor & respawn Cooling Valves!
+                internal.forgeHitsWhileStunned = 0
+                spawnForgePhase2Valves()
+                startForgeLeapTo(w * 0.50f, 660f)
+            }
+            return
+        }
+
+        // Phase 1: Hammer Stuck in Forge Floor (prime 1.5x crit punish window!)
+        if (internal.forgeHammerStuckTimer > 0f) {
+            internal.forgeHammerStuckTimer = max(0f, internal.forgeHammerStuckTimer - dt)
+            if (internal.forgeHammerStuckTimer <= 0f) {
+                spawnHitParticles(boss.x, state.groundY - 12f, color = 0xFFFF6D00.toInt(), count = 12)
+            }
+            return
+        }
+
+        // Phase 4: Brief Steam-Vent Overheat punish window after Whirlwind!
+        if (internal.forgeOverheatTimer > 0f) {
+            internal.forgeOverheatTimer = max(0f, internal.forgeOverheatTimer - dt)
+            return
+        }
+
+        boss.facingDir = if (player.x >= boss.x) 1 else -1
+
+        when (boss.phase) {
+            1 -> {
+                // Periodic Floor Magma Surge Cycle
+                if (internal.forgeLavaActive > 0f) {
+                    internal.forgeLavaActive = max(0f, internal.forgeLavaActive - dt)
+                    if (internal.forgeLavaActive <= 0f) {
+                        internal.forgeLavaCycleTimer = 4.6f
+                    }
+                } else if (internal.forgeLavaTelegraph > 0f) {
+                    internal.forgeLavaTelegraph = max(0f, internal.forgeLavaTelegraph - dt)
+                    if (internal.forgeLavaTelegraph <= 0f) {
+                        internal.forgeLavaActive = 2.4f
+                        emitSound(GameSoundEvent.BOSS_CHARGE)
+                    }
+                } else {
+                    internal.forgeLavaCycleTimer -= dt
+                    if (internal.forgeLavaCycleTimer <= 0f) {
+                        internal.forgeLavaTelegraph = 1.35f
+                    }
+                }
+
+                // Boss ground/platform patrol & 3-attack forge cycle
+                if (boss.action == BossAction.PATROL) {
+                    val desiredX = if (abs(player.x - boss.x) > 260f) player.x else boss.x
+                    val moveDir = when {
+                        desiredX > boss.x + 18f -> 1f
+                        desiredX < boss.x - 18f -> -1f
+                        else -> 0f
+                    }
+                    boss.x = (boss.x + moveDir * level.bossBaseSpeed * 0.72f * dt).coerceIn(minX, maxX)
+                    boss.y = state.groundY - boss.radius
+
+                    boss.attackCooldown -= dt
+                    if (boss.attackCooldown <= 0f) {
+                        val pattern = internal.forgeAttackIndex % 3
+                        internal.forgeAttackIndex += 1
+                        when (pattern) {
+                            0 -> {
+                                boss.action = BossAction.TELEGRAPH_VOLLEY
+                                boss.actionTimer = 0.45f
+                            }
+                            1 -> {
+                                boss.action = BossAction.TELEGRAPH_SHOCKWAVE
+                                boss.actionTimer = 0.48f
+                            }
+                            else -> {
+                                // Superheated Anvil Smash -> leaps at player & gets hammer stuck!
+                                boss.action = BossAction.TELEGRAPH_DIVE
+                                boss.actionTimer = 0.58f
+                                internal.forgeTargetRingX = player.x.coerceIn(minX, maxX)
+                                internal.forgeTargetRingTimer = 0.85f
+                            }
+                        }
+                    }
+                } else {
+                    boss.actionTimer -= dt
+                    if (boss.actionTimer <= 0f) {
+                        when (boss.action) {
+                            BossAction.TELEGRAPH_VOLLEY -> {
+                                boss.action = BossAction.PATROL
+                                boss.attackCooldown = 1.35f
+                                emitSound(GameSoundEvent.BOSS_ATTACK)
+                                val baseDir = if (player.x >= boss.x) 1f else -1f
+                                for (i in 0..2) {
+                                    state.projectiles.add(
+                                        Projectile(
+                                            x = boss.x + baseDir * 44f,
+                                            y = boss.y - 26f,
+                                            vx = baseDir * (280f + i * 115f),
+                                            vy = -460f - i * 55f,
+                                            radius = 16f,
+                                            fromPlayer = false,
+                                            damage = 1,
+                                            kind = ProjectileKind.MAGMA_SLAG
+                                        )
+                                    )
+                                }
+                            }
+                            BossAction.TELEGRAPH_SHOCKWAVE -> {
+                                boss.action = BossAction.PATROL
+                                boss.attackCooldown = 1.30f
+                                emitSound(GameSoundEvent.BOSS_ATTACK)
+                                spawnHitParticles(boss.x, state.groundY, color = 0xFFFF6D00.toInt(), count = 14)
+                                for (dir in intArrayOf(-1, 1)) {
+                                    state.projectiles.add(
+                                        Projectile(
+                                            x = boss.x + dir * 42f,
+                                            y = state.groundY - 22f,
+                                            vx = dir * 460f,
+                                            vy = 0f,
+                                            radius = 22f,
+                                            fromPlayer = false,
+                                            damage = 1,
+                                            kind = ProjectileKind.SHOCKWAVE
+                                        )
+                                    )
+                                }
+                            }
+                            BossAction.TELEGRAPH_DIVE -> {
+                                boss.action = BossAction.DIVING
+                                startForgeLeapTo(internal.forgeTargetRingX, state.groundY - boss.radius, duration = 0.52f)
+                            }
+                            else -> {
+                                boss.action = BossAction.PATROL
+                                boss.attackCooldown = 1.1f
+                            }
+                        }
+                    }
+                }
+            }
+
+            2 -> {
+                // Phase 2: Hovering Forgemaster above permanent Magma Tide while Magma Armor is active!
+                val hoverY = 640f + sin(state.elapsedTime * 2.4f) * 26f
+                boss.y += (hoverY - boss.y) * (dt * 4.5f).coerceIn(0f, 1f)
+                val targetX = w * 0.50f + sin(state.elapsedTime * 0.95f) * 220f
+                boss.x += (targetX - boss.x) * (dt * 2.8f).coerceIn(0f, 1f)
+
+                boss.attackCooldown -= dt
+                if (boss.attackCooldown <= 0f) {
+                    val pattern = internal.forgeAttackIndex % 2
+                    internal.forgeAttackIndex += 1
+                    if (pattern == 0) {
+                        // Sweeping Horizontal Forge Laser at player's platform height
+                        val beamY = player.y.coerceIn(760f, 1080f)
+                        state.lasers.add(
+                            LaserBeam(
+                                isHorizontal = true,
+                                position = beamY,
+                                thickness = 38f,
+                                telegraphTimer = 0.88f,
+                                activeTimer = 0.48f
+                            )
+                        )
+                        boss.attackCooldown = 1.65f
+                    } else {
+                        // Twin bouncing Magma Slag orbs
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
+                        val angle = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                        for (offset in doubleArrayOf(-0.22, 0.22)) {
+                            state.projectiles.add(
+                                Projectile(
+                                    x = boss.x,
+                                    y = boss.y + 20f,
+                                    vx = (cos(angle + offset) * 410.0).toFloat(),
+                                    vy = (sin(angle + offset) * 320.0 - 120.0).toFloat(),
+                                    radius = 16f,
+                                    fromPlayer = false,
+                                    damage = 1,
+                                    kind = ProjectileKind.MAGMA_SLAG
+                                )
+                            )
+                        }
+                        boss.attackCooldown = 1.45f
+                    }
+                }
+            }
+
+            3 -> {
+                // Phase 3: Fiery Comet Dash + Reflectable Unstable Plasma-Core!
+                if (internal.forgeCometTimer > 0f) {
+                    internal.forgeCometTimer = max(0f, internal.forgeCometTimer - dt)
+                    boss.x = (boss.x + internal.forgeCometVx * dt).coerceIn(minX, maxX)
+                    boss.y = (boss.y + internal.forgeCometVy * dt).coerceIn(560f, state.groundY - boss.radius)
+                    if (((state.elapsedTime * 30f).toInt() % 2) == 0) {
+                        spawnHitParticles(boss.x, boss.y, color = 0xFFFF6D00.toInt(), count = 3)
+                    }
+                    if (internal.forgeCometTimer <= 0f) {
+                        boss.action = BossAction.PATROL
+                        boss.attackCooldown = 1.15f
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
+                        spawnHitParticles(boss.x, boss.y, color = 0xFFFFAB40.toInt(), count = 14)
+                    }
+                    return
+                }
+
+                if (boss.action == BossAction.PATROL) {
+                    val hoverY = 635f + sin(state.elapsedTime * 3.0f) * 24f
+                    boss.y += (hoverY - boss.y) * (dt * 3.5f).coerceIn(0f, 1f)
+                    boss.attackCooldown -= dt
+                    if (boss.attackCooldown <= 0f) {
+                        val pattern = internal.forgeAttackIndex % 3
+                        internal.forgeAttackIndex += 1
+                        if (pattern < 2) {
+                            // Fiery Comet Dash telegraph
+                            boss.action = BossAction.TELEGRAPH_CHARGE
+                            boss.actionTimer = 0.55f
+                            val ang = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                            internal.forgeCometVx = (cos(ang) * 920.0).toFloat()
+                            internal.forgeCometVy = (sin(ang) * 920.0).toFloat()
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        } else {
+                            // Unstable Plasma-Core (REFLECTABLE_ORB -> 1 deflection stuns Efesto!)
+                            boss.action = BossAction.TELEGRAPH_VOLLEY
+                            boss.actionTimer = 0.55f
+                        }
+                    }
+                } else {
+                    boss.actionTimer -= dt
+                    if (boss.actionTimer <= 0f) {
+                        when (boss.action) {
+                            BossAction.TELEGRAPH_CHARGE -> {
+                                boss.action = BossAction.CHARGING
+                                internal.forgeCometTimer = 0.52f
+                            }
+                            BossAction.TELEGRAPH_VOLLEY -> {
+                                boss.action = BossAction.PATROL
+                                boss.attackCooldown = 1.55f
+                                emitSound(GameSoundEvent.BOSS_ATTACK)
+                                val ang = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x,
+                                        y = boss.y + 16f,
+                                        vx = (cos(ang) * 450.0).toFloat(),
+                                        vy = (sin(ang) * 450.0).toFloat(),
+                                        radius = 24f,
+                                        fromPlayer = false,
+                                        damage = 1,
+                                        kind = ProjectileKind.REFLECTABLE_ORB
+                                    )
+                                )
+                            }
+                            else -> {
+                                boss.action = BossAction.PATROL
+                                boss.attackCooldown = 1.0f
+                            }
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                // Phase 4: "CUORE DELLA FORGIA" — Heroic, readable, high-energy twin-hammer duel!
+                boss.y = state.groundY - boss.radius
+                if (boss.action == BossAction.PATROL) {
+                    val dist = abs(player.x - boss.x)
+                    val moveDir = when {
+                        dist > 260f -> if (player.x > boss.x) 1f else -1f
+                        dist < 130f -> if (player.x > boss.x) -1f else 1f
+                        else -> 0f
+                    }
+                    boss.x = (boss.x + moveDir * level.bossBaseSpeed * 0.92f * dt).coerceIn(minX, maxX)
+
+                    boss.attackCooldown -= dt
+                    if (boss.attackCooldown <= 0f) {
+                        val pattern = internal.forgeAttackIndex % 3
+                        internal.forgeAttackIndex += 1
+                        when (pattern) {
+                            0 -> {
+                                // Twin Boomerang Hammers
+                                boss.action = BossAction.TELEGRAPH_VOLLEY
+                                boss.actionTimer = 0.44f
+                            }
+                            1 -> {
+                                // Seismic Leap with golden floor target ring
+                                boss.action = BossAction.TELEGRAPH_DIVE
+                                boss.actionTimer = 0.54f
+                                internal.forgeTargetRingX = player.x.coerceIn(minX, maxX)
+                                internal.forgeTargetRingTimer = 0.85f
+                            }
+                            else -> {
+                                // Forge Whirlwind -> followed by 1.05s steam-vent Overheat punish window!
+                                boss.action = BossAction.TELEGRAPH_PILLARS
+                                boss.actionTimer = 0.46f
+                            }
+                        }
+                    }
+                } else {
+                    boss.actionTimer -= dt
+                    if (boss.actionTimer <= 0f) {
+                        when (boss.action) {
+                            BossAction.TELEGRAPH_VOLLEY -> {
+                                boss.action = BossAction.PATROL
+                                boss.attackCooldown = 1.05f
+                                emitSound(GameSoundEvent.BOSS_ATTACK)
+                                val dir = if (player.x >= boss.x) 1f else -1f
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x + dir * 42f,
+                                        y = boss.y - 36f,
+                                        vx = dir * 610f,
+                                        vy = -65f,
+                                        radius = 20f,
+                                        fromPlayer = false,
+                                        damage = 1,
+                                        kind = ProjectileKind.FORGE_HAMMER
+                                    )
+                                )
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x + dir * 42f,
+                                        y = boss.y + 18f,
+                                        vx = dir * 560f,
+                                        vy = 20f,
+                                        radius = 20f,
+                                        fromPlayer = false,
+                                        damage = 1,
+                                        kind = ProjectileKind.FORGE_HAMMER
+                                    )
+                                )
+                            }
+                            BossAction.TELEGRAPH_DIVE -> {
+                                boss.action = BossAction.DIVING
+                                startForgeLeapTo(internal.forgeTargetRingX, state.groundY - boss.radius, duration = 0.50f)
+                            }
+                            BossAction.TELEGRAPH_PILLARS -> {
+                                boss.action = BossAction.PATROL
+                                boss.attackCooldown = 0.92f
+                                internal.forgeOverheatTimer = 1.05f
+                                emitSound(GameSoundEvent.BOSS_ATTACK)
+                                spawnHitParticles(boss.x, boss.y, color = 0xFFFFAB40.toInt(), count = 20)
+                                for (angDeg in floatArrayOf(-150f, -115f, -65f, -30f)) {
+                                    val rad = angDeg * (PI / 180.0)
+                                    state.projectiles.add(
+                                        Projectile(
+                                            x = boss.x,
+                                            y = boss.y - 16f,
+                                            vx = (cos(rad) * 470.0).toFloat(),
+                                            vy = (sin(rad) * 470.0).toFloat(),
+                                            radius = 14f,
+                                            fromPlayer = false,
+                                            damage = 1,
+                                            kind = ProjectileKind.BOSS_ORB
+                                        )
+                                    )
+                                }
+                            }
+                            else -> {
+                                boss.action = BossAction.PATROL
+                                boss.attackCooldown = 0.95f
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun populateInitialPlatforms() {
         state.platforms.clear()
-        if (level.enableGlassCannon) {
-            // Dynamic platforms are managed per-phase by enterSelenePhase1/2/3/4!
+        if (level.enableGlassCannon || level.enableForgeMaster) {
+            // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase!
             return
         }
         if (level.enableGiantStatue) {

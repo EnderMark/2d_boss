@@ -122,6 +122,9 @@ object BossSoundtracks {
             29 -> { // Bonus Selene Phase 4 (high-tempo lunar dagger duel!)
                 rootMidi = 66; scaleIdx = 5; stepMs = 132; leadWave = WaveKind.SAW; bassWave = WaveKind.TRIANGLE
             }
+            30 -> { // Efesto (heavy volcanic anvil & molten brass Phrygian-Dominant anthem)
+                rootMidi = 59; scaleIdx = 4; stepMs = 152; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
+            }
             3, 14 -> { // Hanoi / Spa (pentatonic Eastern)
                 rootMidi = 64 - (id % 3); scaleIdx = 3; stepMs = 165; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE
             }

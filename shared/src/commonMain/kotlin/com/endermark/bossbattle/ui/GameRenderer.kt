@@ -524,6 +524,7 @@ class GameRenderer {
             ArenaTheme.HOLLOW_SANCTUM -> drawHollowSanctumBackground(canvas, state)
             ArenaTheme.CRYSTAL_TERRACE -> drawCrystalTerraceBackground(canvas, state)
             ArenaTheme.ANCIENT_TEMPLE -> drawAncientTempleBackground(canvas, state)
+            ArenaTheme.VOLCANIC_FORGE -> drawVolcanicForgeBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
             ArenaTheme.PARIS -> drawParisBackground(canvas, state)
@@ -569,6 +570,7 @@ class GameRenderer {
                 ArenaTheme.OMEGA_FINALE -> drawOmegaBoss(canvas, state.boss, state.elapsedTime)
                 ArenaTheme.CRYSTAL_TERRACE -> drawCrystalSniperBoss(canvas, state)
                 ArenaTheme.ANCIENT_TEMPLE -> drawGiantStatueBoss(canvas, state)
+                ArenaTheme.VOLCANIC_FORGE -> drawForgeMasterBoss(canvas, state)
                 ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
                     drawAshenWardenBoss(canvas, state)
                 } else {
@@ -1364,6 +1366,38 @@ class GameRenderer {
                     scratchFillPaint.color = 0xFFFFAB40.toInt()
                     canvas.drawCircle(projectile.x, projectile.y - projectile.radius * 0.5f, 6f + pulse * 4f, scratchFillPaint)
                 }
+                ProjectileKind.FORGE_HAMMER -> {
+                    // Spinning blazing molten boomerang warhammer!
+                    canvas.save()
+                    canvas.translate(projectile.x, projectile.y)
+                    canvas.rotate(state.elapsedTime * 680f)
+                    // Fiery spin aura ring
+                    scratchStrokePaint.color = Color.argb(170, 255, 109, 0)
+                    scratchStrokePaint.strokeWidth = 5f
+                    canvas.drawCircle(0f, 0f, projectile.radius * 1.18f, scratchStrokePaint)
+                    // Iron handle
+                    scratchFillPaint.color = 0xFF4E342E.toInt()
+                    tempRect.set(-4f, -projectile.radius * 0.9f, 4f, projectile.radius * 0.95f)
+                    canvas.drawRoundRect(tempRect, 3f, 3f, scratchFillPaint)
+                    // Molten hammer head
+                    scratchFillPaint.color = 0xFFFF6D00.toInt()
+                    tempRect.set(-projectile.radius * 0.92f, -projectile.radius * 0.95f, projectile.radius * 0.92f, -projectile.radius * 0.25f)
+                    canvas.drawRoundRect(tempRect, 6f, 6f, scratchFillPaint)
+                    scratchStrokePaint.color = 0xFFFFD54F.toInt()
+                    scratchStrokePaint.strokeWidth = 3f
+                    canvas.drawRoundRect(tempRect, 6f, 6f, scratchStrokePaint)
+                    canvas.restore()
+                }
+                ProjectileKind.MAGMA_SLAG -> {
+                    val pulse = 0.88f + 0.14f * sin(state.elapsedTime * 20f)
+                    scratchFillPaint.color = 0xFFD84315.toInt()
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.15f * pulse, scratchFillPaint)
+                    scratchFillPaint.color = 0xFFFFAB00.toInt()
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 0.62f, scratchFillPaint)
+                    scratchStrokePaint.color = 0xFFFFE57F.toInt()
+                    scratchStrokePaint.strokeWidth = 3f
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.12f, scratchStrokePaint)
+                }
                 ProjectileKind.PLAYER_BOLT -> {
                     tempRect.set(
                         projectile.x - projectile.radius * 0.55f,
@@ -2104,6 +2138,45 @@ class GameRenderer {
                         canvas.drawPath(tempPath, scratchStrokePaint)
                     }
                 }
+                return@forEachIndexed
+            }
+
+            if (state.level.arenaTheme == ArenaTheme.VOLCANIC_FORGE) {
+                val alpha = (255 * ease).toInt().coerceIn(40, 255)
+                val isCrumbling = platform.isBreakable && platform.crumbleTimer > 0f
+                val jitterX = if (isCrumbling) sin(state.elapsedTime * 55f) * 4f else 0f
+                // Hanging iron chains above fixed forge platforms
+                if (platform.vx == 0f) {
+                    scratchStrokePaint.color = Color.argb((alpha * 0.55f).toInt(), 120, 144, 156)
+                    scratchStrokePaint.strokeWidth = 4f
+                    canvas.drawLine(left + 20f + jitterX, top, left + 20f + jitterX, 180f, scratchStrokePaint)
+                    canvas.drawLine(right - 20f + jitterX, top, right - 20f + jitterX, 180f, scratchStrokePaint)
+                }
+                // Dark forged iron girder deck
+                scratchFillPaint.color = if (isCrumbling) {
+                    Color.argb(alpha, 140, 45, 22)
+                } else if (platform.vx != 0f) {
+                    Color.argb(alpha, 55, 65, 78)
+                } else {
+                    Color.argb(alpha, 46, 36, 34)
+                }
+                tempRect.set(left + jitterX, top, right + jitterX, bottom + 6f)
+                canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+                // Glowing molten copper/gold border
+                scratchStrokePaint.color = when {
+                    isCrumbling -> Color.argb(alpha, 255, 61, 0)
+                    platform.isBreakable -> Color.argb(alpha, 255, 171, 64)
+                    platform.vx != 0f -> Color.argb(alpha, 0, 229, 255)
+                    else -> Color.argb(alpha, 255, 112, 67)
+                }
+                scratchStrokePaint.strokeWidth = 3.5f
+                canvas.drawRoundRect(tempRect, 8f, 8f, scratchStrokePaint)
+                // Rivet bolts along the iron girder
+                scratchFillPaint.color = Color.argb(alpha, 255, 213, 79)
+                val midY = (top + bottom + 6f) * 0.5f
+                canvas.drawCircle(left + 16f + jitterX, midY, 3.5f, scratchFillPaint)
+                canvas.drawCircle(platform.x + jitterX, midY, 3.5f, scratchFillPaint)
+                canvas.drawCircle(right - 16f + jitterX, midY, 3.5f, scratchFillPaint)
                 return@forEachIndexed
             }
 
@@ -3076,6 +3149,7 @@ class GameRenderer {
         ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) BOSS_KIND_ASHEN else BOSS_KIND_HOLLOW
         ArenaTheme.CRYSTAL_TERRACE -> BOSS_KIND_SELENE
         ArenaTheme.ANCIENT_TEMPLE -> BOSS_KIND_STATUE
+        ArenaTheme.VOLCANIC_FORGE -> BOSS_KIND_EFESTO
         ArenaTheme.DEEP_SPACE -> when {
             state.level.enableEclipseBoss -> BOSS_KIND_ECLIPSE
             state.level.enablePlayerSpecial -> BOSS_KIND_LEVIATHAN
@@ -3756,6 +3830,21 @@ class GameRenderer {
                 }
                 drawCenteredBadge(canvas, "...COLOSSO IN FRANTUMI...", x, y - r - 30f, 0xFFFFD54F.toInt())
             }
+            BOSS_KIND_EFESTO -> {
+                // Efesto's molten armor cools and shatters into glowing embers as his hammer falls!
+                val alpha = ((1f - (dt / 2.5f).coerceIn(0f, 0.72f)) * 245).toInt()
+                scratchFillPaint.color = Color.argb(alpha, 255, 109, 0)
+                canvas.drawCircle(x, y, r * (0.6f + p * 0.9f), scratchFillPaint)
+                for (i in 0..9) {
+                    val a = i * 0.628f + dt * 1.1f
+                    val dist = 36f + p * 185f
+                    val ex = x + cos(a) * dist
+                    val ey = y + sin(a) * dist - p * 45f
+                    scratchFillPaint.color = if (i % 2 == 0) Color.argb(alpha, 255, 213, 79) else Color.argb(alpha, 255, 61, 0)
+                    canvas.drawCircle(ex, ey, 9f * (1f - p * 0.45f), scratchFillPaint)
+                }
+                drawCenteredBadge(canvas, "...FORGIA SPENTA...", x, y - r - 28f, 0xFFFFAB40.toInt())
+            }
         }
     }
 
@@ -4195,6 +4284,7 @@ class GameRenderer {
         val isAshen = state.level.enableStaggerBoss
         val isEclipse = state.level.enableEclipseBoss
         val isSelene = state.level.enableGlassCannon
+        val isEfesto = state.level.enableForgeMaster
         val total = 4.8f
         val elapsed = (total - state.introDialogTimer).coerceIn(0f, total)
         val page = when {
@@ -4203,6 +4293,11 @@ class GameRenderer {
             else -> 2
         }
         val line1 = when {
+            isEfesto -> when (page) {
+                0 -> "\"Benvenuto nella mia Forgia,"
+                1 -> "\"Salta il magma, rompi le valvole"
+                else -> "\"Vediamo se il tuo acciaio"
+            }
             isSelene -> when (page) {
                 0 -> "\"Così lontano, eppure"
                 1 -> "\"I miei cristalli ti bloccano:"
@@ -4225,6 +4320,11 @@ class GameRenderer {
             }
         }
         val line2 = when {
+            isEfesto -> when (page) {
+                0 -> "dove il ferro diventa fuoco!\""
+                1 -> "e sfrutta ogni mio errore!\""
+                else -> "regge il mio Martello!\""
+            }
             isSelene -> when (page) {
                 0 -> "osi sfidare il mio arco?\""
                 1 -> "schiva i tiri e rompili!\""
@@ -4247,12 +4347,14 @@ class GameRenderer {
             }
         }
         val accent = when {
+            isEfesto -> 0xFFFF6D00.toInt()
             isSelene -> 0xFFF48FB1.toInt()
             isEclipse -> 0xFFE040FB.toInt()
             isAshen -> 0xFFFFAB40.toInt()
             else -> 0xFF80DEEA.toInt()
         }
         val speaker = when {
+            isEfesto -> "EFESTO, SIGNORE DELLA FORGIA"
             isSelene -> "SELENE, LA CECCHINA"
             isEclipse -> "L'ARALDO DELL'ECLISSI"
             isAshen -> "IL CUSTODE DI CENERE"
@@ -4934,6 +5036,39 @@ class GameRenderer {
         val t = state.elapsedTime
         for (b in state.barriers) {
             if (b.isDestroyed) continue
+            if (state.level.enableForgeMaster) {
+                val pulse = 0.5f + 0.5f * sin(t * 12f)
+                val isHit = b.hitFlashTimer > 0f
+                // Glowing cyan energy tether connecting the valve to Efesto's Magma Armor!
+                scratchStrokePaint.color = Color.argb((120 + pulse * 90).toInt(), 0, 229, 255)
+                scratchStrokePaint.strokeWidth = 5f
+                canvas.drawLine(b.x, b.y - 12f, state.boss.x, state.boss.y, scratchStrokePaint)
+
+                // Industrial valve pedestal base
+                scratchFillPaint.color = 0xFF37474F.toInt()
+                tempRect.set(b.x - 26f, b.y + 12f, b.x + 26f, b.y + 42f)
+                canvas.drawRoundRect(tempRect, 6f, 6f, scratchFillPaint)
+
+                // Cryo-Steam glowing cyan cylinder core
+                scratchFillPaint.color = if (isHit) Color.WHITE else 0xFF00E5FF.toInt()
+                canvas.drawCircle(b.x, b.y - 6f, 24f + pulse * 4f, scratchFillPaint)
+                scratchStrokePaint.color = Color.WHITE
+                scratchStrokePaint.strokeWidth = 3.5f
+                canvas.drawCircle(b.x, b.y - 6f, 30f + pulse * 5f, scratchStrokePaint)
+
+                // Rotating valve wheel spokes
+                canvas.save()
+                canvas.translate(b.x, b.y - 6f)
+                canvas.rotate(t * 95f)
+                scratchStrokePaint.color = 0xFF006064.toInt()
+                scratchStrokePaint.strokeWidth = 4f
+                canvas.drawLine(-20f, 0f, 20f, 0f, scratchStrokePaint)
+                canvas.drawLine(0f, -20f, 0f, 20f, scratchStrokePaint)
+                canvas.restore()
+
+                drawCenteredBadge(canvas, "VALVOLA", b.x, b.y - 46f, 0xFF00E5FF.toInt())
+                continue
+            }
             val halfW = b.width * 0.5f
             val halfH = b.height * 0.5f
             val spawnP = if (b.spawnTimer > 0f) (1f - (b.spawnTimer / 0.48f).coerceIn(0f, 1f)) else 1f
@@ -5265,6 +5400,269 @@ class GameRenderer {
         phaseBadgePaint.textAlign = Paint.Align.LEFT
     }
 
+    private fun drawVolcanicForgeBackground(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val groundY = state.groundY
+
+        // Subterranean volcanic foundry gradient
+        skyGradientPaint.shader = LinearGradient(
+            0f, 0f, 0f, h,
+            intArrayOf(0xFF140706.toInt(), 0xFF280E0A.toInt(), 0xFF47160B.toInt(), 0xFF1E0805.toInt()),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+        skyGradientPaint.shader = null
+
+        // Giant slowly rotating background clockwork iron gears
+        val gears = arrayOf(
+            floatArrayOf(w * 0.16f, 430f, 130f, 14f),
+            floatArrayOf(w * 0.84f, 470f, 145f, -11f),
+            floatArrayOf(w * 0.50f, 340f, 110f, 18f)
+        )
+        for (g in gears) {
+            canvas.save()
+            canvas.translate(g[0], g[1])
+            canvas.rotate(t * g[3])
+            scratchStrokePaint.color = Color.argb(65, 141, 110, 99)
+            scratchStrokePaint.strokeWidth = 18f
+            canvas.drawCircle(0f, 0f, g[2], scratchStrokePaint)
+            scratchStrokePaint.strokeWidth = 8f
+            for (i in 0..7) {
+                val a = (i * kotlin.math.PI / 4.0).toFloat()
+                canvas.drawLine(cos(a) * (g[2] - 28f), sin(a) * (g[2] - 28f), cos(a) * (g[2] + 22f), sin(a) * (g[2] + 22f), scratchStrokePaint)
+            }
+            canvas.restore()
+        }
+
+        // Glowing magma waterfalls pouring behind stone foundry pillars
+        for (px in floatArrayOf(w * 0.12f, w * 0.88f)) {
+            scratchFillPaint.color = Color.argb(120, 255, 87, 34)
+            canvas.drawRect(px - 22f, 220f, px + 22f, groundY, scratchFillPaint)
+            scratchFillPaint.color = Color.argb(170, 255, 193, 7)
+            canvas.drawRect(px - 8f, 220f, px + 8f, groundY, scratchFillPaint)
+            // Dark basalt archway framing
+            scratchFillPaint.color = 0xFF231411.toInt()
+            canvas.drawRect(px - 46f, 180f, px - 22f, groundY, scratchFillPaint)
+            canvas.drawRect(px + 22f, 180f, px + 46f, groundY, scratchFillPaint)
+        }
+
+        // Rising ambient volcanic embers
+        for (i in 0..17) {
+            val ex = ((i * 173f + t * (28f + (i % 4) * 14f)) % w)
+            val ey = groundY - (((t * (95f + (i % 5) * 32f) + i * 110f)) % (groundY - 200f))
+            val er = 3f + (i % 3) * 1.6f
+            scratchFillPaint.color = if (i % 2 == 0) Color.argb(180, 255, 171, 64) else Color.argb(150, 255, 61, 0)
+            canvas.drawCircle(ex, ey, er, scratchFillPaint)
+        }
+
+        // Floor Magma Surge Telegraph (warning lines rising before magma erupts!)
+        if (state.internal.forgeLavaTelegraph > 0f) {
+            val pulse = 0.5f + 0.5f * sin(t * 28f)
+            scratchFillPaint.color = Color.argb((75 + pulse * 95).toInt(), 255, 109, 0)
+            canvas.drawRect(0f, groundY - 26f, w, groundY + 12f, scratchFillPaint)
+            scratchStrokePaint.color = Color.argb((160 + pulse * 95).toInt(), 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawLine(0f, groundY - 6f, w, groundY - 6f, scratchStrokePaint)
+            drawCenteredBadge(canvas, "ATTENZIONE: COLATA DI MAGMA!", w * 0.5f, groundY - 58f, 0xFFFFAB40.toInt())
+        }
+
+        // Active Bubbling Magma Floor (Phase 1 periodic surge & Phase 2 permanent Magma Tide!)
+        if (state.internal.forgeLavaActive > 0f) {
+            val pulse = 0.5f + 0.5f * sin(t * 10f)
+            scratchFillPaint.color = 0xFFE64A19.toInt()
+            canvas.drawRect(0f, groundY - 18f, w, groundY + 46f, scratchFillPaint)
+            scratchFillPaint.color = Color.argb((185 + pulse * 65).toInt(), 255, 171, 0)
+            canvas.drawRect(0f, groundY - 16f, w, groundY - 4f, scratchFillPaint)
+            // Animated lava bubbles along the surface
+            for (i in 0..9) {
+                val bx = (i * 105f + 42f + sin(t * 2f + i) * 16f)
+                val br = 8f + 6f * (0.5f + 0.5f * sin(t * 7f + i * 1.4f))
+                scratchFillPaint.color = 0xFFFFE57F.toInt()
+                canvas.drawCircle(bx, groundY - 14f, br, scratchFillPaint)
+            }
+        }
+
+        // Golden Seismic Leap / Anvil Smash Target Ring on floor
+        if (state.internal.forgeTargetRingTimer > 0f) {
+            val rx = state.internal.forgeTargetRingX
+            val pulse = 0.5f + 0.5f * sin(t * 26f)
+            scratchStrokePaint.color = Color.argb((165 + pulse * 90).toInt(), 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 5f
+            tempRect.set(rx - 68f, groundY - 18f, rx + 68f, groundY + 14f)
+            canvas.drawOval(tempRect, scratchStrokePaint)
+            scratchFillPaint.color = Color.argb(85, 255, 61, 0)
+            canvas.drawOval(tempRect, scratchFillPaint)
+        }
+    }
+
+    private fun drawForgeMasterBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val dir = boss.facingDir.toFloat()
+        val t = state.elapsedTime
+        val isHit = boss.hitFlashTimer > 0f
+        val isHurt = state.internal.forgeHurtTimer > 0f
+        val isStunned = boss.isStunned
+        val isStuck = state.internal.forgeHammerStuckTimer > 0f
+        val isOverheated = state.internal.forgeOverheatTimer > 0f
+        val hasMagmaArmor = state.internal.forgeArmorActive
+        val isComet = state.internal.forgeCometTimer > 0f || boss.action == BossAction.TELEGRAPH_CHARGE
+        val isPhase4 = boss.phase == 4
+
+        val bobY = if (isStunned || isStuck) 12f else sin(t * 4.5f) * 5f
+        val hurtShakeX = if (isHurt) sin(t * 68f) * 8f else 0f
+
+        canvas.save()
+        canvas.translate(x + hurtShakeX, y + bobY)
+
+        // Blazing Comet Aura (Phase 3 dash / telegraph)
+        if (isComet) {
+            val pulse = 0.85f + 0.18f * sin(t * 32f)
+            scratchFillPaint.color = Color.argb(120, 255, 109, 0)
+            canvas.drawCircle(0f, 0f, r * 1.45f * pulse, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFFD54F.toInt()
+            scratchStrokePaint.strokeWidth = 6f
+            canvas.drawCircle(0f, 0f, r * 1.28f * pulse, scratchStrokePaint)
+        }
+
+        // Phase 2 Incandescent Magma Armor Shield Ring
+        if (hasMagmaArmor) {
+            val pulse = 0.5f + 0.5f * sin(t * 14f)
+            scratchFillPaint.color = Color.argb((70 + pulse * 40).toInt(), 255, 87, 34)
+            canvas.drawCircle(0f, 0f, r * 1.32f, scratchFillPaint)
+            scratchStrokePaint.color = Color.argb(230, 255, 171, 64)
+            scratchStrokePaint.strokeWidth = 6f
+            canvas.drawCircle(0f, 0f, r * 1.24f, scratchStrokePaint)
+        }
+
+        // Flowing ember-ash blacksmith cloak
+        scratchFillPaint.color = if (isHit) Color.WHITE else if (isPhase4) 0xFF8E1600.toInt() else 0xFF3E1C14.toInt()
+        tempPath.reset()
+        tempPath.moveTo(-dir * r * 0.25f, -r * 0.35f)
+        tempPath.lineTo(-dir * r * 1.05f, r * 0.85f)
+        tempPath.lineTo(dir * r * 0.45f, r * 0.85f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+
+        // Forged obsidian-and-bronze armored torso
+        scratchFillPaint.color = if (isHit) Color.WHITE else if (isPhase4) 0xFF2B1B17.toInt() else 0xFF372C2A.toInt()
+        tempRect.set(-r * 0.62f, -r * 0.42f, r * 0.62f, r * 0.72f)
+        canvas.drawRoundRect(tempRect, 20f, 20f, scratchFillPaint)
+        scratchStrokePaint.color = if (isPhase4) 0xFFFF3D00.toInt() else 0xFFFF8F00.toInt()
+        scratchStrokePaint.strokeWidth = 4.5f
+        canvas.drawRoundRect(tempRect, 20f, 20f, scratchStrokePaint)
+
+        // Glowing Furnace Chest Core
+        val corePulse = 0.88f + 0.16f * sin(t * (if (isPhase4) 16f else 8f))
+        scratchFillPaint.color = when {
+            isStunned || isOverheated -> 0xFF00E5FF.toInt()
+            isPhase4 -> 0xFFFF3D00.toInt()
+            else -> 0xFFFFAB00.toInt()
+        }
+        canvas.drawCircle(0f, r * 0.10f, r * 0.26f * corePulse, scratchFillPaint)
+        scratchFillPaint.color = 0xFFFFF8E1.toInt()
+        canvas.drawCircle(0f, r * 0.10f, r * 0.12f, scratchFillPaint)
+
+        // Heavy Forged Iron Pauldrons (shoulders)
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFF4E342E.toInt()
+        canvas.drawCircle(-r * 0.60f, -r * 0.18f, r * 0.28f, scratchFillPaint)
+        canvas.drawCircle(r * 0.60f, -r * 0.18f, r * 0.28f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFFB300.toInt()
+        scratchStrokePaint.strokeWidth = 3.5f
+        canvas.drawCircle(-r * 0.60f, -r * 0.18f, r * 0.28f, scratchStrokePaint)
+        canvas.drawCircle(r * 0.60f, -r * 0.18f, r * 0.28f, scratchStrokePaint)
+
+        // Horned Forge-Helm + Blazing Visor
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFF261C1A.toInt()
+        canvas.drawCircle(0f, -r * 0.58f, r * 0.36f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFFA000.toInt()
+        scratchStrokePaint.strokeWidth = 3.5f
+        canvas.drawCircle(0f, -r * 0.58f, r * 0.36f, scratchStrokePaint)
+        // Twin anvil horns on helm
+        scratchFillPaint.color = 0xFFFFB300.toInt()
+        for (s in floatArrayOf(-1f, 1f)) {
+            tempPath.reset()
+            tempPath.moveTo(s * r * 0.26f, -r * 0.78f)
+            tempPath.lineTo(s * r * 0.56f, -r * 1.10f)
+            tempPath.lineTo(s * r * 0.36f, -r * 0.62f)
+            tempPath.close()
+            canvas.drawPath(tempPath, scratchFillPaint)
+        }
+        // Glowing visor slit
+        scratchFillPaint.color = if (isStunned) 0xFF80DEEA.toInt() else 0xFFFFEA00.toInt()
+        tempRect.set(-r * 0.22f + dir * 6f, -r * 0.64f, r * 0.22f + dir * 6f, -r * 0.50f)
+        canvas.drawRoundRect(tempRect, 6f, 6f, scratchFillPaint)
+
+        // Colossal Molten Warhammer (or Twin Hammers in Phase 4!)
+        if (isStuck) {
+            // Hammer plunged straight down into the forge floor!
+            scratchFillPaint.color = 0xFF5D4037.toInt()
+            canvas.drawRect(dir * r * 0.36f - 6f, -r * 0.2f, dir * r * 0.36f + 6f, r * 0.85f, scratchFillPaint)
+            scratchFillPaint.color = 0xFFFF6D00.toInt()
+            tempRect.set(dir * r * 0.36f - 32f, r * 0.45f, dir * r * 0.36f + 32f, r * 0.92f)
+            canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFFE57F.toInt()
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawRoundRect(tempRect, 8f, 8f, scratchStrokePaint)
+        } else {
+            val swingDeg = when (boss.action) {
+                BossAction.TELEGRAPH_SHOCKWAVE, BossAction.TELEGRAPH_DIVE, BossAction.TELEGRAPH_VOLLEY -> -48f * dir
+                BossAction.TELEGRAPH_PILLARS -> (t * 540f) % 360f
+                else -> sin(t * 4f) * 10f
+            }
+            val handOffsets = if (isPhase4) floatArrayOf(dir * r * 0.72f, -dir * r * 0.68f) else floatArrayOf(dir * r * 0.74f)
+            for (hx in handOffsets) {
+                canvas.save()
+                canvas.translate(hx, r * 0.05f)
+                canvas.rotate(swingDeg)
+                scratchFillPaint.color = 0xFF5D4037.toInt()
+                tempRect.set(-6f, -r * 0.78f, 6f, r * 0.42f)
+                canvas.drawRoundRect(tempRect, 4f, 4f, scratchFillPaint)
+                scratchFillPaint.color = if (isPhase4) 0xFFFF3D00.toInt() else 0xFFFF6D00.toInt()
+                tempRect.set(-34f, -r * 0.96f, 34f, -r * 0.46f)
+                canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+                scratchStrokePaint.color = 0xFFFFD54F.toInt()
+                scratchStrokePaint.strokeWidth = 3.5f
+                canvas.drawRoundRect(tempRect, 8f, 8f, scratchStrokePaint)
+                canvas.restore()
+            }
+        }
+
+        // Steam clouds rising when Overheated or Stunned
+        if (isOverheated || isStunned) {
+            for (i in 0..3) {
+                val sx = (i - 1.5f) * 26f + sin(t * 8f + i) * 8f
+                val sy = -r * 0.95f - ((t * 75f + i * 22f) % 55f)
+                scratchFillPaint.color = Color.argb(155, 224, 247, 250)
+                canvas.drawCircle(sx, sy, 12f, scratchFillPaint)
+            }
+        }
+
+        canvas.restore()
+
+        // Contextual status callout badge above Efesto
+        when {
+            isStunned -> drawCenteredBadge(canvas, "STORDITO! (x1.5)", x, y - r - 28f, 0xFF00E5FF.toInt())
+            isStuck -> drawCenteredBadge(canvas, "MARTELLO INCASTRATO! (x1.5)", x, y - r - 28f, 0xFFFFD54F.toInt())
+            isOverheated -> drawCenteredBadge(canvas, "SURRISCALDATO! (x1.5)", x, y - r - 28f, 0xFF80DEEA.toInt())
+            hasMagmaArmor -> drawCenteredBadge(canvas, "ROMPI LE ${state.internal.forgeValvesRemaining} VALVOLE!", x, y - r - 28f, 0xFF00E5FF.toInt())
+        }
+
+        val statusLabel = when (boss.phase) {
+            1 -> "FASE 1/4 • FORGIA BOLLENTE"
+            2 -> if (hasMagmaArmor) "FASE 2/4 • VALVOLE (${state.internal.forgeValvesRemaining}/2)" else "FASE 2/4 • ARMATURA ROTTA!"
+            3 -> "FASE 3/4 • RIFLETTI IL NUCLEO"
+            else -> "FASE 4/4 • CUORE DELLA FORGIA"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
     companion object {
         private const val BOSS_KIND_SHADOW = 0
         private const val BOSS_KIND_IRON = 1
@@ -5285,5 +5683,6 @@ class GameRenderer {
         private const val BOSS_KIND_ECLIPSE = 16
         private const val BOSS_KIND_SELENE = 17
         private const val BOSS_KIND_STATUE = 18
+        private const val BOSS_KIND_EFESTO = 19
     }
 }
