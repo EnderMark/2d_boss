@@ -90,10 +90,13 @@ object BossSoundtracks {
         intArrayOf(1, 0, 1, 2, 3, 0, 2, 1, 1, 0, 2, 0, 3, 2, 1, 2)
     )
 
-    fun forLevel(levelId: Int): BossTrack {
+    fun forLevel(levelId: Int, phase: Int = 1): BossTrack {
         val id = levelId.coerceAtLeast(1)
+        val effectivePhase = phase.coerceIn(1, 4)
+        // Unique motif/progression seed per phase for Sigrid (Level 31), unchanged for all other levels!
+        val motifSeed = if (id == 31) 310 + effectivePhase else id
 
-        // Curated thematic parameters for signature bosses + unique deterministic variety for all 28!
+        // Curated thematic parameters for signature bosses + unique deterministic variety for all levels!
         val rootMidi: Int
         val scaleIdx: Int
         val stepMs: Int
@@ -125,6 +128,22 @@ object BossSoundtracks {
             30 -> { // Efesto (heavy volcanic anvil & molten brass Phrygian-Dominant anthem)
                 rootMidi = 59; scaleIdx = 4; stepMs = 152; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
             }
+            31 -> { // Sigrid — changes soundtrack every phase!
+                when (effectivePhase) {
+                    1 -> { // Phase 1: Cozy upbeat Flemish Kitchen groove (Lydian)
+                        rootMidi = 65; scaleIdx = 6; stepMs = 158; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE
+                    }
+                    2 -> { // Phase 2: Main Stage Festival electro-rave beat (Natural Minor)
+                        rootMidi = 62; scaleIdx = 0; stepMs = 128; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
+                    }
+                    3 -> { // Phase 3: Exhilarating Alpine Ski slalom synthwave (Dorian)
+                        rootMidi = 67; scaleIdx = 2; stepMs = 136; leadWave = WaveKind.SQUARE; bassWave = WaveKind.TRIANGLE
+                    }
+                    else -> { // Phase 4: Hyper-tempo Afterparty Sprint finale (Harmonic Minor)
+                        rootMidi = 64; scaleIdx = 5; stepMs = 118; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                }
+            }
             3, 14 -> { // Hanoi / Spa (pentatonic Eastern)
                 rootMidi = 64 - (id % 3); scaleIdx = 3; stepMs = 165; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE
             }
@@ -142,12 +161,12 @@ object BossSoundtracks {
         }
 
         val scale = SCALES[scaleIdx]
-        val prog = PROGRESSIONS[(id * 3 + 2) % PROGRESSIONS.size]
-        val motifA = MOTIFS_A[(id * 2) % MOTIFS_A.size]
-        val motifB = MOTIFS_B[(id * 3 + 1) % MOTIFS_B.size]
-        val motifC = MOTIFS_C[(id * 5) % MOTIFS_C.size]
-        val motifBridge = MOTIFS_BRIDGE[(id * 7) % MOTIFS_BRIDGE.size]
-        val drums = DRUM_PATTERNS[(id * 2 + 1) % DRUM_PATTERNS.size]
+        val prog = PROGRESSIONS[(motifSeed * 3 + 2) % PROGRESSIONS.size]
+        val motifA = MOTIFS_A[(motifSeed * 2) % MOTIFS_A.size]
+        val motifB = MOTIFS_B[(motifSeed * 3 + 1) % MOTIFS_B.size]
+        val motifC = MOTIFS_C[(motifSeed * 5) % MOTIFS_C.size]
+        val motifBridge = MOTIFS_BRIDGE[(motifSeed * 7) % MOTIFS_BRIDGE.size]
+        val drums = DRUM_PATTERNS[(motifSeed * 2 + 1) % DRUM_PATTERNS.size]
 
         val leadHz = DoubleArray(64)
         val bassHz = DoubleArray(64)

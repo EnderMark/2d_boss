@@ -267,6 +267,9 @@ class GameSurfaceView(
                 try {
                     synchronized(stateLock) {
                         engine.update(dt)
+                        if (level.enableSigrid) {
+                            soundManager.setPhase(engine.state.boss.phase)
+                        }
                         soundEvents = engine.drainSoundEvents()
                         renderer.render(AndroidCanvasAdapter(canvas), engine.state)
                     }

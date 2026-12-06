@@ -40,7 +40,10 @@ enum class ProjectileKind {
     REFLECTABLE_ORB,
     LUNAR_BOMB,
     FORGE_HAMMER,
-    MAGMA_SLAG
+    MAGMA_SLAG,
+    SIGRID_PAN,
+    SIGRID_VOICE_WAVE,
+    SIGRID_SNOWBALL
 }
 
 enum class WeaponType(val displayName: String) {
@@ -371,7 +374,25 @@ class EngineInternalState(
     var forgeTargetRingTimer: Float = 0f,
     var forgePerchIndex: Int = 0,
     var forgeHitsWhileStunned: Int = 0,
-    var forgeLavaCycleTimer: Float = 4.2f
+    var forgeLavaCycleTimer: Float = 4.2f,
+    var sigridAttackIndex: Int = 0,
+    var sigridHurtTimer: Float = 0f,
+    var sigridTransitionTimer: Float = 0f,
+    var sigridShoutText: String = "",
+    var sigridShoutTimer: Float = 0f,
+    var sigridLeapTimer: Float = 0f,
+    var sigridLeapStartX: Float = 500f,
+    var sigridLeapStartY: Float = 1100f,
+    var sigridLeapEndX: Float = 500f,
+    var sigridLeapEndY: Float = 1100f,
+    var sigridSlalomTimer: Float = 0f,
+    var sigridSlalomVx: Float = 0f,
+    var sigridSlalomVy: Float = 0f,
+    var sigridFestivalShield: Boolean = false,
+    var sigridSpeakersRemaining: Int = 0,
+    var sigridTiredTimer: Float = 0f,
+    var sigridHitsWhileStunned: Int = 0,
+    var sigridPerchIndex: Int = 0
 )
 
 class CrystalBarrier(

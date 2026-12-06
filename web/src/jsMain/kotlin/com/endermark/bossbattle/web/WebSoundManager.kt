@@ -20,6 +20,7 @@ class WebSoundManager {
     private var musicStep: Int = 0
     private var isPlayingLevel: Boolean = false
     private var currentLevelId: Int = 1
+    private var currentPhase: Int = 1
     private var currentTrack: BossTrack = BossSoundtracks.forLevel(1)
 
     private fun waveName(kind: WaveKind): String = when (kind) {
@@ -38,10 +39,16 @@ class WebSoundManager {
         }
     }
 
-    fun startMusic(levelId: Int = currentLevelId) {
+    fun setPhase(phase: Int) {
+        if (!isPlayingLevel || phase == currentPhase) return
+        startMusic(currentLevelId, phase)
+    }
+
+    fun startMusic(levelId: Int = currentLevelId, phase: Int = 1) {
         stopMusic()
         currentLevelId = levelId
-        currentTrack = BossSoundtracks.forLevel(levelId)
+        currentPhase = phase
+        currentTrack = BossSoundtracks.forLevel(levelId, phase)
         musicStep = 0
         isPlayingLevel = true
         if (!musicEnabled) return

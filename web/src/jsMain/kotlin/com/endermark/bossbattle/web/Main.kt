@@ -315,6 +315,9 @@ private fun initApp() {
         if (eng != null) {
             applyInputs()
             eng.update(dt)
+            if (eng.level.enableSigrid) {
+                sound.setPhase(eng.state.boss.phase)
+            }
             for (evt in eng.drainSoundEvents()) {
                 sound.play(evt)
             }

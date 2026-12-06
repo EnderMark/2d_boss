@@ -23,7 +23,8 @@ enum class ArenaTheme {
     HOLLOW_SANCTUM,
     CRYSTAL_TERRACE,
     ANCIENT_TEMPLE,
-    VOLCANIC_FORGE
+    VOLCANIC_FORGE,
+    SIGRID_STAGE
 }
 
 class BossLevel(
@@ -56,6 +57,7 @@ class BossLevel(
     val enableGiantStatue: Boolean = false,
     val startInFinalPhase: Boolean = false,
     val enableForgeMaster: Boolean = false,
+    val enableSigrid: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -637,6 +639,27 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_31 = BossLevel(
+        id = 31,
+        title = "LIVELLO 31 • SIGRID",
+        bossName = "SIGRID",
+        subtitle = "4 Fasi • Cucina fiamminga, Main Stage festival, discesa sugli sci e sprint finale (musica diversa a ogni fase!)",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.SIGRID_STAGE,
+        hasShield = false,
+        bossMaxHp = 380,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableLasers = true,
+        enableSigrid = true,
+        bossBaseSpeed = 235f,
+        bossAttackInterval = 1.25f,
+        bossEnragedAttackInterval = 0.88f,
+        bossProjectileSpeed = 540f,
+        bossEnragedProjectileSpeed = 660f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -667,7 +690,8 @@ object LevelCatalog {
         LEVEL_27,
         LEVEL_28,
         LEVEL_29,
-        LEVEL_30
+        LEVEL_30,
+        LEVEL_31
     )
 
     fun findById(id: Int): BossLevel {

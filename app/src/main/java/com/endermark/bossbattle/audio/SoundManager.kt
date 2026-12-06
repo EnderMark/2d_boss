@@ -23,7 +23,12 @@ class SoundManager(
     )
 
     private val sfxCache: Map<GameSoundEvent, FloatArray> = buildSfxBuffers()
-    private val musicLoop: FloatArray = synthesizeBossMusicLoop(levelId)
+    private val levelIdValue: Int = levelId
+    private val phaseMusicCache = mutableMapOf<Int, FloatArray>()
+    @Volatile
+    private var musicLoop: FloatArray = synthesizeBossMusicLoop(levelId, 1).also { phaseMusicCache[1] = it }
+    @Volatile
+    private var currentPhase: Int = 1
     private val activeVoices = CopyOnWriteArrayList<ActiveVoice>()
 
     @Volatile
@@ -38,6 +43,16 @@ class SoundManager(
     @Volatile
     private var running = false
     private var audioThread: Thread? = null
+
+    fun setPhase(phase: Int) {
+        val clamped = phase.coerceIn(1, 4)
+        if (clamped == currentPhase) return
+        currentPhase = clamped
+        val nextLoop = synchronized(phaseMusicCache) {
+            phaseMusicCache.getOrPut(clamped) { synthesizeBossMusicLoop(levelIdValue, clamped) }
+        }
+        musicLoop = nextLoop
+    }
 
     fun applySettings(settings: AudioSettings) {
         masterVolume = settings.masterVolume
@@ -116,14 +131,18 @@ class SoundManager(
                 val vol = masterVolume
                 val playMusic = musicEnabled
                 val playSfx = sfxEnabled
+                val activeLoop = musicLoop
+                if (musicIndex >= activeLoop.size) {
+                    musicIndex = 0
+                }
 
                 for (i in 0 until chunkSamples) {
                     var mix = 0f
-                    if (playMusic) {
-                        mix += musicLoop[musicIndex]
+                    if (playMusic && activeLoop.isNotEmpty()) {
+                        mix += activeLoop[musicIndex]
                     }
                     musicIndex += 1
-                    if (musicIndex >= musicLoop.size) {
+                    if (musicIndex >= activeLoop.size) {
                         musicIndex = 0
                     }
 
@@ -169,13 +188,13 @@ class SoundManager(
         }
     }
 
-    private fun synthesizeBossMusicLoop(levelId: Int): FloatArray {
-        val track = BossSoundtracks.forLevel(levelId)
+    private fun synthesizeBossMusicLoop(levelId: Int, phase: Int = 1): FloatArray {
+        val track = BossSoundtracks.forLevel(levelId, phase)
         val stepDurationSec = track.stepMs / 1000.0
         val samplesPerStep = (SAMPLE_RATE * stepDurationSec).toInt()
         val totalSteps = track.leadHz.size
         val out = FloatArray(samplesPerStep * totalSteps)
-        val rng = Random(levelId * 9973)
+        val rng = Random((levelId * 31 + phase) * 9973)
 
         for (step in 0 until totalSteps) {
             val leadFreq = track.leadHz[step]

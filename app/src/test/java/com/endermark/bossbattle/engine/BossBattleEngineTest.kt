@@ -19,8 +19,8 @@ import org.junit.Test
 class BossBattleEngineTest {
 
     @Test
-    fun levelCatalogContainsAllThirtyLevels() {
-        assertEquals(30, LevelCatalog.levels.size)
+    fun levelCatalogContainsAllThirtyOneLevels() {
+        assertEquals(31, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -991,6 +991,83 @@ class BossBattleEngineTest {
         engine.triggerMeleeAttack()
         engine.update(0.016f)
         assertEquals(4, engine.state.boss.phase)
+        assertEquals(2, engine.state.platforms.size)
+    }
+
+    @Test
+    fun sigridLevel31FourPhasesAndPerPhaseMusicWork() {
+        // Verify 4 distinct soundtracks across Sigrid's 4 phases!
+        val tracks = (1..4).map { com.endermark.bossbattle.audio.BossSoundtracks.forLevel(31, it) }
+        assertEquals(4, tracks.map { it.stepMs }.toSet().size)
+
+        val engine = BossBattleEngine(level = LevelCatalog.LEVEL_31)
+        engine.startGame()
+        engine.state.introDialogTimer = 0f
+
+        assertEquals(1, engine.state.boss.phase)
+        assertEquals(380, engine.state.boss.maxHp)
+        assertEquals(3, engine.state.platforms.size)
+
+        // Zero contact damage
+        engine.state.player.x = engine.state.boss.x
+        engine.state.player.y = engine.state.boss.y
+        val hpBefore = engine.state.player.hp
+        engine.update(0.016f)
+        assertEquals(hpBefore, engine.state.player.hp)
+
+        // Push to Phase 2 (<= 75% HP): Main Stage Festival + 2 DJ Speakers + "OK, I GO TO BED!"
+        engine.state.boss.hp = 286
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.facingDir = 1
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(2, engine.state.boss.phase)
+        assertEquals("OK, I GO TO BED!", engine.state.internal.sigridShoutText)
+        assertTrue(engine.state.internal.sigridFestivalShield)
+        assertEquals(2, engine.state.internal.sigridSpeakersRemaining)
+        assertEquals(4, engine.state.platforms.size)
+
+        // Slash both DJ Speakers -> shatters Festival Shield & stuns Sigrid!
+        engine.state.internal.sigridTransitionTimer = 0f
+        for (speaker in engine.state.barriers.toList()) {
+            engine.state.player.x = speaker.x - 36f
+            engine.state.player.y = speaker.y
+            engine.state.player.facingDir = 1
+            engine.state.player.meleeCooldown = 0f
+            engine.state.player.meleeTimer = 0f
+            engine.triggerMeleeAttack()
+            engine.update(0.016f)
+        }
+        assertFalse(engine.state.internal.sigridFestivalShield)
+        assertTrue(engine.state.boss.isStunned)
+        assertEquals("NOOO THE BEAT!!", engine.state.internal.sigridShoutText)
+
+        // Push to Phase 3 (<= 50% HP): Alpine Ski Slalom (5 snow ramps)
+        engine.state.boss.hp = 191
+        engine.state.player.x = engine.state.boss.x - 40f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.facingDir = 1
+        engine.state.player.meleeCooldown = 0f
+        engine.state.player.meleeTimer = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(3, engine.state.boss.phase)
+        assertEquals("OK, I GO TO BED!", engine.state.internal.sigridShoutText)
+        assertEquals(5, engine.state.platforms.size)
+
+        // Push to Phase 4 (<= 25% HP): Afterparty Sprint Finale (2 tactical side platforms)
+        engine.state.internal.sigridTransitionTimer = 0f
+        engine.state.boss.hp = 96
+        engine.state.player.x = engine.state.boss.x - 40f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.facingDir = 1
+        engine.state.player.meleeCooldown = 0f
+        engine.state.player.meleeTimer = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(4, engine.state.boss.phase)
+        assertEquals("OK, I GO TO BED!", engine.state.internal.sigridShoutText)
         assertEquals(2, engine.state.platforms.size)
     }
 }

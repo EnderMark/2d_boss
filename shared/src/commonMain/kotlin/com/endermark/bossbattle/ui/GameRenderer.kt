@@ -525,6 +525,7 @@ class GameRenderer {
             ArenaTheme.CRYSTAL_TERRACE -> drawCrystalTerraceBackground(canvas, state)
             ArenaTheme.ANCIENT_TEMPLE -> drawAncientTempleBackground(canvas, state)
             ArenaTheme.VOLCANIC_FORGE -> drawVolcanicForgeBackground(canvas, state)
+            ArenaTheme.SIGRID_STAGE -> drawSigridBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
             ArenaTheme.PARIS -> drawParisBackground(canvas, state)
@@ -571,6 +572,7 @@ class GameRenderer {
                 ArenaTheme.CRYSTAL_TERRACE -> drawCrystalSniperBoss(canvas, state)
                 ArenaTheme.ANCIENT_TEMPLE -> drawGiantStatueBoss(canvas, state)
                 ArenaTheme.VOLCANIC_FORGE -> drawForgeMasterBoss(canvas, state)
+                ArenaTheme.SIGRID_STAGE -> drawSigridBoss(canvas, state)
                 ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
                     drawAshenWardenBoss(canvas, state)
                 } else {
@@ -1398,6 +1400,52 @@ class GameRenderer {
                     scratchStrokePaint.strokeWidth = 3f
                     canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.12f, scratchStrokePaint)
                 }
+                ProjectileKind.SIGRID_PAN -> {
+                    // Spinning cast-iron Flemish frying pan with golden waffle!
+                    canvas.save()
+                    canvas.translate(projectile.x, projectile.y)
+                    canvas.rotate(state.elapsedTime * 580f)
+                    // Pan handle
+                    scratchFillPaint.color = 0xFF3E2723.toInt()
+                    tempRect.set(projectile.radius * 0.65f, -4f, projectile.radius * 1.55f, 4f)
+                    canvas.drawRoundRect(tempRect, 3f, 3f, scratchFillPaint)
+                    // Cast-iron pan body
+                    scratchFillPaint.color = 0xFF263238.toInt()
+                    canvas.drawCircle(0f, 0f, projectile.radius, scratchFillPaint)
+                    // Golden Belgian waffle inside!
+                    scratchFillPaint.color = 0xFFFFCA28.toInt()
+                    canvas.drawCircle(0f, 0f, projectile.radius * 0.68f, scratchFillPaint)
+                    scratchStrokePaint.color = 0xFFFF8F00.toInt()
+                    scratchStrokePaint.strokeWidth = 2.5f
+                    canvas.drawLine(-7f, -7f, 7f, -7f, scratchStrokePaint)
+                    canvas.drawLine(-7f, 0f, 7f, 0f, scratchStrokePaint)
+                    canvas.drawLine(-7f, 7f, 7f, 7f, scratchStrokePaint)
+                    canvas.drawLine(-4f, -9f, -4f, 9f, scratchStrokePaint)
+                    canvas.drawLine(4f, -9f, 4f, 9f, scratchStrokePaint)
+                    canvas.restore()
+                }
+                ProjectileKind.SIGRID_VOICE_WAVE -> {
+                    // Loud voice concentric sonic rings!
+                    val pulse = 0.85f + 0.22f * sin(state.elapsedTime * 28f)
+                    scratchFillPaint.color = Color.argb(130, 224, 64, 251)
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.15f * pulse, scratchFillPaint)
+                    scratchStrokePaint.color = 0xFF00E5FF.toInt()
+                    scratchStrokePaint.strokeWidth = 4.5f
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.25f * pulse, scratchStrokePaint)
+                    scratchStrokePaint.color = 0xFFFFEA00.toInt()
+                    scratchStrokePaint.strokeWidth = 3f
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 0.70f, scratchStrokePaint)
+                }
+                ProjectileKind.SIGRID_SNOWBALL -> {
+                    // Sparkling alpine snowball!
+                    scratchFillPaint.color = 0xFFE1F5FE.toInt()
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.08f, scratchFillPaint)
+                    scratchFillPaint.color = Color.WHITE
+                    canvas.drawCircle(projectile.x - 4f, projectile.y - 4f, projectile.radius * 0.62f, scratchFillPaint)
+                    scratchStrokePaint.color = 0xFF4FC3F7.toInt()
+                    scratchStrokePaint.strokeWidth = 3f
+                    canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.08f, scratchStrokePaint)
+                }
                 ProjectileKind.PLAYER_BOLT -> {
                     tempRect.set(
                         projectile.x - projectile.radius * 0.55f,
@@ -2177,6 +2225,57 @@ class GameRenderer {
                 canvas.drawCircle(left + 16f + jitterX, midY, 3.5f, scratchFillPaint)
                 canvas.drawCircle(platform.x + jitterX, midY, 3.5f, scratchFillPaint)
                 canvas.drawCircle(right - 16f + jitterX, midY, 3.5f, scratchFillPaint)
+                return@forEachIndexed
+            }
+
+            if (state.level.arenaTheme == ArenaTheme.SIGRID_STAGE) {
+                val alpha = (255 * ease).toInt().coerceIn(40, 255)
+                val isCrumbling = platform.isBreakable && platform.crumbleTimer > 0f
+                val jitterX = if (isCrumbling) sin(state.elapsedTime * 55f) * 4f else 0f
+                val phase = state.boss.phase
+                when (phase) {
+                    1 -> {
+                        // Warm Flemish oak kitchen shelf with brass trim!
+                        scratchFillPaint.color = Color.argb(alpha, 121, 85, 72)
+                        tempRect.set(left, top, right, bottom + 6f)
+                        canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+                        scratchStrokePaint.color = Color.argb(alpha, 255, 213, 79)
+                        scratchStrokePaint.strokeWidth = 3.5f
+                        canvas.drawRoundRect(tempRect, 8f, 8f, scratchStrokePaint)
+                    }
+                    2 -> {
+                        // Neon Main Stage festival speaker deck pulsing to the beat!
+                        val beat = 0.5f + 0.5f * sin(state.elapsedTime * 16f)
+                        scratchFillPaint.color = Color.argb(alpha, 26, 20, 48)
+                        tempRect.set(left, top, right, bottom + 8f)
+                        canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
+                        scratchStrokePaint.color = if (platform.vx != 0f) {
+                            Color.argb(alpha, 0, 229, 255)
+                        } else {
+                            Color.argb((alpha * (0.7f + beat * 0.3f)).toInt(), 224, 64, 251)
+                        }
+                        scratchStrokePaint.strokeWidth = 4f
+                        canvas.drawRoundRect(tempRect, 10f, 10f, scratchStrokePaint)
+                    }
+                    3 -> {
+                        // Snow-topped Alpine ski ramp!
+                        scratchFillPaint.color = if (isCrumbling) Color.argb(alpha, 180, 220, 240) else Color.argb(alpha, 225, 245, 254)
+                        tempRect.set(left + jitterX, top, right + jitterX, bottom + 6f)
+                        canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
+                        scratchStrokePaint.color = if (isCrumbling) Color.argb(alpha, 255, 171, 64) else Color.argb(alpha, 41, 182, 246)
+                        scratchStrokePaint.strokeWidth = 3.5f
+                        canvas.drawRoundRect(tempRect, 10f, 10f, scratchStrokePaint)
+                    }
+                    else -> {
+                        // Golden Sunset Afterparty deck!
+                        scratchFillPaint.color = Color.argb(alpha, 74, 20, 60)
+                        tempRect.set(left, top, right, bottom + 6f)
+                        canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
+                        scratchStrokePaint.color = Color.argb(alpha, 255, 202, 40)
+                        scratchStrokePaint.strokeWidth = 3.5f
+                        canvas.drawRoundRect(tempRect, 10f, 10f, scratchStrokePaint)
+                    }
+                }
                 return@forEachIndexed
             }
 
@@ -3150,6 +3249,7 @@ class GameRenderer {
         ArenaTheme.CRYSTAL_TERRACE -> BOSS_KIND_SELENE
         ArenaTheme.ANCIENT_TEMPLE -> BOSS_KIND_STATUE
         ArenaTheme.VOLCANIC_FORGE -> BOSS_KIND_EFESTO
+        ArenaTheme.SIGRID_STAGE -> BOSS_KIND_SIGRID
         ArenaTheme.DEEP_SPACE -> when {
             state.level.enableEclipseBoss -> BOSS_KIND_ECLIPSE
             state.level.enablePlayerSpecial -> BOSS_KIND_LEVIATHAN
@@ -3845,6 +3945,39 @@ class GameRenderer {
                 }
                 drawCenteredBadge(canvas, "...FORGIA SPENTA...", x, y - r - 28f, 0xFFFFAB40.toInt())
             }
+            BOSS_KIND_SIGRID -> {
+                // Instead of exploding, Sigrid pulls out a cozy pillow & sleeping bag and goes to sleep!
+                val bedY = state.groundY - 28f
+                // Cozy lavender-blue sleeping bag
+                scratchFillPaint.color = 0xFF5C6BC0.toInt()
+                tempRect.set(x - 76f, bedY - 24f, x + 56f, bedY + 24f)
+                canvas.drawRoundRect(tempRect, 20f, 20f, scratchFillPaint)
+                scratchStrokePaint.color = 0xFFC5CAE9.toInt()
+                scratchStrokePaint.strokeWidth = 3.5f
+                canvas.drawRoundRect(tempRect, 20f, 20f, scratchStrokePaint)
+                // Fluffy white pillow
+                scratchFillPaint.color = 0xFFFFF8E1.toInt()
+                tempRect.set(x + 36f, bedY - 26f, x + 84f, bedY + 18f)
+                canvas.drawRoundRect(tempRect, 14f, 14f, scratchFillPaint)
+                // Sigrid's head + flowing blonde hair resting peacefully on the pillow
+                scratchFillPaint.color = 0xFFFFD54F.toInt()
+                canvas.drawCircle(x + 62f, bedY - 4f, 25f, scratchFillPaint)
+                scratchFillPaint.color = 0xFFFFE0BD.toInt()
+                canvas.drawCircle(x + 56f, bedY - 2f, 18f, scratchFillPaint)
+                // Closed peaceful sleeping eyes
+                scratchStrokePaint.color = 0xFF4E342E.toInt()
+                scratchStrokePaint.strokeWidth = 3f
+                canvas.drawLine(x + 48f, bedY - 5f, x + 55f, bedY - 5f, scratchStrokePaint)
+                canvas.drawLine(x + 59f, bedY - 5f, x + 66f, bedY - 5f, scratchStrokePaint)
+                // Floating "Zzz" bubbles!
+                for (i in 0..2) {
+                    val rise = ((dt * 42f + i * 26f) % 85f)
+                    val zx = x + 65f + i * 18f + sin(dt * 3f + i) * 6f
+                    val zy = bedY - 36f - rise
+                    drawCenteredBadge(canvas, if (i == 2) "Z" else "z", zx, zy, 0xFFB3E5FC.toInt())
+                }
+                drawCenteredBadge(canvas, "\"OK, I GO TO BED!\"", x, bedY - 125f, 0xFFFFD54F.toInt())
+            }
         }
     }
 
@@ -4285,6 +4418,7 @@ class GameRenderer {
         val isEclipse = state.level.enableEclipseBoss
         val isSelene = state.level.enableGlassCannon
         val isEfesto = state.level.enableForgeMaster
+        val isSigrid = state.level.enableSigrid
         val total = 4.8f
         val elapsed = (total - state.introDialogTimer).coerceIn(0f, total)
         val page = when {
@@ -4293,6 +4427,11 @@ class GameRenderer {
             else -> 2
         }
         val line1 = when {
+            isSigrid -> when (page) {
+                0 -> "\"HEY!! PRONTO A CUCINARE,"
+                1 -> "\"BALLARE AL FESTIVAL,"
+                else -> "\"E SE MI STUFI TROPPO..."
+            }
             isEfesto -> when (page) {
                 0 -> "\"Benvenuto nella mia Forgia,"
                 1 -> "\"Salta il magma, rompi le valvole"
@@ -4320,6 +4459,11 @@ class GameRenderer {
             }
         }
         val line2 = when {
+            isSigrid -> when (page) {
+                0 -> "WAFFLE E PADELLE VOLANTI?!\""
+                1 -> "E SCIARE GIÙ A TUTTA VELOCITÀ?!\""
+                else -> "OK, I GO TO BED!!\""
+            }
             isEfesto -> when (page) {
                 0 -> "dove il ferro diventa fuoco!\""
                 1 -> "e sfrutta ogni mio errore!\""
@@ -4347,6 +4491,7 @@ class GameRenderer {
             }
         }
         val accent = when {
+            isSigrid -> 0xFFFFD54F.toInt()
             isEfesto -> 0xFFFF6D00.toInt()
             isSelene -> 0xFFF48FB1.toInt()
             isEclipse -> 0xFFE040FB.toInt()
@@ -4354,6 +4499,7 @@ class GameRenderer {
             else -> 0xFF80DEEA.toInt()
         }
         val speaker = when {
+            isSigrid -> "SIGRID • FIAMMINGA INARRESTABILE"
             isEfesto -> "EFESTO, SIGNORE DELLA FORGIA"
             isSelene -> "SELENE, LA CECCHINA"
             isEclipse -> "L'ARALDO DELL'ECLISSI"
@@ -5069,6 +5215,33 @@ class GameRenderer {
                 drawCenteredBadge(canvas, "VALVOLA", b.x, b.y - 46f, 0xFF00E5FF.toInt())
                 continue
             }
+            if (state.level.enableSigrid) {
+                val beat = 0.5f + 0.5f * sin(t * 18f)
+                val isHit = b.hitFlashTimer > 0f
+                // Neon magenta sound-wave tether to Sigrid's Festival Shield!
+                scratchStrokePaint.color = Color.argb((125 + beat * 95).toInt(), 224, 64, 251)
+                scratchStrokePaint.strokeWidth = 5f
+                canvas.drawLine(b.x, b.y - 12f, state.boss.x, state.boss.y, scratchStrokePaint)
+
+                // Speaker cabinet
+                scratchFillPaint.color = if (isHit) Color.WHITE else 0xFF1A142D.toInt()
+                tempRect.set(b.x - 28f, b.y - 40f, b.x + 28f, b.y + 42f)
+                canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
+                scratchStrokePaint.color = 0xFF00E5FF.toInt()
+                scratchStrokePaint.strokeWidth = 3.5f
+                canvas.drawRoundRect(tempRect, 10f, 10f, scratchStrokePaint)
+
+                // Thumping subwoofer + tweeter cones!
+                scratchFillPaint.color = 0xFFE040FB.toInt()
+                canvas.drawCircle(b.x, b.y + 12f, 16f + beat * 4f, scratchFillPaint)
+                scratchFillPaint.color = 0xFF120B24.toInt()
+                canvas.drawCircle(b.x, b.y + 12f, 7f, scratchFillPaint)
+                scratchFillPaint.color = 0xFFFFEA00.toInt()
+                canvas.drawCircle(b.x, b.y - 20f, 9f + beat * 2f, scratchFillPaint)
+
+                drawCenteredBadge(canvas, "CASSA DJ", b.x, b.y - 54f, 0xFFE040FB.toInt())
+                continue
+            }
             val halfW = b.width * 0.5f
             val halfH = b.height * 0.5f
             val spawnP = if (b.spawnTimer > 0f) (1f - (b.spawnTimer / 0.48f).coerceIn(0f, 1f)) else 1f
@@ -5663,6 +5836,312 @@ class GameRenderer {
         phaseBadgePaint.textAlign = Paint.Align.LEFT
     }
 
+    private fun drawSigridBackground(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val groundY = state.groundY
+        val phase = state.boss.phase
+
+        when (phase) {
+            1 -> {
+                // Phase 1: Warm Flemish Bistro Kitchen (cream/terracotta wall, hanging copper pans, cozy tiles!)
+                skyGradientPaint.shader = LinearGradient(
+                    0f, 0f, 0f, h,
+                    intArrayOf(0xFF3E2723.toInt(), 0xFF5D4037.toInt(), 0xFF8D6E63.toInt(), 0xFF3E2723.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+                skyGradientPaint.shader = null
+                // Hanging copper pan rack across upper kitchen
+                scratchStrokePaint.color = 0xFFFFB300.toInt()
+                scratchStrokePaint.strokeWidth = 6f
+                canvas.drawLine(110f, 265f, w - 110f, 265f, scratchStrokePaint)
+                for (i in 0..4) {
+                    val px = 180f + i * 160f
+                    val sway = sin(t * 2.2f + i) * 5f
+                    scratchStrokePaint.color = 0xFFFFCA28.toInt()
+                    scratchStrokePaint.strokeWidth = 3f
+                    canvas.drawLine(px, 265f, px + sway, 325f, scratchStrokePaint)
+                    scratchFillPaint.color = 0xFFD87A3A.toInt()
+                    canvas.drawCircle(px + sway, 355f, 30f, scratchFillPaint)
+                    scratchFillPaint.color = 0xFFFFCC80.toInt()
+                    canvas.drawCircle(px + sway - 8f, 347f, 10f, scratchFillPaint)
+                }
+                // Warm rising kitchen steam wisps
+                for (i in 0..11) {
+                    val sx = (i * 93f + 45f) % w
+                    val sy = groundY - (((t * 58f + i * 95f)) % 640f)
+                    scratchFillPaint.color = Color.argb(60, 255, 248, 225)
+                    canvas.drawCircle(sx + sin(t * 2f + i) * 14f, sy, 16f, scratchFillPaint)
+                }
+            }
+            2 -> {
+                // Phase 2: Main Stage Belgian Festival Night (strobe spotlight beams + confetti!)
+                skyGradientPaint.shader = LinearGradient(
+                    0f, 0f, 0f, h,
+                    intArrayOf(0xFF0A0618.toInt(), 0xFF1A0B3B.toInt(), 0xFF311B62.toInt(), 0xFF120826.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+                skyGradientPaint.shader = null
+                // Sweeping neon stage spotlights
+                val beamColors = intArrayOf(
+                    Color.argb(72, 0, 229, 255),
+                    Color.argb(72, 224, 64, 251),
+                    Color.argb(72, 255, 234, 0)
+                )
+                for (i in 0..2) {
+                    val topX = w * (0.20f + i * 0.30f)
+                    val botX = w * 0.5f + sin(t * (1.8f + i * 0.6f) + i * 2f) * 340f
+                    scratchFillPaint.color = beamColors[i]
+                    tempPath.reset()
+                    tempPath.moveTo(topX - 18f, 180f)
+                    tempPath.lineTo(topX + 18f, 180f)
+                    tempPath.lineTo(botX + 120f, groundY)
+                    tempPath.lineTo(botX - 120f, groundY)
+                    tempPath.close()
+                    canvas.drawPath(tempPath, scratchFillPaint)
+                }
+                // Falling festival confetti!
+                val confColors = intArrayOf(0xFFFF4081.toInt(), 0xFF00E5FF.toInt(), 0xFFFFEA00.toInt(), 0xFF69F0AE.toInt())
+                for (i in 0..21) {
+                    val cx = ((i * 137f + sin(t * 2.5f + i) * 32f) % w + w) % w
+                    val cy = (210f + ((t * (110f + (i % 4) * 28f) + i * 77f) % (groundY - 220f)))
+                    scratchFillPaint.color = confColors[i % confColors.size]
+                    canvas.drawRect(cx - 5f, cy - 3f, cx + 5f, cy + 3f, scratchFillPaint)
+                }
+            }
+            3 -> {
+                // Phase 3: Crisp Alpine Ski Slalom (snowy mountain peaks, pine silhouettes, falling snow!)
+                skyGradientPaint.shader = LinearGradient(
+                    0f, 0f, 0f, h,
+                    intArrayOf(0xFF0D2745.toInt(), 0xFF194B7A.toInt(), 0xFF4A90C2.toInt(), 0xFFB3E5FC.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+                skyGradientPaint.shader = null
+                // Snow-capped Alpine peaks
+                val peaks = arrayOf(
+                    floatArrayOf(180f, 470f, 260f),
+                    floatArrayOf(520f, 380f, 320f),
+                    floatArrayOf(840f, 450f, 260f)
+                )
+                for (pk in peaks) {
+                    scratchFillPaint.color = 0xFF285880.toInt()
+                    tempPath.reset()
+                    tempPath.moveTo(pk[0], pk[1])
+                    tempPath.lineTo(pk[0] + pk[2], groundY)
+                    tempPath.lineTo(pk[0] - pk[2], groundY)
+                    tempPath.close()
+                    canvas.drawPath(tempPath, scratchFillPaint)
+                    // Bright snow cap
+                    scratchFillPaint.color = 0xFFE1F5FE.toInt()
+                    tempPath.reset()
+                    tempPath.moveTo(pk[0], pk[1])
+                    tempPath.lineTo(pk[0] + pk[2] * 0.34f, pk[1] + (groundY - pk[1]) * 0.34f)
+                    tempPath.lineTo(pk[0] - pk[2] * 0.34f, pk[1] + (groundY - pk[1]) * 0.34f)
+                    tempPath.close()
+                    canvas.drawPath(tempPath, scratchFillPaint)
+                }
+                // Falling alpine snowflakes
+                for (i in 0..23) {
+                    val sx = ((i * 119f + t * 48f + sin(t * 2f + i) * 20f) % w + w) % w
+                    val sy = 200f + ((t * (120f + (i % 5) * 24f) + i * 64f) % (groundY - 210f))
+                    scratchFillPaint.color = Color.argb(215, 255, 255, 255)
+                    canvas.drawCircle(sx, sy, 3.2f + (i % 3) * 1.3f, scratchFillPaint)
+                }
+            }
+            else -> {
+                // Phase 4: Afterparty Sunset over Alpine Festival!
+                skyGradientPaint.shader = LinearGradient(
+                    0f, 0f, 0f, h,
+                    intArrayOf(0xFF1A0D33.toInt(), 0xFF6A1B4D.toInt(), 0xFFD84315.toInt(), 0xFFFFB300.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+                skyGradientPaint.shader = null
+                // Glowing golden sunset sun behind the horizon
+                scratchFillPaint.color = Color.argb(180, 255, 238, 88)
+                canvas.drawCircle(w * 0.5f, groundY - 290f, 115f, scratchFillPaint)
+                // String of warm festival fairy lights across the sky
+                scratchStrokePaint.color = Color.argb(140, 255, 213, 79)
+                scratchStrokePaint.strokeWidth = 3f
+                canvas.drawLine(40f, 250f, w - 40f, 250f, scratchStrokePaint)
+                for (i in 0..8) {
+                    val lx = 90f + i * 102f
+                    val glow = 0.65f + 0.35f * sin(t * 8f + i * 0.9f)
+                    scratchFillPaint.color = if (i % 2 == 0) Color.argb((255 * glow).toInt(), 255, 234, 0) else Color.argb((255 * glow).toInt(), 255, 64, 129)
+                    canvas.drawCircle(lx, 258f, 8f, scratchFillPaint)
+                }
+            }
+        }
+    }
+
+    private fun drawSigridBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val dir = boss.facingDir.toFloat()
+        val t = state.elapsedTime
+        val phase = boss.phase
+        val isHit = boss.hitFlashTimer > 0f
+        val isHurt = state.internal.sigridHurtTimer > 0f
+        val isStunned = boss.isStunned
+        val isTired = state.internal.sigridTiredTimer > 0f
+        val hasFestivalShield = state.internal.sigridFestivalShield
+        val isSlalom = state.internal.sigridSlalomTimer > 0f
+
+        val bobY = if (isStunned || isTired) 10f else sin(t * 7f) * 5f
+        val hurtShakeX = if (isHurt) sin(t * 68f) * 8f else 0f
+
+        canvas.save()
+        canvas.translate(x + hurtShakeX, y + bobY)
+
+        // Phase 2 Neon Festival Shield aura while DJ Speakers are active
+        if (hasFestivalShield) {
+            val beat = 0.5f + 0.5f * sin(t * 16f)
+            scratchFillPaint.color = Color.argb((65 + beat * 45).toInt(), 224, 64, 251)
+            canvas.drawCircle(0f, 0f, r * 1.28f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFF00E5FF.toInt()
+            scratchStrokePaint.strokeWidth = 5f
+            canvas.drawCircle(0f, 0f, r * 1.22f, scratchStrokePaint)
+        }
+
+        // Phase 3 Ski Slalom snow-spray trail
+        if (isSlalom) {
+            scratchStrokePaint.color = 0xFF80DEEA.toInt()
+            scratchStrokePaint.strokeWidth = 6f
+            canvas.drawCircle(0f, 0f, r * 1.15f, scratchStrokePaint)
+        }
+
+        // Long flowing golden blonde hair (ponytail + back locks!)
+        val hairWave = sin(t * 9f) * 8f
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFFFFD54F.toInt()
+        tempPath.reset()
+        tempPath.moveTo(-dir * r * 0.10f, -r * 0.72f)
+        tempPath.lineTo(-dir * r * 0.88f, -r * 0.25f + hairWave)
+        tempPath.lineTo(-dir * r * 0.72f, r * 0.32f + hairWave)
+        tempPath.lineTo(-dir * r * 0.16f, -r * 0.10f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+
+        // Slim, athletic legs + Phase 3 Skis!
+        scratchStrokePaint.color = if (isHit) Color.WHITE else if (phase == 3) 0xFF1565C0.toInt() else 0xFF263238.toInt()
+        scratchStrokePaint.strokeWidth = 11f
+        val stride = if (isStunned || isTired) 6f else sin(t * 12f) * 14f
+        canvas.drawLine(-10f, r * 0.34f, -14f - stride, r * 0.86f, scratchStrokePaint)
+        canvas.drawLine(10f, r * 0.34f, 14f + stride, r * 0.86f, scratchStrokePaint)
+        if (phase == 3) {
+            // Sleek Alpine Skis under her boots!
+            scratchStrokePaint.color = 0xFFFF4081.toInt()
+            scratchStrokePaint.strokeWidth = 7f
+            canvas.drawLine(-r * 0.72f, r * 0.88f, r * 0.78f, r * 0.84f, scratchStrokePaint)
+        }
+
+        // Slim athletic torso (outfit evolves per phase!)
+        val outfitColor = when {
+            isHit -> Color.WHITE
+            phase == 1 -> 0xFFD84315.toInt() // Warm bistro sweater
+            phase == 2 -> 0xFFAB47BC.toInt() // Neon festival top
+            phase == 3 -> 0xFF00ACC1.toInt() // Alpine ski jacket
+            else -> 0xFFFF7043.toInt()       // Athletic sunset sprint top
+        }
+        scratchFillPaint.color = outfitColor
+        tempRect.set(-r * 0.34f, -r * 0.34f, r * 0.34f, r * 0.42f)
+        canvas.drawRoundRect(tempRect, 16f, 16f, scratchFillPaint)
+
+        // Phase 1 white Flemish chef apron!
+        if (phase == 1 && !isHit) {
+            scratchFillPaint.color = 0xFFFFFDE7.toInt()
+            tempRect.set(-r * 0.24f, -r * 0.14f, r * 0.24f, r * 0.42f)
+            canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+        }
+
+        // Head + bright blonde bangs
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFFFFE0BD.toInt()
+        canvas.drawCircle(0f, -r * 0.58f, r * 0.31f, scratchFillPaint)
+        // Blonde crown hair
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFFFFCA28.toInt()
+        tempRect.set(-r * 0.33f, -r * 0.90f, r * 0.33f, -r * 0.56f)
+        canvas.drawArc(tempRect, 180f, 180f, true, scratchFillPaint)
+
+        // Phase-specific eyewear / expression!
+        when {
+            isStunned -> {
+                drawXEyes(canvas, dir * 5f, -r * 0.58f, 8f, 3.5f)
+            }
+            phase == 2 -> {
+                // Neon Festival Sunglasses!
+                scratchFillPaint.color = 0xFF00E5FF.toInt()
+                tempRect.set(-r * 0.24f + dir * 5f, -r * 0.66f, r * 0.24f + dir * 5f, -r * 0.52f)
+                canvas.drawRoundRect(tempRect, 6f, 6f, scratchFillPaint)
+                scratchStrokePaint.color = 0xFFE040FB.toInt()
+                scratchStrokePaint.strokeWidth = 3f
+                canvas.drawRoundRect(tempRect, 6f, 6f, scratchStrokePaint)
+            }
+            phase == 3 -> {
+                // Reflective Alpine Ski Goggles!
+                scratchFillPaint.color = 0xFFFFAB00.toInt()
+                tempRect.set(-r * 0.25f + dir * 5f, -r * 0.67f, r * 0.25f + dir * 5f, -r * 0.51f)
+                canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+                scratchStrokePaint.color = Color.WHITE
+                scratchStrokePaint.strokeWidth = 3f
+                canvas.drawRoundRect(tempRect, 8f, 8f, scratchStrokePaint)
+            }
+            else -> {
+                // Bright expressive eyes + open shouting mouth when talking loud!
+                scratchFillPaint.color = 0xFF1565C0.toInt()
+                canvas.drawCircle(-9f + dir * 5f, -r * 0.60f, 4.5f, scratchFillPaint)
+                canvas.drawCircle(9f + dir * 5f, -r * 0.60f, 4.5f, scratchFillPaint)
+            }
+        }
+        // Wide expressive mouth when shouting loudly!
+        if (state.internal.sigridShoutTimer > 0f && !isStunned) {
+            scratchFillPaint.color = 0xFFC62828.toInt()
+            canvas.drawCircle(dir * 6f, -r * 0.42f, 7.5f, scratchFillPaint)
+        }
+
+        // Phase 1 Frying Pan / Phase 3 Ski Poles in hand!
+        if (phase == 1) {
+            scratchStrokePaint.color = 0xFF37474F.toInt()
+            scratchStrokePaint.strokeWidth = 6f
+            canvas.drawLine(dir * r * 0.34f, 0f, dir * r * 0.78f, -r * 0.12f, scratchStrokePaint)
+            scratchFillPaint.color = 0xFF263238.toInt()
+            canvas.drawCircle(dir * r * 0.86f, -r * 0.14f, 18f, scratchFillPaint)
+        } else if (phase == 3) {
+            scratchStrokePaint.color = 0xFFE0F7FA.toInt()
+            scratchStrokePaint.strokeWidth = 4.5f
+            canvas.drawLine(dir * r * 0.34f, -4f, dir * r * 0.64f, r * 0.82f, scratchStrokePaint)
+            canvas.drawLine(-dir * r * 0.34f, -4f, -dir * r * 0.56f, r * 0.82f, scratchStrokePaint)
+        }
+
+        canvas.restore()
+
+        // Loud Speech Bubble above Sigrid whenever she shouts or escapes ("OK, I GO TO BED!")!
+        if (state.internal.sigridShoutTimer > 0f && state.internal.sigridShoutText.isNotEmpty()) {
+            drawCenteredBadge(canvas, "\"${state.internal.sigridShoutText}\"", x, y - r - 64f, 0xFFFFD54F.toInt())
+        }
+
+        // Contextual status badge
+        when {
+            isStunned -> drawCenteredBadge(canvas, "STORDITA! (x1.5)", x, y - r - 28f, 0xFF00E5FF.toInt())
+            isTired -> drawCenteredBadge(canvas, "SENZA FIATO! (x1.5)", x, y - r - 28f, 0xFF69F0AE.toInt())
+            hasFestivalShield -> drawCenteredBadge(canvas, "SPEGNI LE ${state.internal.sigridSpeakersRemaining} CASSE DJ!", x, y - r - 28f, 0xFFE040FB.toInt())
+        }
+
+        val statusLabel = when (phase) {
+            1 -> "FASE 1/4 • CUCINA FIAMMINGA"
+            2 -> if (hasFestivalShield) "FASE 2/4 • CASSE DJ (${state.internal.sigridSpeakersRemaining}/2)" else "FASE 2/4 • BEAT INTERROTTO!"
+            3 -> "FASE 3/4 • DISCESA SUGLI SCI"
+            else -> "FASE 4/4 • AFTERPARTY SPRINT"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
     companion object {
         private const val BOSS_KIND_SHADOW = 0
         private const val BOSS_KIND_IRON = 1
@@ -5684,5 +6163,6 @@ class GameRenderer {
         private const val BOSS_KIND_SELENE = 17
         private const val BOSS_KIND_STATUE = 18
         private const val BOSS_KIND_EFESTO = 19
+        private const val BOSS_KIND_SIGRID = 20
     }
 }
