@@ -19,8 +19,8 @@ import org.junit.Test
 class BossBattleEngineTest {
 
     @Test
-    fun levelCatalogContainsAllThirtyOneLevels() {
-        assertEquals(31, LevelCatalog.levels.size)
+    fun levelCatalogContainsAllThirtyTwoLevels() {
+        assertEquals(32, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -1069,5 +1069,86 @@ class BossBattleEngineTest {
         assertEquals(4, engine.state.boss.phase)
         assertEquals("OK, I GO TO BED!", engine.state.internal.sigridShoutText)
         assertEquals(2, engine.state.platforms.size)
+    }
+
+    @Test
+    fun nevanLevel32Dmc3MechanicsWork() {
+        val engine = BossBattleEngine(level = LevelCatalog.LEVEL_32)
+        engine.startGame()
+        engine.state.introDialogTimer = 0f
+
+        assertEquals(1, engine.state.boss.phase)
+        assertEquals(380, engine.state.boss.maxHp)
+        assertEquals(48, engine.state.boss.armor)
+        assertEquals(3, engine.state.platforms.size)
+
+        // While Bat Cloak (armor > 0) is active: 0 HP damage to Nevan!
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.facingDir = 1
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(380, engine.state.boss.hp) // Strictly 0 HP damage!
+        assertTrue(engine.state.boss.armor < 48) // Bat Cloak took the hit!
+
+        // Break Bat Cloak -> Nevan drops exposed & stunned -> takes full HP damage!
+        engine.state.boss.armor = 10
+        engine.state.player.meleeCooldown = 0f
+        engine.state.player.meleeTimer = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(0, engine.state.boss.armor)
+        assertTrue(engine.state.boss.isStunned)
+        assertEquals(380, engine.state.boss.hp)
+
+        // Now hit exposed Nevan -> HP drops!
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.facingDir = 1
+        engine.state.player.meleeCooldown = 0f
+        engine.state.player.meleeTimer = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertTrue(engine.state.boss.hp < 380)
+
+        // Push to Phase 2 (<= 65% HP): Floor Electrification telegraph activates & Bat Cloak restores!
+        engine.state.boss.hp = 248
+        engine.state.boss.armor = 0
+        engine.state.player.meleeCooldown = 0f
+        engine.state.player.meleeTimer = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(2, engine.state.boss.phase)
+        assertTrue(engine.state.internal.nevanFloorTelegraph > 0f)
+        assertEquals(48, engine.state.boss.armor)
+
+        // Push to Phase 3 (<= 35% HP): Vampiric Kiss phase!
+        engine.state.internal.nevanTransitionTimer = 0f
+        engine.state.boss.hp = 134
+        engine.state.boss.armor = 0
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.facingDir = 1
+        engine.state.player.meleeCooldown = 0f
+        engine.state.player.meleeTimer = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(3, engine.state.boss.phase)
+        assertEquals("SUGAR...", engine.state.internal.nevanShoutText)
+
+        // Simulate Vampiric Kiss grab -> steals 1 HP from player & heals Nevan +35 HP!
+        engine.state.internal.nevanTransitionTimer = 0f
+        engine.state.internal.nevanKissTimer = 0.4f
+        engine.state.internal.nevanKissHit = false
+        engine.state.internal.nevanKissVx = 0f
+        engine.state.internal.nevanKissVy = 0f
+        engine.state.player.invulnerableTimer = 0f
+        engine.state.player.x = engine.state.boss.x
+        engine.state.player.y = engine.state.boss.y
+        val playerHpBefore = engine.state.player.hp
+        val nevanHpBefore = engine.state.boss.hp
+        engine.update(0.016f)
+        assertEquals(playerHpBefore - 1, engine.state.player.hp)
+        assertEquals(nevanHpBefore + 35, engine.state.boss.hp)
     }
 }

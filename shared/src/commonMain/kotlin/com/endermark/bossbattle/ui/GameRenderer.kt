@@ -526,6 +526,7 @@ class GameRenderer {
             ArenaTheme.ANCIENT_TEMPLE -> drawAncientTempleBackground(canvas, state)
             ArenaTheme.VOLCANIC_FORGE -> drawVolcanicForgeBackground(canvas, state)
             ArenaTheme.SIGRID_STAGE -> drawSigridBackground(canvas, state)
+            ArenaTheme.OPERA_CHAMBER -> drawOperaChamberBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
             ArenaTheme.PARIS -> drawParisBackground(canvas, state)
@@ -573,6 +574,7 @@ class GameRenderer {
                 ArenaTheme.ANCIENT_TEMPLE -> drawGiantStatueBoss(canvas, state)
                 ArenaTheme.VOLCANIC_FORGE -> drawForgeMasterBoss(canvas, state)
                 ArenaTheme.SIGRID_STAGE -> drawSigridBoss(canvas, state)
+                ArenaTheme.OPERA_CHAMBER -> drawNevanBoss(canvas, state)
                 ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
                     drawAshenWardenBoss(canvas, state)
                 } else {
@@ -1446,6 +1448,42 @@ class GameRenderer {
                     scratchStrokePaint.strokeWidth = 3f
                     canvas.drawCircle(projectile.x, projectile.y, projectile.radius * 1.08f, scratchStrokePaint)
                 }
+                ProjectileKind.NEVAN_BAT -> {
+                    // Animated flapping black electric bat with glowing violet aura!
+                    val flap = sin(state.elapsedTime * 34f + projectile.x * 0.05f) * 9f
+                    val pr = projectile.radius
+                    scratchFillPaint.color = Color.argb(110, 224, 64, 251)
+                    canvas.drawCircle(projectile.x, projectile.y, pr * 1.35f, scratchFillPaint)
+                    scratchFillPaint.color = 0xFF1A0A26.toInt()
+                    tempPath.reset()
+                    tempPath.moveTo(projectile.x, projectile.y - pr * 0.4f)
+                    tempPath.lineTo(projectile.x - pr * 1.45f, projectile.y - pr * 0.6f + flap)
+                    tempPath.lineTo(projectile.x - pr * 0.65f, projectile.y + pr * 0.45f)
+                    tempPath.lineTo(projectile.x, projectile.y + pr * 0.25f)
+                    tempPath.lineTo(projectile.x + pr * 0.65f, projectile.y + pr * 0.45f)
+                    tempPath.lineTo(projectile.x + pr * 1.45f, projectile.y - pr * 0.6f + flap)
+                    tempPath.close()
+                    canvas.drawPath(tempPath, scratchFillPaint)
+                    scratchStrokePaint.color = 0xFFE040FB.toInt()
+                    scratchStrokePaint.strokeWidth = 2.5f
+                    canvas.drawPath(tempPath, scratchStrokePaint)
+                    // Glowing violet-cyan bat eyes
+                    scratchFillPaint.color = 0xFF00E5FF.toInt()
+                    canvas.drawCircle(projectile.x - 4f, projectile.y - 2f, 2.5f, scratchFillPaint)
+                    canvas.drawCircle(projectile.x + 4f, projectile.y - 2f, 2.5f, scratchFillPaint)
+                }
+                ProjectileKind.NEVAN_BLADE -> {
+                    // Crackling crescent electric scythe wave!
+                    val dir = if (projectile.vx >= 0f) 1f else -1f
+                    val pr = projectile.radius
+                    scratchStrokePaint.color = 0xFFE040FB.toInt()
+                    scratchStrokePaint.strokeWidth = 8f
+                    tempRect.set(projectile.x - pr * 1.2f, projectile.y - pr * 1.2f, projectile.x + pr * 1.2f, projectile.y + pr * 1.2f)
+                    canvas.drawArc(tempRect, if (dir > 0f) -65f else 115f, 130f, false, scratchStrokePaint)
+                    scratchStrokePaint.color = 0xFF00E5FF.toInt()
+                    scratchStrokePaint.strokeWidth = 3.5f
+                    canvas.drawArc(tempRect, if (dir > 0f) -55f else 125f, 110f, false, scratchStrokePaint)
+                }
                 ProjectileKind.PLAYER_BOLT -> {
                     tempRect.set(
                         projectile.x - projectile.radius * 0.55f,
@@ -2276,6 +2314,24 @@ class GameRenderer {
                         canvas.drawRoundRect(tempRect, 10f, 10f, scratchStrokePaint)
                     }
                 }
+                return@forEachIndexed
+            }
+
+            if (state.level.arenaTheme == ArenaTheme.OPERA_CHAMBER) {
+                val alpha = (255 * ease).toInt().coerceIn(40, 255)
+                // Dark gothic stone balcony with ornate violet-gold balustrade!
+                scratchFillPaint.color = Color.argb(alpha, 34, 20, 48)
+                tempRect.set(left, top, right, bottom + 8f)
+                canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+                scratchStrokePaint.color = Color.argb(alpha, 224, 64, 251)
+                scratchStrokePaint.strokeWidth = 3.5f
+                canvas.drawRoundRect(tempRect, 8f, 8f, scratchStrokePaint)
+                // Ornate gothic arches underneath the balcony
+                scratchStrokePaint.color = Color.argb((alpha * 0.7f).toInt(), 255, 213, 79)
+                scratchStrokePaint.strokeWidth = 2.5f
+                canvas.drawLine(left + 16f, bottom + 8f, left + 16f, bottom + 22f, scratchStrokePaint)
+                canvas.drawLine(platform.x, bottom + 8f, platform.x, bottom + 22f, scratchStrokePaint)
+                canvas.drawLine(right - 16f, bottom + 8f, right - 16f, bottom + 22f, scratchStrokePaint)
                 return@forEachIndexed
             }
 
@@ -3250,6 +3306,7 @@ class GameRenderer {
         ArenaTheme.ANCIENT_TEMPLE -> BOSS_KIND_STATUE
         ArenaTheme.VOLCANIC_FORGE -> BOSS_KIND_EFESTO
         ArenaTheme.SIGRID_STAGE -> BOSS_KIND_SIGRID
+        ArenaTheme.OPERA_CHAMBER -> BOSS_KIND_NEVAN
         ArenaTheme.DEEP_SPACE -> when {
             state.level.enableEclipseBoss -> BOSS_KIND_ECLIPSE
             state.level.enablePlayerSpecial -> BOSS_KIND_LEVIATHAN
@@ -3978,6 +4035,36 @@ class GameRenderer {
                 }
                 drawCenteredBadge(canvas, "\"OK, I GO TO BED!\"", x, bedY - 125f, 0xFFFFD54F.toInt())
             }
+            BOSS_KIND_NEVAN -> {
+                // Nevan transforms into her legendary Devil Arm: the Electric Scythe-Guitar!
+                val gy = state.groundY - 62f + sin(dt * 4f) * 8f
+                val pulse = 0.7f + 0.3f * sin(dt * 12f)
+                scratchFillPaint.color = Color.argb((120 * pulse).toInt(), 224, 64, 251)
+                canvas.drawCircle(x, gy, 74f, scratchFillPaint)
+                canvas.save()
+                canvas.translate(x, gy)
+                canvas.rotate(-22f)
+                // Guitar neck
+                scratchFillPaint.color = 0xFF212121.toInt()
+                tempRect.set(-6f, -64f, 6f, 36f)
+                canvas.drawRoundRect(tempRect, 3f, 3f, scratchFillPaint)
+                // Bat-wing electric guitar body
+                scratchFillPaint.color = 0xFF6A1B9A.toInt()
+                tempPath.reset()
+                tempPath.moveTo(0f, -6f)
+                tempPath.lineTo(-44f, 22f)
+                tempPath.lineTo(-24f, 52f)
+                tempPath.lineTo(0f, 36f)
+                tempPath.lineTo(24f, 52f)
+                tempPath.lineTo(44f, 22f)
+                tempPath.close()
+                canvas.drawPath(tempPath, scratchFillPaint)
+                scratchStrokePaint.color = 0xFF00E5FF.toInt()
+                scratchStrokePaint.strokeWidth = 3.5f
+                canvas.drawPath(tempPath, scratchStrokePaint)
+                canvas.restore()
+                drawCenteredBadge(canvas, "DEVIL ARM OTTENUTA: NEVAN", x, gy - 92f, 0xFFE040FB.toInt())
+            }
         }
     }
 
@@ -4419,6 +4506,7 @@ class GameRenderer {
         val isSelene = state.level.enableGlassCannon
         val isEfesto = state.level.enableForgeMaster
         val isSigrid = state.level.enableSigrid
+        val isNevan = state.level.enableNevan
         val total = 4.8f
         val elapsed = (total - state.introDialogTimer).coerceIn(0f, total)
         val page = when {
@@ -4427,6 +4515,11 @@ class GameRenderer {
             else -> 2
         }
         val line1 = when {
+            isNevan -> when (page) {
+                0 -> "\"Oh... un ospite così audace"
+                1 -> "\"Finché i miei pipistrelli mi coprono"
+                else -> "\"Mostrami se sai resistere"
+            }
             isSigrid -> when (page) {
                 0 -> "\"HEY!! PRONTO A CUCINARE,"
                 1 -> "\"BALLARE AL FESTIVAL,"
@@ -4459,6 +4552,11 @@ class GameRenderer {
             }
         }
         val line2 = when {
+            isNevan -> when (page) {
+                0 -> "nella mia Camera dell'Opera?\""
+                1 -> "non mi sfiorerai nemmeno!\""
+                else -> "ai miei fulmini... Sugar!\""
+            }
             isSigrid -> when (page) {
                 0 -> "WAFFLE E PADELLE VOLANTI?!\""
                 1 -> "E SCIARE GIÙ A TUTTA VELOCITÀ?!\""
@@ -4491,6 +4589,7 @@ class GameRenderer {
             }
         }
         val accent = when {
+            isNevan -> 0xFFE040FB.toInt()
             isSigrid -> 0xFFFFD54F.toInt()
             isEfesto -> 0xFFFF6D00.toInt()
             isSelene -> 0xFFF48FB1.toInt()
@@ -4499,6 +4598,7 @@ class GameRenderer {
             else -> 0xFF80DEEA.toInt()
         }
         val speaker = when {
+            isNevan -> "NEVAN • STREGA DEI FULMINI"
             isSigrid -> "SIGRID • FIAMMINGA INARRESTABILE"
             isEfesto -> "EFESTO, SIGNORE DELLA FORGIA"
             isSelene -> "SELENE, LA CECCHINA"
@@ -6142,6 +6242,227 @@ class GameRenderer {
         phaseBadgePaint.textAlign = Paint.Align.LEFT
     }
 
+    private fun drawOperaChamberBackground(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val groundY = state.groundY
+
+        // Gothic underground opera chamber gradient (deep obsidian -> royal purple -> crimson gloom)
+        skyGradientPaint.shader = LinearGradient(
+            0f, 0f, 0f, h,
+            intArrayOf(0xFF0A0514.toInt(), 0xFF1D0C2E.toInt(), 0xFF32113B.toInt(), 0xFF12061B.toInt()),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+        skyGradientPaint.shader = null
+
+        // Tall Gothic Opera Columns & Velvet Drapes
+        for (cx in floatArrayOf(w * 0.10f, w * 0.90f)) {
+            scratchFillPaint.color = 0xFF1A0D24.toInt()
+            canvas.drawRect(cx - 34f, 180f, cx + 34f, groundY, scratchFillPaint)
+            scratchStrokePaint.color = Color.argb(120, 224, 64, 251)
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawLine(cx - 34f, 180f, cx - 34f, groundY, scratchStrokePaint)
+            canvas.drawLine(cx + 34f, 180f, cx + 34f, groundY, scratchStrokePaint)
+        }
+
+        // Giant Gothic Rose Window behind the stage
+        val roseX = w * 0.50f
+        val roseY = 470f
+        scratchFillPaint.color = Color.argb(55, 171, 71, 188)
+        canvas.drawCircle(roseX, roseY, 155f, scratchFillPaint)
+        scratchStrokePaint.color = Color.argb(130, 224, 64, 251)
+        scratchStrokePaint.strokeWidth = 5f
+        canvas.drawCircle(roseX, roseY, 155f, scratchStrokePaint)
+        scratchStrokePaint.strokeWidth = 2.5f
+        for (i in 0..7) {
+            val a = (i * kotlin.math.PI / 4.0).toFloat()
+            canvas.drawLine(roseX, roseY, roseX + cos(a) * 155f, roseY + sin(a) * 155f, scratchStrokePaint)
+        }
+
+        // Crackling ambient violet lightning sparks drifting in the opera hall
+        for (i in 0..13) {
+            val sx = ((i * 157f + t * (24f + (i % 4) * 10f)) % w)
+            val sy = 230f + ((i * 89f + sin(t * 3f + i) * 35f) % (groundY - 260f))
+            scratchFillPaint.color = if (i % 2 == 0) Color.argb(170, 224, 64, 251) else Color.argb(160, 0, 229, 255)
+            canvas.drawCircle(sx, sy, 3.2f, scratchFillPaint)
+        }
+
+        // Floor Electrification Telegraph ("DON'T MOVE!")
+        if (state.internal.nevanFloorTelegraph > 0f) {
+            val pulse = 0.5f + 0.5f * sin(t * 30f)
+            scratchFillPaint.color = Color.argb((70 + pulse * 95).toInt(), 224, 64, 251)
+            canvas.drawRect(0f, groundY - 24f, w, groundY + 12f, scratchFillPaint)
+            scratchStrokePaint.color = Color.argb((170 + pulse * 85).toInt(), 0, 229, 255)
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawLine(0f, groundY - 6f, w, groundY - 6f, scratchStrokePaint)
+            drawCenteredBadge(canvas, "PAVIMENTO ELETTRIFICATO! SALTA!", w * 0.5f, groundY - 58f, 0xFFE040FB.toInt())
+        }
+
+        // Active Electrified Opera Floor (crackling purple-cyan lightning arcs!)
+        if (state.internal.nevanFloorActive > 0f) {
+            val pulse = 0.5f + 0.5f * sin(t * 24f)
+            scratchFillPaint.color = 0xFF7B1FA2.toInt()
+            canvas.drawRect(0f, groundY - 18f, w, groundY + 40f, scratchFillPaint)
+            scratchStrokePaint.color = if (pulse > 0.5f) 0xFF00E5FF.toInt() else 0xFFE040FB.toInt()
+            scratchStrokePaint.strokeWidth = 5f
+            var lx = 0f
+            while (lx < w) {
+                val nextX = lx + 55f
+                val midY = groundY - 14f + sin(t * 36f + lx * 0.1f) * 12f
+                canvas.drawLine(lx, groundY - 10f, lx + 27f, midY, scratchStrokePaint)
+                canvas.drawLine(lx + 27f, midY, nextX, groundY - 10f, scratchStrokePaint)
+                lx = nextX
+            }
+        }
+    }
+
+    private fun drawNevanBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val dir = boss.facingDir.toFloat()
+        val t = state.elapsedTime
+        val isHit = boss.hitFlashTimer > 0f
+        val isHurt = state.internal.nevanHurtTimer > 0f
+        val hasBatCloak = boss.armor > 0
+        val isStunned = boss.isStunned
+        val isDischarging = state.internal.nevanDischargeTimer > 0f
+        val isKissing = state.internal.nevanKissTimer > 0f || boss.action == BossAction.TELEGRAPH_DIVE
+        val isSpinning = state.internal.nevanSpinTimer > 0f || boss.action == BossAction.TELEGRAPH_SHOCKWAVE
+
+        val bobY = if (isStunned) 10f else sin(t * 4.5f) * 7f
+        val hurtShakeX = if (isHurt) sin(t * 68f) * 8f else 0f
+
+        canvas.save()
+        canvas.translate(x + hurtShakeX, y + bobY)
+
+        // Electric Discharge Nova Warning Ring ("ARE YOU READY?!") before Bat Cloak recharge!
+        if (isDischarging) {
+            val pulse = 0.5f + 0.5f * sin(t * 34f)
+            scratchFillPaint.color = Color.argb((65 + pulse * 65).toInt(), 224, 64, 251)
+            canvas.drawCircle(0f, 0f, 195f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFF00E5FF.toInt()
+            scratchStrokePaint.strokeWidth = 6f
+            canvas.drawCircle(0f, 0f, 195f, scratchStrokePaint)
+        }
+
+        // Electric Scythe Spin close-range telegraph/burst ring!
+        if (isSpinning) {
+            val spinR = if (state.internal.nevanSpinTimer > 0f) 165f else 155f
+            scratchStrokePaint.color = Color.argb(220, 224, 64, 251)
+            scratchStrokePaint.strokeWidth = if (state.internal.nevanSpinTimer > 0f) 10f else 5f
+            canvas.drawCircle(0f, 0f, spinR, scratchStrokePaint)
+            scratchStrokePaint.color = 0xFF00E5FF.toInt()
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawCircle(0f, 0f, spinR * 0.85f, scratchStrokePaint)
+        }
+
+        // Phase 3 Vampiric Kiss crimson aura ("SUGAR...")!
+        if (isKissing) {
+            val pulse = 0.85f + 0.18f * sin(t * 28f)
+            scratchFillPaint.color = Color.argb(125, 255, 23, 68)
+            canvas.drawCircle(0f, 0f, r * 1.38f * pulse, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFF80AB.toInt()
+            scratchStrokePaint.strokeWidth = 5.5f
+            canvas.drawCircle(0f, 0f, r * 1.25f * pulse, scratchStrokePaint)
+        }
+
+        // Flowing long crimson-red hair (iconic DMC3 Nevan!)
+        val hairWave = sin(t * 6.5f) * 10f
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFFC62828.toInt()
+        tempPath.reset()
+        tempPath.moveTo(-r * 0.25f, -r * 0.82f)
+        tempPath.lineTo(-dir * r * 0.92f, r * 0.45f + hairWave)
+        tempPath.lineTo(dir * r * 0.42f, r * 0.55f - hairWave * 0.5f)
+        tempPath.lineTo(r * 0.28f, -r * 0.72f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+
+        // Elegant dark violet-black gothic silhouette gown
+        scratchFillPaint.color = if (isHit) Color.WHITE else if (isKissing) 0xFF880E4F.toInt() else 0xFF2A0F3D.toInt()
+        tempPath.reset()
+        tempPath.moveTo(-r * 0.26f, -r * 0.34f)
+        tempPath.lineTo(r * 0.26f, -r * 0.34f)
+        tempPath.lineTo(r * 0.48f, r * 0.88f)
+        tempPath.lineTo(-r * 0.48f, r * 0.88f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFE040FB.toInt()
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // Pale aristocratic face + crimson hair bangs
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFFF3E5F5.toInt()
+        canvas.drawCircle(0f, -r * 0.58f, r * 0.30f, scratchFillPaint)
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFFD50000.toInt()
+        tempRect.set(-r * 0.32f, -r * 0.90f, r * 0.32f, -r * 0.56f)
+        canvas.drawArc(tempRect, 180f, 180f, true, scratchFillPaint)
+        // Piercing violet-red eyes
+        if (isStunned) {
+            drawXEyes(canvas, dir * 4f, -r * 0.58f, 8f, 3.5f)
+        } else {
+            scratchFillPaint.color = if (isKissing) 0xFFFF1744.toInt() else 0xFFE040FB.toInt()
+            canvas.drawCircle(-8f + dir * 4f, -r * 0.58f, 4.5f, scratchFillPaint)
+            canvas.drawCircle(8f + dir * 4f, -r * 0.58f, 4.5f, scratchFillPaint)
+        }
+
+        // Orbiting Swarm of Electric Bats (Bat Cloak — vanishes as armor drops to 0!)
+        if (hasBatCloak) {
+            val ratio = (boss.armor.toFloat() / boss.maxArmor.coerceAtLeast(1).toFloat()).coerceIn(0.15f, 1f)
+            val batCount = (3 + (ratio * 7f).toInt()).coerceIn(3, 10)
+            // Subtle violet barrier shell
+            scratchStrokePaint.color = Color.argb((120 + ratio * 110).toInt(), 224, 64, 251)
+            scratchStrokePaint.strokeWidth = 4.5f
+            canvas.drawCircle(0f, 0f, r * 1.18f, scratchStrokePaint)
+            for (i in 0 until batCount) {
+                val a = (t * 3.4f + i * (2.0 * kotlin.math.PI / batCount)).toFloat()
+                val bx = cos(a) * r * 1.18f
+                val by = sin(a) * r * 0.95f
+                val flap = sin(t * 28f + i * 1.7f) * 5f
+                scratchFillPaint.color = 0xFF140720.toInt()
+                tempPath.reset()
+                tempPath.moveTo(bx, by - 5f)
+                tempPath.lineTo(bx - 16f, by - 7f + flap)
+                tempPath.lineTo(bx - 6f, by + 5f)
+                tempPath.lineTo(bx + 6f, by + 5f)
+                tempPath.lineTo(bx + 16f, by - 7f + flap)
+                tempPath.close()
+                canvas.drawPath(tempPath, scratchFillPaint)
+                scratchStrokePaint.color = 0xFF00E5FF.toInt()
+                scratchStrokePaint.strokeWidth = 2f
+                canvas.drawPath(tempPath, scratchStrokePaint)
+            }
+        }
+
+        canvas.restore()
+
+        // DMC3 Vocal-Cue Speech Bubble above Nevan!
+        if (state.internal.nevanShoutTimer > 0f && state.internal.nevanShoutText.isNotEmpty()) {
+            val shoutColor = if (isKissing) 0xFFFF1744.toInt() else 0xFFE040FB.toInt()
+            drawCenteredBadge(canvas, "\"${state.internal.nevanShoutText}\"", x, y - r - 64f, shoutColor)
+        }
+
+        // Contextual status badge
+        when {
+            isDischarging -> drawCenteredBadge(canvas, "ALLONTANATI! ESPLOSIONE!", x, y - r - 28f, 0xFF00E5FF.toInt())
+            isKissing -> drawCenteredBadge(canvas, "BACIO VAMPIRESCO! SALTA!", x, y - r - 28f, 0xFFFF1744.toInt())
+            isStunned -> drawCenteredBadge(canvas, "ESPOSTA! ATTACCA!", x, y - r - 28f, 0xFFFFD54F.toInt())
+            hasBatCloak -> drawCenteredBadge(canvas, "SCUDO PIPISTRELLI (0 DANNO HP)", x, y - r - 28f, 0xFFE040FB.toInt())
+        }
+
+        val statusLabel = when (boss.phase) {
+            1 -> "FASE 1/3 • TEATRO DEI PIPISTRELLI"
+            2 -> "FASE 2/3 • TEMPESTA SULL'OPERA"
+            else -> "FASE 3/3 • BACIO VAMPIRESCO"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
     companion object {
         private const val BOSS_KIND_SHADOW = 0
         private const val BOSS_KIND_IRON = 1
@@ -6164,5 +6485,6 @@ class GameRenderer {
         private const val BOSS_KIND_STATUE = 18
         private const val BOSS_KIND_EFESTO = 19
         private const val BOSS_KIND_SIGRID = 20
+        private const val BOSS_KIND_NEVAN = 21
     }
 }

@@ -24,7 +24,8 @@ enum class ArenaTheme {
     CRYSTAL_TERRACE,
     ANCIENT_TEMPLE,
     VOLCANIC_FORGE,
-    SIGRID_STAGE
+    SIGRID_STAGE,
+    OPERA_CHAMBER
 }
 
 class BossLevel(
@@ -58,6 +59,7 @@ class BossLevel(
     val startInFinalPhase: Boolean = false,
     val enableForgeMaster: Boolean = false,
     val enableSigrid: Boolean = false,
+    val enableNevan: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -660,6 +662,28 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_32 = BossLevel(
+        id = 32,
+        title = "LIVELLO 32 • CAMERA DELL'OPERA",
+        bossName = "NEVAN",
+        subtitle = "Stile DMC3 • Spezza lo Scudo di Pipistrelli (0 danno finché attivo!), fulmini, pavimento elettrificato e Bacio Vampiresco!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.OPERA_CHAMBER,
+        hasShield = false,
+        bossMaxHp = 380,
+        bossMaxArmor = 48,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableLasers = true,
+        enableNevan = true,
+        bossBaseSpeed = 220f,
+        bossAttackInterval = 1.30f,
+        bossEnragedAttackInterval = 0.92f,
+        bossProjectileSpeed = 530f,
+        bossEnragedProjectileSpeed = 650f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -691,7 +715,8 @@ object LevelCatalog {
         LEVEL_28,
         LEVEL_29,
         LEVEL_30,
-        LEVEL_31
+        LEVEL_31,
+        LEVEL_32
     )
 
     fun findById(id: Int): BossLevel {

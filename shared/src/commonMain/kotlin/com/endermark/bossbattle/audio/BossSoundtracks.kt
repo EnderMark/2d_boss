@@ -93,8 +93,12 @@ object BossSoundtracks {
     fun forLevel(levelId: Int, phase: Int = 1): BossTrack {
         val id = levelId.coerceAtLeast(1)
         val effectivePhase = phase.coerceIn(1, 4)
-        // Unique motif/progression seed per phase for Sigrid (Level 31), unchanged for all other levels!
-        val motifSeed = if (id == 31) 310 + effectivePhase else id
+        // Unique motif/progression seed per phase for Sigrid (31) and Nevan (32), unchanged for all other levels!
+        val motifSeed = when (id) {
+            31 -> 310 + effectivePhase
+            32 -> 320 + effectivePhase
+            else -> id
+        }
 
         // Curated thematic parameters for signature bosses + unique deterministic variety for all levels!
         val rootMidi: Int
@@ -141,6 +145,19 @@ object BossSoundtracks {
                     }
                     else -> { // Phase 4: Hyper-tempo Afterparty Sprint finale (Harmonic Minor)
                         rootMidi = 64; scaleIdx = 5; stepMs = 118; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                }
+            }
+            32 -> { // Nevan (DMC3 gothic electric-guitar rock — escalates in intensity per phase!)
+                when (effectivePhase) {
+                    1 -> {
+                        rootMidi = 61; scaleIdx = 5; stepMs = 144; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
+                    }
+                    2 -> {
+                        rootMidi = 61; scaleIdx = 1; stepMs = 132; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
+                    }
+                    else -> {
+                        rootMidi = 63; scaleIdx = 7; stepMs = 120; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
                     }
                 }
             }

@@ -313,7 +313,7 @@ class BossBattleEngine(
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
-        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid)) 4.8f else 0f
+        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan)) 4.8f else 0f
         state.cameraX = 0f
         state.cameraY = 0f
         pendingSoundEvents.clear()
@@ -383,6 +383,20 @@ class BossBattleEngine(
         state.internal.sigridTiredTimer = 0f
         state.internal.sigridHitsWhileStunned = 0
         state.internal.sigridPerchIndex = 0
+        state.internal.nevanAttackIndex = 0
+        state.internal.nevanHurtTimer = 0f
+        state.internal.nevanTransitionTimer = 0f
+        state.internal.nevanShoutText = ""
+        state.internal.nevanShoutTimer = 0f
+        state.internal.nevanFloorTelegraph = 0f
+        state.internal.nevanFloorActive = 0f
+        state.internal.nevanFloorCycleTimer = 5.0f
+        state.internal.nevanExposedTimer = 0f
+        state.internal.nevanDischargeTimer = 0f
+        state.internal.nevanKissTimer = 0f
+        state.internal.nevanKissHit = false
+        state.internal.nevanSpinTimer = 0f
+        state.internal.nevanTeleportFlash = 0f
         state.player.specialCharge = if (level.enablePlayerSpecial) 0.5f else 0f
         state.player.specialFlashTimer = 0f
         state.player.statueAmmo = 0
@@ -460,6 +474,9 @@ class BossBattleEngine(
             }
             if (level.enableSigrid) {
                 enterSigridPhase1()
+            }
+            if (level.enableNevan) {
+                enterNevanPhase1()
             }
             if (level.enableGiantStatue) {
                 state.cameraX = (state.player.x - state.worldWidth * 0.5f).coerceIn(0f, STATUE_WORLD_WIDTH - state.worldWidth)
@@ -1473,13 +1490,15 @@ class BossBattleEngine(
             } else {
                 val floorY = state.groundY - player.radius
                 if (player.y >= floorY) {
-                    if (level.enableForgeMaster && state.internal.forgeLavaActive > 0f) {
-                        // Touching active magma bounces player high back into the air with full jumps!
+                    val isMagmaFloor = level.enableForgeMaster && state.internal.forgeLavaActive > 0f
+                    val isElectricFloor = level.enableNevan && state.internal.nevanFloorActive > 0f
+                    if (isMagmaFloor || isElectricFloor) {
+                        // Touching active magma or electrified opera floor bounces player high into the air with full jumps!
                         player.y = floorY - 6f
                         player.vy = -860f
                         player.onGround = false
                         player.jumpsRemaining = Player.MAX_JUMPS
-                        spawnHitParticles(player.x, state.groundY, 0xFFFF6D00.toInt(), 16)
+                        spawnHitParticles(player.x, state.groundY, if (isElectricFloor) 0xFFE040FB.toInt() else 0xFFFF6D00.toInt(), 16)
                         if (!player.isInvulnerable) {
                             applyDamageToPlayer(1)
                             if (state.status == GameStatus.PLAYING) {
@@ -1863,6 +1882,10 @@ class BossBattleEngine(
             updateSigridBoss(dt)
             return
         }
+        if (level.enableNevan) {
+            updateNevanBoss(dt)
+            return
+        }
         if (level.enableGiantStatue) {
             updateGiantStatueBoss(dt)
             return
@@ -2212,8 +2235,8 @@ class BossBattleEngine(
                 }
             }
 
-            // Boss body contact vs Player (skip if boss is stunned, Selene, Efesto, or Sigrid!)
-            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
+            // Boss body contact vs Player (skip if boss is stunned, Selene, Efesto, Sigrid, or Nevan!)
+            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
                     player.x, player.y, player.radius * 0.9f,
                     boss.x, boss.y, boss.radius * 0.85f
                 )
@@ -4183,12 +4206,22 @@ class BossBattleEngine(
         if (boss.armor > 0) {
             val armorDamage = damage * armorMultiplier
             boss.armor = max(0, boss.armor - armorDamage)
-            spawnHitParticles(hitX, hitY, color = COLOR_ARMOR_SPARK, count = 10)
+            spawnHitParticles(hitX, hitY, color = if (level.enableNevan) 0xFFE040FB.toInt() else COLOR_ARMOR_SPARK, count = 10)
             if (boss.armor == 0) {
-                boss.stunTimer = ARMOR_BREAK_STUN_DURATION
+                if (level.enableNevan) {
+                    // Bat Cloak shattered -> Nevan drops exposed for 3.6s (full damage window)!
+                    boss.stunTimer = 3.6f
+                    state.internal.nevanExposedTimer = 3.6f
+                    state.internal.nevanDischargeTimer = 0f
+                    state.internal.nevanSpinTimer = 0f
+                    boss.y = state.groundY - boss.radius
+                    nevanShout("AAAH!! MY BATS!!", 1.8f)
+                } else {
+                    boss.stunTimer = ARMOR_BREAK_STUN_DURATION
+                }
                 boss.action = BossAction.PATROL
                 emitSound(GameSoundEvent.ARMOR_BREAK)
-                spawnHitParticles(boss.x, boss.y, color = COLOR_SHIELD_BLOCK_SPARK, count = 22)
+                spawnHitParticles(boss.x, boss.y, color = if (level.enableNevan) 0xFFE040FB.toInt() else COLOR_SHIELD_BLOCK_SPARK, count = 24)
             } else {
                 emitSound(GameSoundEvent.SHIELD_BLOCK)
             }
@@ -4395,6 +4428,20 @@ class BossBattleEngine(
                     sigridShout("OK, I GO TO BED!", 1.4f)
                     spawnSigridFestivalSpeakers()
                     startSigridLeapTo(state.worldWidth * 0.50f, 650f)
+                }
+            }
+        } else if (level.enableNevan) {
+            boss.hitFlashTimer = 0.22f
+            state.internal.nevanHurtTimer = 0.28f
+            spawnHitParticles(hitX, hitY, color = 0xFFE040FB.toInt(), count = 14)
+            when {
+                boss.phase == 1 && boss.hpRatio <= 0.65f -> {
+                    enterNevanPhase2()
+                    return
+                }
+                boss.phase == 2 && boss.hpRatio <= 0.35f -> {
+                    enterNevanPhase3()
+                    return
                 }
             }
         } else if (level.multiPhase) {
@@ -6395,10 +6442,400 @@ class BossBattleEngine(
         }
     }
 
+    // =========================================================================
+    // LEVEL 32: NEVAN (Devil May Cry 3 Inspired — Opera Chamber Lightning Witch)
+    // =========================================================================
+
+    private fun nevanShout(text: String, duration: Float = 1.6f) {
+        state.internal.nevanShoutText = text
+        state.internal.nevanShoutTimer = duration
+    }
+
+    private fun nevanTeleportTo(targetX: Float, targetY: Float) {
+        val boss = state.boss
+        val minX = boss.radius + ARENA_PADDING
+        val maxX = state.worldWidth - boss.radius - ARENA_PADDING
+        spawnHitParticles(boss.x, boss.y, color = 0xFFE040FB.toInt(), count = 18)
+        boss.x = targetX.coerceIn(minX, maxX)
+        boss.y = targetY
+        state.internal.nevanTeleportFlash = 0.32f
+        emitSound(GameSoundEvent.BOSS_VANISH)
+        spawnHitParticles(boss.x, boss.y, color = 0xFF00E5FF.toInt(), count = 16)
+    }
+
+    private fun setupNevanBalconies() {
+        val w = state.worldWidth
+        state.platforms.clear()
+        // 3 Gothic Opera Balconies (essential to dodge Floor Electrification & Vampiric Kiss!)
+        state.platforms.add(MovingPlatform(x = w * 0.21f, y = 1045f, width = 215f, vx = 0f, minX = w * 0.21f, maxX = w * 0.21f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.50f, y = 875f, width = 225f, vx = 0f, minX = w * 0.50f, maxX = w * 0.50f, spawnTimer = 0.55f))
+        state.platforms.add(MovingPlatform(x = w * 0.79f, y = 1045f, width = 215f, vx = 0f, minX = w * 0.79f, maxX = w * 0.79f, spawnTimer = 0.45f))
+    }
+
+    private fun enterNevanPhase1() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 1
+        boss.armor = level.bossMaxArmor
+        boss.maxArmor = level.bossMaxArmor
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.25f
+        boss.x = w * 0.76f
+        boss.y = state.groundY - boss.radius - 32f
+        boss.facingDir = -1
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.internal.nevanAttackIndex = 0
+        state.internal.nevanHurtTimer = 0f
+        state.internal.nevanTransitionTimer = 0f
+        state.internal.nevanFloorTelegraph = 0f
+        state.internal.nevanFloorActive = 0f
+        state.internal.nevanFloorCycleTimer = 5.0f
+        state.internal.nevanExposedTimer = 0f
+        state.internal.nevanDischargeTimer = 0f
+        state.internal.nevanKissTimer = 0f
+        state.internal.nevanKissHit = false
+        state.internal.nevanSpinTimer = 0f
+        state.internal.nevanTeleportFlash = 0f
+        nevanShout("GET READY!", 1.6f)
+        setupNevanBalconies()
+    }
+
+    private fun enterNevanPhase2() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 2
+        boss.armor = level.bossMaxArmor
+        boss.maxArmor = level.bossMaxArmor
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.25f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.phaseFlashTimer = 0.65f
+        state.internal.nevanTransitionTimer = 1.05f
+        state.internal.nevanExposedTimer = 0f
+        state.internal.nevanDischargeTimer = 0f
+        state.internal.nevanKissTimer = 0f
+        state.internal.nevanSpinTimer = 0f
+        state.internal.nevanAttackIndex = 0
+        state.internal.nevanFloorTelegraph = 1.35f // Immediately introduces Floor Electrification!
+        state.internal.nevanFloorActive = 0f
+        nevanShout("DON'T MOVE!", 1.8f)
+        nevanTeleportTo(w * 0.50f, state.groundY - boss.radius - 110f)
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+    }
+
+    private fun enterNevanPhase3() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 3
+        boss.armor = level.bossMaxArmor
+        boss.maxArmor = level.bossMaxArmor
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.10f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.phaseFlashTimer = 0.70f
+        state.internal.nevanTransitionTimer = 1.05f
+        state.internal.nevanExposedTimer = 0f
+        state.internal.nevanDischargeTimer = 0f
+        state.internal.nevanKissTimer = 0f
+        state.internal.nevanSpinTimer = 0f
+        state.internal.nevanAttackIndex = 0
+        state.internal.nevanFloorTelegraph = 0f
+        state.internal.nevanFloorActive = 0f
+        state.internal.nevanFloorCycleTimer = 4.6f
+        nevanShout("SUGAR...", 2.0f)
+        nevanTeleportTo(w * 0.78f, state.groundY - boss.radius - 32f)
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+    }
+
+    private fun updateNevanBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val internal = state.internal
+        val w = state.worldWidth
+        val minX = boss.radius + ARENA_PADDING
+        val maxX = w - boss.radius - ARENA_PADDING
+
+        if (internal.nevanHurtTimer > 0f) internal.nevanHurtTimer = max(0f, internal.nevanHurtTimer - dt)
+        if (internal.nevanShoutTimer > 0f) internal.nevanShoutTimer = max(0f, internal.nevanShoutTimer - dt)
+        if (internal.nevanTeleportFlash > 0f) internal.nevanTeleportFlash = max(0f, internal.nevanTeleportFlash - dt)
+        if (internal.nevanSpinTimer > 0f) internal.nevanSpinTimer = max(0f, internal.nevanSpinTimer - dt)
+
+        if (internal.nevanTransitionTimer > 0f) {
+            internal.nevanTransitionTimer = max(0f, internal.nevanTransitionTimer - dt)
+            return
+        }
+
+        // Phases 2 & 3: Periodic Floor Electrification ("DON'T MOVE!")
+        if (boss.phase >= 2 && !boss.isStunned && internal.nevanKissTimer <= 0f) {
+            if (internal.nevanFloorActive > 0f) {
+                internal.nevanFloorActive = max(0f, internal.nevanFloorActive - dt)
+                if (internal.nevanFloorActive <= 0f) {
+                    internal.nevanFloorCycleTimer = if (boss.phase == 3) 4.8f else 5.6f
+                }
+            } else if (internal.nevanFloorTelegraph > 0f) {
+                internal.nevanFloorTelegraph = max(0f, internal.nevanFloorTelegraph - dt)
+                if (internal.nevanFloorTelegraph <= 0f) {
+                    internal.nevanFloorActive = 2.2f
+                    emitSound(GameSoundEvent.LASER_FIRE)
+                }
+            } else {
+                internal.nevanFloorCycleTimer -= dt
+                if (internal.nevanFloorCycleTimer <= 0f) {
+                    internal.nevanFloorTelegraph = 1.30f
+                    nevanShout("DON'T MOVE!", 1.3f)
+                }
+            }
+        }
+
+        // Phase 3 Signature Move: Vampiric Kiss Rush ("SUGAR...")!
+        if (internal.nevanKissTimer > 0f) {
+            internal.nevanKissTimer = max(0f, internal.nevanKissTimer - dt)
+            boss.x = (boss.x + internal.nevanKissVx * dt).coerceIn(minX, maxX)
+            boss.y = (boss.y + internal.nevanKissVy * dt).coerceIn(680f, state.groundY - boss.radius)
+            spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 2)
+            // Check grab collision during the Vampiric Kiss Rush!
+            if (!internal.nevanKissHit && !player.isInvulnerable &&
+                circlesCollide(player.x, player.y, player.radius * 0.95f, boss.x, boss.y, boss.radius * 0.85f)
+            ) {
+                internal.nevanKissHit = true
+                internal.nevanKissTimer = 0f
+                // Steal 1 HP from player and heal Nevan +35 HP (classic DMC3 Vampiric Kiss!)
+                applyDamageToPlayer(1)
+                boss.hp = min(boss.maxHp, boss.hp + 35)
+                boss.displayedHp = boss.hp.toFloat()
+                boss.armor = boss.maxArmor
+                nevanShout("MMMH... DELICIOUS!", 1.8f)
+                spawnHitParticles(player.x, player.y, color = 0xFFFF1744.toInt(), count = 26)
+                if (state.status == GameStatus.PLAYING) {
+                    val pushDir = if (player.x < boss.x) -1 else 1
+                    player.vx = pushDir * 360f
+                    player.vy = -480f
+                    player.onGround = false
+                    nevanTeleportTo(if (player.x < w * 0.5f) w * 0.78f else w * 0.22f, state.groundY - boss.radius - 32f)
+                }
+                boss.action = BossAction.PATROL
+                boss.attackCooldown = 1.25f
+                return
+            }
+            if (internal.nevanKissTimer <= 0f) {
+                // Player dodged the Vampiric Kiss -> Nevan skids exposed without bats for 1.8s!
+                boss.action = BossAction.PATROL
+                boss.stunTimer = 1.8f
+                internal.nevanExposedTimer = 1.8f
+                boss.y = state.groundY - boss.radius
+                nevanShout("HMPH... NEXT TIME!", 1.4f)
+            }
+            return
+        }
+
+        // Electric Discharge Nova telegraph ("ARE YOU READY?!") before re-summoning Bat Cloak!
+        if (internal.nevanDischargeTimer > 0f) {
+            internal.nevanDischargeTimer = max(0f, internal.nevanDischargeTimer - dt)
+            if (internal.nevanDischargeTimer <= 0f) {
+                emitSound(GameSoundEvent.LASER_FIRE)
+                spawnHitParticles(boss.x, boss.y, color = 0xFFE040FB.toInt(), count = 30)
+                spawnHitParticles(boss.x, boss.y, color = 0xFF00E5FF.toInt(), count = 16)
+                // Punishes players who stayed too close (classic DMC3 Bat Cloak recharge blast!)
+                if (!player.isInvulnerable && circlesCollide(player.x, player.y, player.radius, boss.x, boss.y, 195f)) {
+                    val pushDir = if (player.x < boss.x) -1 else 1
+                    player.vx = pushDir * 440f
+                    player.vy = -500f
+                    player.onGround = false
+                    applyDamageToPlayer(1)
+                }
+                boss.armor = boss.maxArmor
+                boss.action = BossAction.PATROL
+                boss.attackCooldown = if (boss.phase == 3) 0.95f else 1.15f
+                nevanTeleportTo(if (player.x < w * 0.5f) w * 0.78f else w * 0.22f, state.groundY - boss.radius - 36f)
+            }
+            return
+        }
+
+        // Exposed / Stunned window after Bat Cloak breaks (or missed Vampiric Kiss)
+        if (boss.stunTimer > 0f) {
+            boss.stunTimer = max(0f, boss.stunTimer - dt)
+            internal.nevanExposedTimer = boss.stunTimer
+            if (boss.stunTimer <= 0f) {
+                // Charge Electric Discharge Nova before re-summoning Bat Cloak!
+                internal.nevanDischargeTimer = 0.85f
+                nevanShout("ARE YOU READY?!", 1.1f)
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+            }
+            return
+        }
+
+        boss.facingDir = if (player.x >= boss.x) 1 else -1
+        // Smooth floating hover above ground
+        val hoverY = state.groundY - boss.radius - 34f + sin(state.elapsedTime * 3.0f) * 14f
+        boss.y += (hoverY - boss.y) * (dt * 4.0f).coerceIn(0f, 1f)
+
+        if (boss.action == BossAction.PATROL) {
+            boss.attackCooldown -= dt
+            if (boss.attackCooldown <= 0f) {
+                val patternCount = if (boss.phase == 3) 5 else 4
+                val pattern = internal.nevanAttackIndex % patternCount
+                internal.nevanAttackIndex += 1
+                when (pattern) {
+                    0 -> {
+                        // DMC3 Bat Swarm ("GET READY!")
+                        boss.action = BossAction.TELEGRAPH_VOLLEY
+                        boss.actionTimer = 0.44f
+                        nevanShout("GET READY!", 1.1f)
+                    }
+                    1 -> {
+                        // DMC3 Lightning Bolt Pillars ("HOW'S THIS?!")
+                        boss.action = BossAction.TELEGRAPH_PILLARS
+                        boss.actionTimer = 0.48f
+                        nevanShout("HOW'S THIS?!", 1.1f)
+                    }
+                    2 -> {
+                        // DMC3 Electric Scythe Spin ("TIME TO PLAY!") — teleports near player & spins!
+                        val side = if (player.x < w * 0.5f) 1f else -1f
+                        nevanTeleportTo(player.x + side * 145f, state.groundY - boss.radius - 20f)
+                        boss.action = BossAction.TELEGRAPH_SHOCKWAVE
+                        boss.actionTimer = 0.54f
+                        nevanShout("TIME TO PLAY!", 1.2f)
+                    }
+                    3 -> {
+                        // DMC3 Lightning Wall / Sweeping Beam ("NOW YOU WILL BECOME TIRED!")
+                        boss.action = BossAction.TELEGRAPH_CHARGE
+                        boss.actionTimer = 0.46f
+                        nevanShout("NOW YOU WILL BECOME TIRED!", 1.4f)
+                    }
+                    else -> {
+                        // Phase 3 DMC3 Vampiric Kiss Rush ("SUGAR...") — drops Bat Cloak & rushes!
+                        boss.armor = 0
+                        boss.action = BossAction.TELEGRAPH_DIVE
+                        boss.actionTimer = 0.58f
+                        nevanShout("SUGAR...", 1.5f)
+                        emitSound(GameSoundEvent.BOSS_CHARGE)
+                    }
+                }
+            }
+        } else {
+            boss.actionTimer -= dt
+            if (boss.actionTimer <= 0f) {
+                when (boss.action) {
+                    BossAction.TELEGRAPH_VOLLEY -> {
+                        // Fire fan/stream of electric bats (NEVAN_BAT)
+                        boss.action = BossAction.PATROL
+                        boss.attackCooldown = if (boss.phase == 3) 1.05f else 1.25f
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
+                        val aim = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                        val batCount = if (boss.phase >= 2) 5 else 3
+                        val half = (batCount - 1) / 2.0
+                        for (i in 0 until batCount) {
+                            val a = aim + (i - half) * 0.19
+                            state.projectiles.add(
+                                Projectile(
+                                    x = boss.x + (cos(a) * 34.0).toFloat(),
+                                    y = boss.y + (sin(a) * 34.0).toFloat(),
+                                    vx = (cos(a) * (if (boss.phase == 3) 560.0 else 480.0)).toFloat(),
+                                    vy = (sin(a) * (if (boss.phase == 3) 560.0 else 480.0)).toFloat(),
+                                    radius = 16f,
+                                    fromPlayer = false,
+                                    damage = 1,
+                                    kind = ProjectileKind.NEVAN_BAT
+                                )
+                            )
+                        }
+                    }
+                    BossAction.TELEGRAPH_PILLARS -> {
+                        // Vertical Lightning Bolt Pillars from ceiling!
+                        boss.action = BossAction.PATROL
+                        boss.attackCooldown = if (boss.phase == 3) 1.15f else 1.35f
+                        val pillarXs = if (boss.phase >= 2) {
+                            floatArrayOf(player.x.coerceIn(110f, w - 110f), (player.x - 230f).coerceIn(90f, w - 90f), (player.x + 230f).coerceIn(90f, w - 90f))
+                        } else {
+                            floatArrayOf(player.x.coerceIn(110f, w - 110f), (w - player.x).coerceIn(110f, w - 110f))
+                        }
+                        pillarXs.forEachIndexed { idx, px ->
+                            state.lasers.add(
+                                LaserBeam(
+                                    isHorizontal = false,
+                                    position = px,
+                                    thickness = 40f,
+                                    telegraphTimer = 0.78f + idx * 0.14f,
+                                    activeTimer = 0.44f
+                                )
+                            )
+                        }
+                    }
+                    BossAction.TELEGRAPH_SHOCKWAVE -> {
+                        // Electric Scythe Spin close-range burst + twin low electric blades!
+                        boss.action = BossAction.PATROL
+                        boss.attackCooldown = if (boss.phase == 3) 1.05f else 1.25f
+                        internal.nevanSpinTimer = 0.35f
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
+                        spawnHitParticles(boss.x, boss.y, color = 0xFFE040FB.toInt(), count = 22)
+                        if (!player.isInvulnerable && circlesCollide(player.x, player.y, player.radius, boss.x, boss.y, 165f)) {
+                            applyDamageToPlayer(1)
+                        }
+                        for (dir in intArrayOf(-1, 1)) {
+                            state.projectiles.add(
+                                Projectile(
+                                    x = boss.x + dir * 42f,
+                                    y = state.groundY - 26f,
+                                    vx = dir * (if (boss.phase == 3) 560f else 480f),
+                                    vy = 0f,
+                                    radius = 22f,
+                                    fromPlayer = false,
+                                    damage = 1,
+                                    kind = ProjectileKind.NEVAN_BLADE
+                                )
+                            )
+                        }
+                    }
+                    BossAction.TELEGRAPH_CHARGE -> {
+                        // Horizontal Lightning Wall beam + teleport across opera chamber!
+                        boss.action = BossAction.PATROL
+                        boss.attackCooldown = if (boss.phase == 3) 1.15f else 1.35f
+                        val beamY = player.y.coerceIn(820f, state.groundY - 38f)
+                        state.lasers.add(
+                            LaserBeam(
+                                isHorizontal = true,
+                                position = beamY,
+                                thickness = 38f,
+                                telegraphTimer = 0.85f,
+                                activeTimer = 0.46f
+                            )
+                        )
+                        val oppositeX = if (boss.x < w * 0.5f) w * 0.78f else w * 0.22f
+                        nevanTeleportTo(oppositeX, state.groundY - boss.radius - 34f)
+                    }
+                    BossAction.TELEGRAPH_DIVE -> {
+                        // Launch Vampiric Kiss Rush straight at the player!
+                        boss.action = BossAction.DIVING
+                        internal.nevanKissHit = false
+                        internal.nevanKissTimer = 0.52f
+                        val ang = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                        internal.nevanKissVx = (cos(ang) * 940.0).toFloat()
+                        internal.nevanKissVy = (sin(ang) * 940.0).toFloat()
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
+                    }
+                    else -> {
+                        boss.action = BossAction.PATROL
+                        boss.attackCooldown = 1.1f
+                    }
+                }
+            }
+        }
+    }
+
     private fun populateInitialPlatforms() {
         state.platforms.clear()
-        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid) {
-            // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase/enterSigridPhase!
+        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan) {
+            // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase/enterSigridPhase/enterNevanPhase!
             return
         }
         if (level.enableGiantStatue) {

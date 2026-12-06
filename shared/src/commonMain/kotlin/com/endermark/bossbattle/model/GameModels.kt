@@ -43,7 +43,9 @@ enum class ProjectileKind {
     MAGMA_SLAG,
     SIGRID_PAN,
     SIGRID_VOICE_WAVE,
-    SIGRID_SNOWBALL
+    SIGRID_SNOWBALL,
+    NEVAN_BAT,
+    NEVAN_BLADE
 }
 
 enum class WeaponType(val displayName: String) {
@@ -392,7 +394,23 @@ class EngineInternalState(
     var sigridSpeakersRemaining: Int = 0,
     var sigridTiredTimer: Float = 0f,
     var sigridHitsWhileStunned: Int = 0,
-    var sigridPerchIndex: Int = 0
+    var sigridPerchIndex: Int = 0,
+    var nevanAttackIndex: Int = 0,
+    var nevanHurtTimer: Float = 0f,
+    var nevanTransitionTimer: Float = 0f,
+    var nevanShoutText: String = "",
+    var nevanShoutTimer: Float = 0f,
+    var nevanFloorTelegraph: Float = 0f,
+    var nevanFloorActive: Float = 0f,
+    var nevanFloorCycleTimer: Float = 5.0f,
+    var nevanExposedTimer: Float = 0f,
+    var nevanDischargeTimer: Float = 0f,
+    var nevanKissTimer: Float = 0f,
+    var nevanKissVx: Float = 0f,
+    var nevanKissVy: Float = 0f,
+    var nevanKissHit: Boolean = false,
+    var nevanSpinTimer: Float = 0f,
+    var nevanTeleportFlash: Float = 0f
 )
 
 class CrystalBarrier(
