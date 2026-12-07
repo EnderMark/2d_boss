@@ -97,6 +97,7 @@ object BossSoundtracks {
         val motifSeed = when (id) {
             31 -> 310 + effectivePhase
             32 -> 320 + effectivePhase
+            39 -> 390 + effectivePhase
             else -> id
         }
 
@@ -169,6 +170,22 @@ object BossSoundtracks {
             }
             35 -> { // Ombra del Labirinto (fast spooky neon crypt arcade!)
                 rootMidi = 62; scaleIdx = 5; stepMs = 122; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
+            }
+            39 -> { // Sigrid at Muse Concert — 4-phase synth-rock setlist!
+                when (effectivePhase) {
+                    1 -> { // Phase 1: Hysteria (driving minor bass synth groove)
+                        rootMidi = 57; scaleIdx = 0; stepMs = 124; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                    2 -> { // Phase 2: Plug In Baby (baroque harmonic minor fuzz riff)
+                        rootMidi = 59; scaleIdx = 5; stepMs = 118; leadWave = WaveKind.SQUARE; bassWave = WaveKind.SAW
+                    }
+                    3 -> { // Phase 3: Knights of Cydonia (epic space-western gallop)
+                        rootMidi = 64; scaleIdx = 4; stepMs = 110; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
+                    }
+                    else -> { // Phase 4: Encore Sprint — "OK, I GO TO BED!"
+                        rootMidi = 62; scaleIdx = 1; stepMs = 104; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                }
             }
             3, 14 -> { // Hanoi / Spa (pentatonic Eastern)
                 rootMidi = 64 - (id % 3); scaleIdx = 3; stepMs = 165; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE

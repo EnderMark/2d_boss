@@ -31,7 +31,8 @@ enum class ArenaTheme {
     BOMBER_CRYPT,
     QIX_NEON,
     MRDO_GARDEN,
-    AMIDAR_CIRCUIT
+    AMIDAR_CIRCUIT,
+    SIGRID_MUSE_CONCERT
 }
 
 class BossLevel(
@@ -71,6 +72,7 @@ class BossLevel(
     val enableQix: Boolean = false,
     val enableMrDo: Boolean = false,
     val enableAmidar: Boolean = false,
+    val enableSigridMuse: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -812,6 +814,27 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_39 = BossLevel(
+        id = 39,
+        title = "LIVELLO 39 • CONCERTO DEI MUSE",
+        bossName = "SIGRID • MUSE LIVE",
+        subtitle = "4 Fasi Scaletta Muse (musica dinamica!) • Hysteria, Plug In Baby (Amplificatori + Laser), Knights of Cydonia e \"OK, I GO TO BED!\"",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.SIGRID_MUSE_CONCERT,
+        hasShield = true,
+        bossMaxHp = 340,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableLasers = true,
+        enableSigridMuse = true,
+        bossBaseSpeed = 240f,
+        bossAttackInterval = 1.60f,
+        bossEnragedAttackInterval = 1.12f,
+        bossProjectileSpeed = 480f,
+        bossEnragedProjectileSpeed = 590f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -850,7 +873,8 @@ object LevelCatalog {
         LEVEL_35,
         LEVEL_36,
         LEVEL_37,
-        LEVEL_38
+        LEVEL_38,
+        LEVEL_39
     )
 
     fun findById(id: Int): BossLevel {

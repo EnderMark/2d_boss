@@ -320,7 +320,7 @@ class BossBattleEngine(
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
-        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan)) 4.8f else 0f
+        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse)) 4.8f else 0f
         state.cameraX = 0f
         state.cameraY = 0f
         pendingSoundEvents.clear()
@@ -481,6 +481,9 @@ class BossBattleEngine(
             }
             if (level.enableSigrid) {
                 enterSigridPhase1()
+            }
+            if (level.enableSigridMuse) {
+                enterSigridMusePhase1()
             }
             if (level.enableNevan) {
                 enterNevanPhase1()
@@ -1465,7 +1468,7 @@ class BossBattleEngine(
         player.x = player.x.coerceIn(margin, maxWorldX - margin)
 
         // Strictly impassable collision against active CrystalBarriers (skip for Efesto Cooling Valves & Sigrid DJ Speakers!)
-        if (state.barriers.isNotEmpty() && !level.enableForgeMaster && !level.enableSigrid) {
+        if (state.barriers.isNotEmpty() && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse) {
             for (b in state.barriers) {
                 if (b.isDestroyed) continue
                 val halfW = b.width * 0.5f + player.radius * 0.85f
@@ -1915,6 +1918,10 @@ class BossBattleEngine(
             updateSigridBoss(dt)
             return
         }
+        if (level.enableSigridMuse) {
+            updateSigridMuseBoss(dt)
+            return
+        }
         if (level.enableNevan) {
             updateNevanBoss(dt)
             return
@@ -2210,7 +2217,7 @@ class BossBattleEngine(
                 }
                 val strikeX = player.x + player.facingDir * reach
                 val strikeY = player.y
-                if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid) {
+                if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse) {
                     // Melee swing reflects special glowing REFLECTABLE_ORB shots back at the boss!
                     for (pr in state.projectiles) {
                         if (pr.fromPlayer || pr.kind != ProjectileKind.REFLECTABLE_ORB) continue
@@ -2243,6 +2250,8 @@ class BossBattleEngine(
                                 handleForgeValveDestroyed(barrier.x, barrier.y)
                             } else if (level.enableSigrid) {
                                 handleSigridSpeakerDestroyed(barrier.x, barrier.y)
+                            } else if (level.enableSigridMuse) {
+                                handleSigridMuseAmpDestroyed(barrier.x, barrier.y)
                             }
                         } else {
                             emitSound(GameSoundEvent.SHIELD_BLOCK)
@@ -2269,7 +2278,7 @@ class BossBattleEngine(
             }
 
             // Boss body contact vs Player (skip if boss is stunned, Selene, Efesto, Sigrid, or Nevan!)
-            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
+            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
                     player.x, player.y, player.radius * 0.9f,
                     boss.x, boss.y, boss.radius * 0.85f
                 )
@@ -2463,7 +2472,7 @@ class BossBattleEngine(
                         if (state.status != GameStatus.PLAYING) {
                             return
                         }
-                    } else if (level.enableSigrid) {
+                    } else if (level.enableSigrid || level.enableSigridMuse) {
                         handleSigridReflectedHit(projectile.x, projectile.y)
                         if (state.status != GameStatus.PLAYING) {
                             return
@@ -4293,10 +4302,11 @@ class BossBattleEngine(
 
         val isStaggerType = level.enableStaggerBoss || level.enableEclipseBoss
         val isForgeVulnerable = level.enableForgeMaster && (boss.isStunned || state.internal.forgeHammerStuckTimer > 0f || state.internal.forgeOverheatTimer > 0f)
-        val isSigridVulnerable = level.enableSigrid && (boss.isStunned || state.internal.sigridTiredTimer > 0f)
+        val isSigridAny = level.enableSigrid || level.enableSigridMuse
+        val isSigridVulnerable = isSigridAny && (boss.isStunned || state.internal.sigridTiredTimer > 0f)
         val effectiveDamage = when {
             level.enableForgeMaster && state.internal.forgeArmorActive -> max(2, (damage * 7) / 20) // 35% chip while Magma Armor is active -> slash Cyan Valves!
-            level.enableSigrid && state.internal.sigridFestivalShield -> max(2, (damage * 7) / 20) // 35% chip while DJ Speakers are blasting!
+            isSigridAny && state.internal.sigridFestivalShield -> max(2, (damage * 7) / 20) // 35% chip while DJ Speakers / Muse Amps are blasting!
             isForgeVulnerable || isSigridVulnerable -> (damage * 3) / 2 // 1.5x crit when stunned, stuck, overheated, or out of breath!
             level.enableTechLeadLollo && boss.phase >= 3 -> max(1, damage / 2)
             isStaggerType && boss.isStunned -> (damage * 11) / 5 // 2.2x crit while stunned!
@@ -4335,7 +4345,7 @@ class BossBattleEngine(
         }
         val sparkColor = when {
             (level.enableForgeMaster && state.internal.forgeArmorActive) ||
-                (level.enableSigrid && state.internal.sigridFestivalShield) -> 0xFF00E5FF.toInt()
+                (isSigridAny && state.internal.sigridFestivalShield) -> 0xFF00E5FF.toInt()
             isForgeVulnerable || isSigridVulnerable || (isStaggerType && boss.isStunned) -> COLOR_VICTORY_SPARK
             else -> COLOR_BOSS_HIT_SPARK
         }
@@ -4354,7 +4364,7 @@ class BossBattleEngine(
         }
 
         val isShieldedHit = (level.enableForgeMaster && state.internal.forgeArmorActive) ||
-            (level.enableSigrid && state.internal.sigridFestivalShield)
+            (isSigridAny && state.internal.sigridFestivalShield)
         emitSound(if (isShieldedHit) GameSoundEvent.SHIELD_BLOCK else GameSoundEvent.BOSS_HIT)
 
         // Multi-phase transitions
@@ -4460,6 +4470,34 @@ class BossBattleEngine(
                     state.internal.sigridHitsWhileStunned = 0
                     sigridShout("OK, I GO TO BED!", 1.4f)
                     spawnSigridFestivalSpeakers()
+                    startSigridLeapTo(state.worldWidth * 0.50f, 650f)
+                }
+            }
+        } else if (level.enableSigridMuse) {
+            boss.hitFlashTimer = 0.22f
+            state.internal.sigridHurtTimer = 0.28f
+            spawnHitParticles(hitX, hitY, color = if (isSigridVulnerable) COLOR_VICTORY_SPARK else 0xFFE040FB.toInt(), count = 14)
+            when {
+                boss.phase == 1 && boss.hpRatio <= 0.72f -> {
+                    enterSigridMusePhase2()
+                    return
+                }
+                boss.phase == 2 && boss.hpRatio <= 0.44f -> {
+                    enterSigridMusePhase3()
+                    return
+                }
+                boss.phase == 3 && boss.hpRatio <= 0.16f -> {
+                    enterSigridMusePhase4()
+                    return
+                }
+            }
+            if (boss.isStunned) {
+                state.internal.sigridHitsWhileStunned += 1
+                if (boss.phase == 2 && state.internal.sigridHitsWhileStunned >= 5) {
+                    boss.stunTimer = 0f
+                    state.internal.sigridHitsWhileStunned = 0
+                    sigridShout("PLUG IT BACK IN!!", 1.5f)
+                    spawnSigridMuseAmps()
                     startSigridLeapTo(state.worldWidth * 0.50f, 650f)
                 }
             }
@@ -8510,10 +8548,497 @@ class BossBattleEngine(
         }
     }
 
+    // ==================== LEVEL 39: SIGRID AL CONCERTO DEI MUSE ====================
+
+    private fun enterSigridMusePhase1() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 1
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.05f
+        boss.x = w * 0.76f
+        boss.y = state.groundY - boss.radius
+        boss.facingDir = -1
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.internal.sigridAttackIndex = 0
+        state.internal.sigridHurtTimer = 0f
+        state.internal.sigridTransitionTimer = 0f
+        state.internal.sigridLeapTimer = 0f
+        state.internal.sigridSlalomTimer = 0f
+        state.internal.sigridFestivalShield = false
+        state.internal.sigridSpeakersRemaining = 0
+        state.internal.sigridTiredTimer = 0f
+        state.internal.sigridHitsWhileStunned = 0
+        state.internal.sigridPerchIndex = 0
+        sigridShout("PLAY HYSTERIA!!", 2.0f)
+
+        state.platforms.clear()
+        // 3 Stage Amp decks (left, center high, right)
+        state.platforms.add(MovingPlatform(x = w * 0.22f, y = 1055f, width = 210f, vx = 0f, minX = w * 0.22f, maxX = w * 0.22f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.50f, y = 875f, width = 225f, vx = 0f, minX = w * 0.50f, maxX = w * 0.50f, spawnTimer = 0.55f))
+        state.platforms.add(MovingPlatform(x = w * 0.78f, y = 1055f, width = 210f, vx = 0f, minX = w * 0.78f, maxX = w * 0.78f, spawnTimer = 0.45f))
+    }
+
+    private fun spawnSigridMuseAmps() {
+        val w = state.worldWidth
+        state.barriers.clear()
+        state.internal.sigridFestivalShield = true
+        state.internal.sigridSpeakersRemaining = 2
+        state.barriers.add(CrystalBarrier(x = w * 0.20f, y = 768f, width = 60f, height = 88f, hp = 1, maxHp = 1, spawnTimer = 0.45f))
+        state.barriers.add(CrystalBarrier(x = w * 0.80f, y = 768f, width = 60f, height = 88f, hp = 1, maxHp = 1, spawnTimer = 0.45f))
+    }
+
+    private fun handleSigridMuseAmpDestroyed(ax: Float, ay: Float) {
+        val boss = state.boss
+        state.internal.sigridSpeakersRemaining = state.barriers.count { !it.isDestroyed }
+        spawnHitParticles(ax, ay, color = 0xFF00E5FF.toInt(), count = 24)
+        if (state.internal.sigridSpeakersRemaining <= 0) {
+            state.internal.sigridFestivalShield = false
+            state.internal.sigridHitsWhileStunned = 0
+            state.lasers.clear()
+            state.projectiles.clear()
+            boss.stunTimer = 3.8f
+            boss.action = BossAction.PATROL
+            boss.x = state.worldWidth * 0.50f
+            boss.y = state.groundY - boss.radius
+            state.phaseFlashTimer = 0.42f
+            sigridShout("WHO UNPLUGGED MATT?!", 2.2f)
+            emitSound(GameSoundEvent.ARMOR_BREAK)
+            spawnHitParticles(boss.x, boss.y, color = 0xFFE040FB.toInt(), count = 28)
+            spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 18)
+        } else {
+            boss.hitFlashTimer = 0.18f
+            sigridShout("LOUDER!! MORE FUZZ!!", 1.3f)
+            spawnHitParticles(boss.x, boss.y, color = 0xFF00E5FF.toInt(), count = 14)
+        }
+    }
+
+    private fun enterSigridMusePhase2() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 2
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.15f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.phaseFlashTimer = 0.65f
+        state.internal.sigridTransitionTimer = 1.10f
+        state.internal.sigridAttackIndex = 0
+        state.internal.sigridLeapTimer = 0f
+        state.internal.sigridSlalomTimer = 0f
+        state.internal.sigridTiredTimer = 0f
+        state.internal.sigridHitsWhileStunned = 0
+        sigridShout("PLUG IN BABY!!", 2.0f)
+
+        state.platforms.clear()
+        state.platforms.add(MovingPlatform(x = w * 0.28f, y = 1080f, width = 200f, vx = 120f, minX = 150f, maxX = 415f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.72f, y = 1080f, width = 200f, vx = -120f, minX = 585f, maxX = 850f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.20f, y = 832f, width = 195f, vx = 0f, minX = w * 0.20f, maxX = w * 0.20f, spawnTimer = 0.55f))
+        state.platforms.add(MovingPlatform(x = w * 0.80f, y = 832f, width = 195f, vx = 0f, minX = w * 0.80f, maxX = w * 0.80f, spawnTimer = 0.55f))
+
+        boss.x = w * 0.50f
+        boss.y = 655f
+        state.player.invulnerableTimer = max(state.player.invulnerableTimer, 1.3f)
+        spawnSigridMuseAmps()
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+        spawnHitParticles(boss.x, boss.y, color = 0xFFE040FB.toInt(), count = 26)
+    }
+
+    private fun enterSigridMusePhase3() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 3
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.05f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.phaseFlashTimer = 0.65f
+        state.internal.sigridTransitionTimer = 1.05f
+        state.internal.sigridFestivalShield = false
+        state.internal.sigridSpeakersRemaining = 0
+        state.internal.sigridAttackIndex = 0
+        state.internal.sigridLeapTimer = 0f
+        state.internal.sigridSlalomTimer = 0f
+        state.internal.sigridTiredTimer = 0f
+        sigridShout("KNIGHTS OF CYDONIA!!", 2.1f)
+
+        state.platforms.clear()
+        // Galloping laser-stage platforms
+        state.platforms.add(MovingPlatform(x = w * 0.26f, y = 1060f, width = 200f, vx = 160f, minX = 140f, maxX = 430f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.74f, y = 1060f, width = 200f, vx = -160f, minX = 570f, maxX = 860f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.50f, y = 845f, width = 230f, vx = 135f, minX = 270f, maxX = 730f, spawnTimer = 0.55f))
+
+        boss.x = w * 0.50f
+        boss.y = 740f
+        state.player.invulnerableTimer = max(state.player.invulnerableTimer, 1.25f)
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+        spawnHitParticles(boss.x, boss.y, color = 0xFF00E5FF.toInt(), count = 28)
+    }
+
+    private fun enterSigridMusePhase4() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 4
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.0f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.phaseFlashTimer = 0.70f
+        state.internal.sigridTransitionTimer = 1.05f
+        state.internal.sigridFestivalShield = false
+        state.internal.sigridSpeakersRemaining = 0
+        state.internal.sigridAttackIndex = 0
+        state.internal.sigridLeapTimer = 0f
+        state.internal.sigridSlalomTimer = 0f
+        state.internal.sigridTiredTimer = 0f
+        sigridShout("OK, I GO TO BED!!", 2.3f)
+
+        state.platforms.clear()
+        state.platforms.add(MovingPlatform(x = w * 0.20f, y = 1065f, width = 205f, vx = 0f, minX = w * 0.20f, maxX = w * 0.20f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.50f, y = 885f, width = 220f, vx = 130f, minX = 280f, maxX = 720f, spawnTimer = 0.50f))
+        state.platforms.add(MovingPlatform(x = w * 0.80f, y = 1065f, width = 205f, vx = 0f, minX = w * 0.80f, maxX = w * 0.80f, spawnTimer = 0.45f))
+
+        boss.x = w * 0.80f
+        boss.y = state.groundY - boss.radius
+        state.player.invulnerableTimer = max(state.player.invulnerableTimer, 1.25f)
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+        spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 28)
+    }
+
+    private fun updateSigridMuseBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val w = state.worldWidth
+        val internal = state.internal
+
+        if (internal.sigridHurtTimer > 0f) internal.sigridHurtTimer = max(0f, internal.sigridHurtTimer - dt)
+        if (internal.sigridShoutTimer > 0f) internal.sigridShoutTimer = max(0f, internal.sigridShoutTimer - dt)
+
+        // Phase transition freeze
+        if (internal.sigridTransitionTimer > 0f) {
+            internal.sigridTransitionTimer = max(0f, internal.sigridTransitionTimer - dt)
+            return
+        }
+
+        // Stunned window (e.g. Muse Amps unplugged in Phase 2!)
+        if (boss.isStunned) {
+            boss.stunTimer = max(0f, boss.stunTimer - dt)
+            boss.y = min(state.groundY - boss.radius, boss.y + 420f * dt)
+            if (!boss.isStunned && boss.phase == 2) {
+                sigridShout("PLUG IT BACK IN!!", 1.5f)
+                spawnSigridMuseAmps()
+                startSigridLeapTo(w * 0.50f, 650f)
+            }
+            return
+        }
+
+        // Parabolic acrobatic leap between stage platforms
+        if (internal.sigridLeapTimer > 0f) {
+            internal.sigridLeapTimer = max(0f, internal.sigridLeapTimer - dt)
+            val progress = (1f - (internal.sigridLeapTimer / 0.48f)).coerceIn(0f, 1f)
+            boss.x = internal.sigridLeapStartX + (internal.sigridLeapEndX - internal.sigridLeapStartX) * progress
+            val baseY = internal.sigridLeapStartY + (internal.sigridLeapEndY - internal.sigridLeapStartY) * progress
+            boss.y = baseY - sin(progress * PI.toFloat()) * 170f
+            boss.facingDir = if (player.x >= boss.x) 1 else -1
+            if (internal.sigridLeapTimer <= 0f) {
+                boss.x = internal.sigridLeapEndX
+                boss.y = internal.sigridLeapEndY
+                if (boss.phase == 3) {
+                    // Stage Dive radial shockwave!
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    spawnHitParticles(boss.x, boss.y, color = 0xFFE040FB.toInt(), count = 18)
+                    for (dir in intArrayOf(-1, 1)) {
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + dir * 24f,
+                                y = boss.y + 20f,
+                                vx = dir * 470f,
+                                vy = 0f,
+                                radius = 15f,
+                                fromPlayer = false,
+                                damage = 1
+                            )
+                        )
+                    }
+                }
+            }
+            return
+        }
+
+        // Tired / yawn window in Phase 4 ("TOO LOUD... BED TIME!")
+        if (internal.sigridTiredTimer > 0f) {
+            internal.sigridTiredTimer = max(0f, internal.sigridTiredTimer - dt)
+            boss.y = min(state.groundY - boss.radius, boss.y + 400f * dt)
+            boss.facingDir = if (player.x >= boss.x) 1 else -1
+            return
+        }
+
+        // Crowd-surfing / Mosh-pit comet dash
+        if (internal.sigridSlalomTimer > 0f) {
+            internal.sigridSlalomTimer = max(0f, internal.sigridSlalomTimer - dt)
+            boss.x = (boss.x + boss.velocityX * dt).coerceIn(boss.radius + ARENA_PADDING, w - boss.radius - ARENA_PADDING)
+            if (boss.x <= boss.radius + ARENA_PADDING + 2f || boss.x >= w - boss.radius - ARENA_PADDING - 2f) {
+                boss.velocityX = -boss.velocityX
+            }
+            boss.facingDir = if (boss.velocityX >= 0f) 1 else -1
+            if (((state.elapsedTime * 18f).toInt() % 3) == 0 && state.projectiles.size < 18) {
+                state.projectiles.add(
+                    Projectile(
+                        x = boss.x,
+                        y = boss.y,
+                        vx = -boss.facingDir * 90f,
+                        vy = 230f,
+                        radius = 12f,
+                        fromPlayer = false,
+                        damage = 1
+                    )
+                )
+            }
+            if (!player.isInvulnerable && circlesCollide(player.x, player.y, player.radius * 0.85f, boss.x, boss.y, boss.radius * 0.85f)) {
+                applyDamageToPlayer(1)
+                if (state.status != GameStatus.PLAYING) return
+                player.invulnerableTimer = 1.2f
+            }
+            return
+        }
+
+        boss.facingDir = if (player.x >= boss.x) 1 else -1
+        boss.attackCooldown -= dt
+
+        when (boss.phase) {
+            1 -> {
+                // PHASE 1: HYSTERIA — driving bass waves, LED bracelet fans & crowd-surfing leaps!
+                val targetX = if (player.x < w * 0.5f) w * 0.78f else w * 0.22f
+                val dx = targetX - boss.x
+                boss.x += dx.coerceIn(-210f * dt, 210f * dt)
+                boss.y = state.groundY - boss.radius
+                if (boss.attackCooldown <= 0f) {
+                    val idx = internal.sigridAttackIndex++ % 3
+                    when (idx) {
+                        0 -> {
+                            // Hysteria bassline double shockwave + reflectable golden mic orb!
+                            sigridShout("PLAY HYSTERIA!!", 1.5f)
+                            emitSound(GameSoundEvent.BOSS_ATTACK)
+                            val dir = if (player.x >= boss.x) 1f else -1f
+                            for (i in 0..1) {
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x + dir * (28f + i * 32f),
+                                        y = state.groundY - 38f,
+                                        vx = dir * (430f + i * 75f),
+                                        vy = 0f,
+                                        radius = 16f,
+                                        fromPlayer = false,
+                                        damage = 1
+                                    )
+                                )
+                            }
+                            val ang = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                            state.projectiles.add(
+                                Projectile(
+                                    x = boss.x,
+                                    y = boss.y - 16f,
+                                    vx = (cos(ang) * 390.0).toFloat(),
+                                    vy = (sin(ang) * 390.0).toFloat(),
+                                    radius = 18f,
+                                    fromPlayer = false,
+                                    damage = 1,
+                                    kind = ProjectileKind.REFLECTABLE_ORB
+                                )
+                            )
+                            boss.attackCooldown = 1.55f
+                        }
+                        1 -> {
+                            // LED Wristband 4-way concert fan!
+                            sigridShout("WOOHOO!! LOUDER!!", 1.4f)
+                            emitSound(GameSoundEvent.BOSS_ATTACK)
+                            val baseAng = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                            for (k in -1..2) {
+                                val a = baseAng + (k - 0.5) * 0.28
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x,
+                                        y = boss.y - 10f,
+                                        vx = (cos(a) * 440.0).toFloat(),
+                                        vy = (sin(a) * 440.0).toFloat(),
+                                        radius = 13f,
+                                        fromPlayer = false,
+                                        damage = 1
+                                    )
+                                )
+                            }
+                            boss.attackCooldown = 1.45f
+                        }
+                        else -> {
+                            // Leap across to opposite amp deck
+                            val perchX = if (boss.x > w * 0.5f) w * 0.22f else w * 0.78f
+                            startSigridLeapTo(perchX, 1055f - boss.radius)
+                            boss.attackCooldown = 1.35f
+                        }
+                    }
+                }
+            }
+            2 -> {
+                // PHASE 2: PLUG IN BABY — Hovering on center rig + Muse Concert Laser Show while 2 Amps shield her!
+                boss.x = w * 0.50f + sin(state.elapsedTime * 1.9f) * 145f
+                boss.y = 650f + sin(state.elapsedTime * 3.2f) * 18f
+                if (boss.attackCooldown <= 0f) {
+                    val idx = internal.sigridAttackIndex++ % 3
+                    when (idx) {
+                        0 -> {
+                            // Vertical Muse Concert Laser Show (telegraphed!)
+                            sigridShout("PLUG IN BABY!!", 1.5f)
+                            emitSound(GameSoundEvent.LASER_FIRE)
+                            val x1 = (player.x).coerceIn(130f, w - 130f)
+                            val x2 = if (x1 > w * 0.5f) x1 - 290f else x1 + 290f
+                            state.lasers.add(LaserBeam(isHorizontal = false, position = x1, thickness = 46f, telegraphTimer = 0.85f, activeTimer = 0.55f))
+                            state.lasers.add(LaserBeam(isHorizontal = false, position = x2.coerceIn(120f, w - 120f), thickness = 46f, telegraphTimer = 0.85f, activeTimer = 0.55f))
+                            boss.attackCooldown = 1.85f
+                        }
+                        1 -> {
+                            // Fuzz guitar note spiral + reflectable orb
+                            emitSound(GameSoundEvent.BOSS_ATTACK)
+                            val baseAng = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                            for (k in -1..1) {
+                                val a = baseAng + k * 0.32
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x,
+                                        y = boss.y + 18f,
+                                        vx = (cos(a) * 450.0).toFloat(),
+                                        vy = (sin(a) * 450.0).toFloat(),
+                                        radius = 14f,
+                                        fromPlayer = false,
+                                        damage = 1,
+                                        kind = if (k == 0) ProjectileKind.REFLECTABLE_ORB else ProjectileKind.BOSS_ORB
+                                    )
+                                )
+                            }
+                            boss.attackCooldown = 1.55f
+                        }
+                        else -> {
+                            // Triple stage laser sweep
+                            sigridShout("MATT BELLAMY!!", 1.4f)
+                            emitSound(GameSoundEvent.LASER_FIRE)
+                            for (lx in floatArrayOf(w * 0.25f, w * 0.50f, w * 0.75f)) {
+                                state.lasers.add(LaserBeam(isHorizontal = false, position = lx, thickness = 42f, telegraphTimer = 0.90f, activeTimer = 0.50f))
+                            }
+                            boss.attackCooldown = 1.90f
+                        }
+                    }
+                }
+            }
+            3 -> {
+                // PHASE 3: KNIGHTS OF CYDONIA — Galloping Lasers, Mosh-Pit Comet Dash & Stage Dive!
+                if (boss.attackCooldown <= 0f) {
+                    val idx = internal.sigridAttackIndex++ % 3
+                    when (idx) {
+                        0 -> {
+                            // Mosh Pit Comet Dash across the arena!
+                            sigridShout("NO ONE'S GONNA TAKE ME ALIVE!!", 1.8f)
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                            boss.y = state.groundY - boss.radius
+                            boss.velocityX = (if (player.x >= boss.x) 1f else -1f) * 620f
+                            internal.sigridSlalomTimer = 1.15f
+                            boss.attackCooldown = 1.25f
+                        }
+                        1 -> {
+                            // Knights Laser Barrage + star rain!
+                            emitSound(GameSoundEvent.LASER_FIRE)
+                            state.lasers.add(LaserBeam(isHorizontal = false, position = player.x.coerceIn(120f, w - 120f), thickness = 46f, telegraphTimer = 0.78f, activeTimer = 0.50f))
+                            for (i in 0..3) {
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = 140f + i * 240f,
+                                        y = 260f,
+                                        vx = sin((i + state.elapsedTime).toDouble()).toFloat() * 70f,
+                                        vy = 420f,
+                                        radius = 14f,
+                                        fromPlayer = false,
+                                        damage = 1
+                                    )
+                                )
+                            }
+                            boss.attackCooldown = 1.50f
+                        }
+                        else -> {
+                            // Stage Dive onto player's side!
+                            sigridShout("STAGE DIVE!!", 1.3f)
+                            startSigridLeapTo(player.x.coerceIn(160f, w - 160f), state.groundY - boss.radius)
+                            boss.attackCooldown = 1.30f
+                        }
+                    }
+                } else {
+                    boss.x += ((if (player.x < w * 0.5f) w * 0.75f else w * 0.25f) - boss.x).coerceIn(-250f * dt, 250f * dt)
+                    boss.y = min(state.groundY - boss.radius, boss.y + 380f * dt)
+                }
+            }
+            else -> {
+                // PHASE 4: ENCORE — "OK, I GO TO BED!!" Sprinting away between platforms & yawning!
+                if (boss.attackCooldown <= 0f) {
+                    val idx = internal.sigridAttackIndex++ % 3
+                    when (idx) {
+                        0 -> {
+                            sigridShout("OK, I GO TO BED!!", 1.7f)
+                            val awayX = if (player.x < w * 0.5f) w * 0.80f else w * 0.20f
+                            startSigridLeapTo(awayX, 1065f - boss.radius)
+                            emitSound(GameSoundEvent.BOSS_ATTACK)
+                            val ang = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                            for (k in -1..1) {
+                                val a = ang + k * 0.28
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x,
+                                        y = boss.y,
+                                        vx = (cos(a) * 460.0).toFloat(),
+                                        vy = (sin(a) * 460.0).toFloat(),
+                                        radius = 14f,
+                                        fromPlayer = false,
+                                        damage = 1,
+                                        kind = if (k == 0) ProjectileKind.REFLECTABLE_ORB else ProjectileKind.BOSS_ORB
+                                    )
+                                )
+                            }
+                            boss.attackCooldown = 1.25f
+                        }
+                        1 -> {
+                            // Quick sprint across floor
+                            boss.y = state.groundY - boss.radius
+                            boss.velocityX = (if (player.x < w * 0.5f) 1f else -1f) * 580f
+                            internal.sigridSlalomTimer = 0.85f
+                            boss.attackCooldown = 1.10f
+                        }
+                        else -> {
+                            // Sudden yawn / tired opening (1.5x crit!)
+                            sigridShout("TOO LOUD... BED TIME!!", 2.2f)
+                            internal.sigridTiredTimer = 2.35f
+                            boss.attackCooldown = 1.20f
+                        }
+                    }
+                } else {
+                    boss.y = min(state.groundY - boss.radius, boss.y + 400f * dt)
+                }
+            }
+        }
+    }
+
     private fun populateInitialPlatforms() {
         state.platforms.clear()
-        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan) {
-            // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase/enterSigridPhase/enterNevanPhase!
+        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableNevan) {
+            // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase/enterSigridPhase/enterSigridMusePhase/enterNevanPhase!
             return
         }
         if (level.enableGiantStatue) {

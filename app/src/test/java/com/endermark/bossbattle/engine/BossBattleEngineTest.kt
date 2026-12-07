@@ -20,7 +20,7 @@ class BossBattleEngineTest {
 
     @Test
     fun levelCatalogContainsAllThirtyFiveLevels() {
-        assertEquals(38, LevelCatalog.levels.size)
+        assertEquals(39, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -1234,5 +1234,47 @@ class BossBattleEngineTest {
         amidar.setFiring(false)
         assertTrue(amidar.state.internal.amidarJumpTimer > 0f)
         assertEquals(2, amidar.state.internal.amidarJumpsLeft)
+    }
+
+    @Test
+    fun sigridMuseConcertLevel39FourPhasesWork() {
+        val engine = BossBattleEngine(level = LevelCatalog.LEVEL_39)
+        engine.startGame()
+        engine.state.introDialogTimer = 0f
+        assertTrue(LevelCatalog.LEVEL_39.enableSigridMuse)
+        assertEquals(1, engine.state.boss.phase)
+        assertEquals(3, engine.state.platforms.size)
+
+        // Drop HP to trigger Phase 2 (Plug In Baby: 2 Muse Amps + Lasers!)
+        engine.state.boss.hp = (engine.state.boss.maxHp * 0.70f).toInt()
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.facingDir = 1
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(2, engine.state.boss.phase)
+        assertTrue(engine.state.internal.sigridFestivalShield)
+        assertEquals(2, engine.state.barriers.size)
+
+        // Drop HP to trigger Phase 3 (Knights of Cydonia)
+        engine.state.boss.hp = (engine.state.boss.maxHp * 0.42f).toInt()
+        engine.state.internal.sigridTransitionTimer = 0f
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.meleeCooldown = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(3, engine.state.boss.phase)
+
+        // Drop HP to trigger Phase 4 (Encore: OK, I GO TO BED!)
+        engine.state.boss.hp = (engine.state.boss.maxHp * 0.14f).toInt()
+        engine.state.internal.sigridTransitionTimer = 0f
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.meleeCooldown = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(4, engine.state.boss.phase)
+        assertTrue(engine.state.internal.sigridShoutText.contains("GO TO BED"))
     }
 }

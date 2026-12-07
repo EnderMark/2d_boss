@@ -547,6 +547,7 @@ class GameRenderer {
             ArenaTheme.ANCIENT_TEMPLE -> drawAncientTempleBackground(canvas, state)
             ArenaTheme.VOLCANIC_FORGE -> drawVolcanicForgeBackground(canvas, state)
             ArenaTheme.SIGRID_STAGE -> drawSigridBackground(canvas, state)
+            ArenaTheme.SIGRID_MUSE_CONCERT -> drawSigridMuseConcertBackground(canvas, state)
             ArenaTheme.OPERA_CHAMBER -> drawOperaChamberBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
@@ -594,7 +595,7 @@ class GameRenderer {
                 ArenaTheme.CRYSTAL_TERRACE -> drawCrystalSniperBoss(canvas, state)
                 ArenaTheme.ANCIENT_TEMPLE -> drawGiantStatueBoss(canvas, state)
                 ArenaTheme.VOLCANIC_FORGE -> drawForgeMasterBoss(canvas, state)
-                ArenaTheme.SIGRID_STAGE -> drawSigridBoss(canvas, state)
+                ArenaTheme.SIGRID_STAGE, ArenaTheme.SIGRID_MUSE_CONCERT -> drawSigridBoss(canvas, state)
                 ArenaTheme.OPERA_CHAMBER -> drawNevanBoss(canvas, state)
                 ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
                     drawAshenWardenBoss(canvas, state)
@@ -3337,7 +3338,7 @@ class GameRenderer {
         ArenaTheme.CRYSTAL_TERRACE -> BOSS_KIND_SELENE
         ArenaTheme.ANCIENT_TEMPLE -> BOSS_KIND_STATUE
         ArenaTheme.VOLCANIC_FORGE -> BOSS_KIND_EFESTO
-        ArenaTheme.SIGRID_STAGE -> BOSS_KIND_SIGRID
+        ArenaTheme.SIGRID_STAGE, ArenaTheme.SIGRID_MUSE_CONCERT -> BOSS_KIND_SIGRID
         ArenaTheme.OPERA_CHAMBER -> BOSS_KIND_NEVAN
         ArenaTheme.DEEP_SPACE -> when {
             state.level.enableEclipseBoss -> BOSS_KIND_ECLIPSE
@@ -4538,6 +4539,7 @@ class GameRenderer {
         val isSelene = state.level.enableGlassCannon
         val isEfesto = state.level.enableForgeMaster
         val isSigrid = state.level.enableSigrid
+        val isSigridMuse = state.level.enableSigridMuse
         val isNevan = state.level.enableNevan
         val total = 4.8f
         val elapsed = (total - state.introDialogTimer).coerceIn(0f, total)
@@ -4547,6 +4549,11 @@ class GameRenderer {
             else -> 2
         }
         val line1 = when {
+            isSigridMuse -> when (page) {
+                0 -> "\"HEY!! SIAMO IN PRIMA FILA"
+                1 -> "\"HYSTERIA, PLUG IN BABY"
+                else -> "\"E DOPO L'ULTIMO ENCORE..."
+            }
             isNevan -> when (page) {
                 0 -> "\"Oh... un ospite così audace"
                 1 -> "\"Finché i miei pipistrelli mi coprono"
@@ -4584,6 +4591,11 @@ class GameRenderer {
             }
         }
         val line2 = when {
+            isSigridMuse -> when (page) {
+                0 -> "AL CONCERTO DEI MUSE!!\""
+                1 -> "E KNIGHTS OF CYDONIA A PALLA!!\""
+                else -> "OK, I GO TO BED!!\""
+            }
             isNevan -> when (page) {
                 0 -> "nella mia Camera dell'Opera?\""
                 1 -> "non mi sfiorerai nemmeno!\""
@@ -4621,6 +4633,7 @@ class GameRenderer {
             }
         }
         val accent = when {
+            isSigridMuse -> 0xFF00E5FF.toInt()
             isNevan -> 0xFFE040FB.toInt()
             isSigrid -> 0xFFFFD54F.toInt()
             isEfesto -> 0xFFFF6D00.toInt()
@@ -4630,6 +4643,7 @@ class GameRenderer {
             else -> 0xFF80DEEA.toInt()
         }
         val speaker = when {
+            isSigridMuse -> "SIGRID • CONCERTO DEI MUSE"
             isNevan -> "NEVAN • STREGA DEI FULMINI"
             isSigrid -> "SIGRID • FIAMMINGA INARRESTABILE"
             isEfesto -> "EFESTO, SIGNORE DELLA FORGIA"
@@ -4673,7 +4687,18 @@ class GameRenderer {
         scratchStrokePaint.color = accent
         scratchStrokePaint.strokeWidth = 3f
         canvas.drawCircle(px, py, 56f, scratchStrokePaint)
-        if (isSelene) {
+        if (isSigridMuse) {
+            // Miniature Sigrid: golden blonde hair + energetic blue eyes + loud shouting smile!
+            scratchFillPaint.color = 0xFFFFD54F.toInt()
+            canvas.drawCircle(px, py - 4f, 34f, scratchFillPaint)
+            scratchFillPaint.color = 0xFFFFDFC4.toInt()
+            canvas.drawCircle(px, py + 4f, 23f, scratchFillPaint)
+            scratchFillPaint.color = 0xFF1E88E5.toInt()
+            canvas.drawCircle(px - 8f, py + 1f, 4.5f, scratchFillPaint)
+            canvas.drawCircle(px + 8f, py + 1f, 4.5f, scratchFillPaint)
+            scratchFillPaint.color = 0xFFD84315.toInt()
+            canvas.drawCircle(px, py + 14f, 6.5f, scratchFillPaint)
+        } else if (isSelene) {
             // Miniature Selene: flowing silver-lilac hair + crescent tiara + cute face
             scratchFillPaint.color = 0xFFD1C4E9.toInt()
             canvas.drawCircle(px, py - 2f, 34f, scratchFillPaint)
@@ -5347,15 +5372,19 @@ class GameRenderer {
                 drawCenteredBadge(canvas, "VALVOLA", b.x, b.y - 46f, 0xFF00E5FF.toInt())
                 continue
             }
-            if (state.level.enableSigrid) {
+            if (state.level.enableSigrid || state.level.enableSigridMuse) {
                 val beat = 0.5f + 0.5f * sin(t * 18f)
                 val isHit = b.hitFlashTimer > 0f
-                // Neon magenta sound-wave tether to Sigrid's Festival Shield!
-                scratchStrokePaint.color = Color.argb((125 + beat * 95).toInt(), 224, 64, 251)
+                // Neon magenta/cyan sound-wave tether to Sigrid's Shield!
+                scratchStrokePaint.color = if (state.level.enableSigridMuse) {
+                    Color.argb((125 + beat * 95).toInt(), 0, 229, 255)
+                } else {
+                    Color.argb((125 + beat * 95).toInt(), 224, 64, 251)
+                }
                 scratchStrokePaint.strokeWidth = 5f
                 canvas.drawLine(b.x, b.y - 12f, state.boss.x, state.boss.y, scratchStrokePaint)
 
-                // Speaker cabinet
+                // Speaker / Amp cabinet
                 scratchFillPaint.color = if (isHit) Color.WHITE else 0xFF1A142D.toInt()
                 tempRect.set(b.x - 28f, b.y - 40f, b.x + 28f, b.y + 42f)
                 canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
@@ -5371,7 +5400,13 @@ class GameRenderer {
                 scratchFillPaint.color = 0xFFFFEA00.toInt()
                 canvas.drawCircle(b.x, b.y - 20f, 9f + beat * 2f, scratchFillPaint)
 
-                drawCenteredBadge(canvas, "CASSA DJ", b.x, b.y - 54f, 0xFFE040FB.toInt())
+                drawCenteredBadge(
+                    canvas,
+                    if (state.level.enableSigridMuse) "AMP MUSE" else "CASSA DJ",
+                    b.x,
+                    b.y - 54f,
+                    if (state.level.enableSigridMuse) 0xFF00E5FF.toInt() else 0xFFE040FB.toInt()
+                )
                 continue
             }
             val halfW = b.width * 0.5f
@@ -6257,21 +6292,136 @@ class GameRenderer {
         }
 
         // Contextual status badge
+        val isMuse = state.level.enableSigridMuse
         when {
             isStunned -> drawCenteredBadge(canvas, "STORDITA! (x1.5)", x, y - r - 28f, 0xFF00E5FF.toInt())
-            isTired -> drawCenteredBadge(canvas, "SENZA FIATO! (x1.5)", x, y - r - 28f, 0xFF69F0AE.toInt())
-            hasFestivalShield -> drawCenteredBadge(canvas, "SPEGNI LE ${state.internal.sigridSpeakersRemaining} CASSE DJ!", x, y - r - 28f, 0xFFE040FB.toInt())
+            isTired -> drawCenteredBadge(canvas, if (isMuse) "SBADIGLIO! (x1.5)" else "SENZA FIATO! (x1.5)", x, y - r - 28f, 0xFF69F0AE.toInt())
+            hasFestivalShield -> drawCenteredBadge(
+                canvas,
+                if (isMuse) "STACCA I ${state.internal.sigridSpeakersRemaining} AMP MUSE!" else "SPEGNI LE ${state.internal.sigridSpeakersRemaining} CASSE DJ!",
+                x,
+                y - r - 28f,
+                if (isMuse) 0xFF00E5FF.toInt() else 0xFFE040FB.toInt()
+            )
         }
 
-        val statusLabel = when (phase) {
-            1 -> "FASE 1/4 • CUCINA FIAMMINGA"
-            2 -> if (hasFestivalShield) "FASE 2/4 • CASSE DJ (${state.internal.sigridSpeakersRemaining}/2)" else "FASE 2/4 • BEAT INTERROTTO!"
-            3 -> "FASE 3/4 • DISCESA SUGLI SCI"
-            else -> "FASE 4/4 • AFTERPARTY SPRINT"
+        val statusLabel = if (isMuse) {
+            when (phase) {
+                1 -> "FASE 1/4 • HYSTERIA"
+                2 -> if (hasFestivalShield) "FASE 2/4 • PLUG IN BABY (${state.internal.sigridSpeakersRemaining}/2 AMP)" else "FASE 2/4 • AMP STACCATI!"
+                3 -> "FASE 3/4 • KNIGHTS OF CYDONIA"
+                else -> "FASE 4/4 • ENCORE: GO TO BED!"
+            }
+        } else {
+            when (phase) {
+                1 -> "FASE 1/4 • CUCINA FIAMMINGA"
+                2 -> if (hasFestivalShield) "FASE 2/4 • CASSE DJ (${state.internal.sigridSpeakersRemaining}/2)" else "FASE 2/4 • BEAT INTERROTTO!"
+                3 -> "FASE 3/4 • DISCESA SUGLI SCI"
+                else -> "FASE 4/4 • AFTERPARTY SPRINT"
+            }
         }
         phaseBadgePaint.textAlign = Paint.Align.RIGHT
         canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
         phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawSigridMuseConcertBackground(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val phase = state.boss.phase
+        val groundY = state.groundY
+
+        // 1. Stadium night sky gradient shifting with Muse setlist phase!
+        val skyColors = when (phase) {
+            1 -> intArrayOf(0xFF08041A.toInt(), 0xFF1A0A3A.toInt(), 0xFF3A0E5C.toInt(), 0xFF120824.toInt()) // Hysteria deep violet
+            2 -> intArrayOf(0xFF040B1E.toInt(), 0xFF0B2447.toInt(), 0xFF1E1348.toInt(), 0xFF0A0D20.toInt()) // Plug In Baby electric cyan
+            3 -> intArrayOf(0xFF14051A.toInt(), 0xFF3E092C.toInt(), 0xFF5A1628.toInt(), 0xFF140718.toInt()) // Knights of Cydonia crimson/space
+            else -> intArrayOf(0xFF1A1E30.toInt(), 0xFF2B314A.toInt(), 0xFF3C4360.toInt(), 0xFF1A1D2E.toInt()) // Encore stadium house lights!
+        }
+        skyGradientPaint.shader = LinearGradient(0f, 0f, 0f, h, skyColors, null, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+
+        // 2. Massive Muse Stadium Stage Truss Arch!
+        scratchStrokePaint.color = 0xFF37474F.toInt()
+        scratchStrokePaint.strokeWidth = 14f
+        canvas.drawLine(70f, 220f, w - 70f, 220f, scratchStrokePaint)
+        canvas.drawLine(70f, 220f, 70f, groundY, scratchStrokePaint)
+        canvas.drawLine(w - 70f, 220f, w - 70f, groundY, scratchStrokePaint)
+
+        // 3. Sweeping Concert Laser Beams from the overhead truss!
+        val laserPalette = when (phase) {
+            1 -> intArrayOf(0xFFE040FB.toInt(), 0xFF00E5FF.toInt(), 0xFFFF4081.toInt())
+            2 -> intArrayOf(0xFF00E5FF.toInt(), 0xFF69F0AE.toInt(), 0xFF7C4DFF.toInt())
+            3 -> intArrayOf(0xFFFF1744.toInt(), 0xFFFFEA00.toInt(), 0xFFE040FB.toInt())
+            else -> intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFF59D.toInt(), 0xFFB3E5FC.toInt())
+        }
+        for (i in 0 until 6) {
+            val sx = 140f + i * 144f
+            val sweep = sin(t * (1.8f + (i % 3) * 0.55f) + i * 1.1f) * 320f
+            val col = laserPalette[i % laserPalette.size]
+            scratchStrokePaint.color = Color.argb(65, (col ushr 16) and 0xFF, (col ushr 8) and 0xFF, col and 0xFF)
+            scratchStrokePaint.strokeWidth = 22f
+            canvas.drawLine(sx, 224f, sx + sweep, groundY, scratchStrokePaint)
+            scratchStrokePaint.color = Color.argb(145, (col ushr 16) and 0xFF, (col ushr 8) and 0xFF, col and 0xFF)
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawLine(sx, 224f, sx + sweep, groundY, scratchStrokePaint)
+            // Truss spotlight bulb
+            scratchFillPaint.color = Color.WHITE
+            canvas.drawCircle(sx, 224f, 8f, scratchFillPaint)
+        }
+
+        // 4. Giant Center LED Jumbo-Tron with "MUSE" logo + Live 12-Bar Audio Equalizer!
+        val screenL = w * 0.24f
+        val screenR = w * 0.76f
+        val screenT = 270f
+        val screenB = 515f
+        tempRect.set(screenL, screenT, screenR, screenB)
+        scratchFillPaint.color = 0xFF090B16.toInt()
+        canvas.drawRoundRect(tempRect, 18f, 18f, scratchFillPaint)
+        scratchStrokePaint.color = laserPalette[0]
+        scratchStrokePaint.strokeWidth = 5f
+        canvas.drawRoundRect(tempRect, 18f, 18f, scratchStrokePaint)
+
+        // Animated 12-bar concert equalizer inside LED screen
+        val eqCount = 12
+        val barW = (screenR - screenL - 48f) / eqCount
+        for (i in 0 until eqCount) {
+            val amp = 0.25f + 0.75f * abs(sin(t * (6.5f + i * 0.7f) + i * 0.9f))
+            val barH = 26f + amp * 125f
+            val bx0 = screenL + 24f + i * barW + 4f
+            val bx1 = bx0 + barW - 8f
+            val c = laserPalette[i % laserPalette.size]
+            scratchFillPaint.color = Color.argb(155, (c ushr 16) and 0xFF, (c ushr 8) and 0xFF, c and 0xFF)
+            canvas.drawRect(bx0, screenB - 18f - barH, bx1, screenB - 18f, scratchFillPaint)
+        }
+
+        // Bold "MUSE" concert banner centered on the jumbo-tron!
+        drawCenteredBadge(canvas, "M U S E   L I V E", w * 0.5f, screenT + 56f, Color.WHITE)
+        val songTitle = when (phase) {
+            1 -> "♪ HYSTERIA ♪"
+            2 -> "♪ PLUG IN BABY ♪"
+            3 -> "♪ KNIGHTS OF CYDONIA ♪"
+            else -> "♪ ENCORE • LIGHTS ON ♪"
+        }
+        drawCenteredBadge(canvas, songTitle, w * 0.5f, screenT + 102f, laserPalette[1])
+
+        // 5. Cheering Stadium Crowd Silhouettes & Waving Smartphone Flashlights near stage pit!
+        scratchFillPaint.color = 0xFF0B0714.toInt()
+        canvas.drawRect(0f, groundY - 76f, w, groundY, scratchFillPaint)
+        for (i in 0 until 24) {
+            val cx = 24f + i * 42f
+            val bob = sin(t * 7.5f + i * 0.8f) * 6f
+            scratchFillPaint.color = 0xFF150E24.toInt()
+            canvas.drawCircle(cx, groundY - 54f + bob, 16f, scratchFillPaint)
+            // Smartphone flashlight held up in the crowd!
+            if ((i % 3) == 0) {
+                val sway = cos(t * 3.2f + i) * 8f
+                val glow = 0.55f + 0.45f * sin(t * 10f + i * 1.7f)
+                scratchFillPaint.color = Color.argb((110 + glow * 130).toInt(), 255, 255, 220)
+                canvas.drawCircle(cx + sway, groundY - 82f + bob, 5f + glow * 3f, scratchFillPaint)
+            }
+        }
     }
 
     private fun drawOperaChamberBackground(canvas: Canvas, state: GameState) {
