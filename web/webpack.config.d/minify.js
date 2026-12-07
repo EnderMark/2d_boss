@@ -15,12 +15,8 @@ if (config.mode === 'production') {
                 toplevel: true,
                 compress: {
                     ecma: 2020,
-                    passes: 3,
+                    passes: 2,
                     toplevel: true,
-                    pure_getters: true,
-                    booleans_as_integers: true,
-                    unsafe_arrows: true,
-                    unsafe_methods: true,
                     drop_console: true,
                 },
                 mangle: {
