@@ -44,6 +44,7 @@ private fun initApp() {
     val activePointers = ArrayList<PointerEntry>()
     var joyPointerId: Int? = null
     var firePointerId: Int? = null
+    var fireTapPending = false
     val keysDown = ArrayList<String>()
 
     fun findPointer(id: Int): PointerEntry? {
@@ -127,7 +128,7 @@ private fun initApp() {
                     jy = (jp.y - renderer.padCenterY()) / renderer.padRadius()
                 }
                 eng.setJoystickInput(jx, jy)
-                val firing = firePointerId != null ||
+                val firing = firePointerId != null || fireTapPending ||
                     keysDown.contains("Space") || keysDown.contains("KeyZ") ||
                     keysDown.contains("KeyJ") || keysDown.contains("Enter")
                 eng.setFiring(firing)
@@ -247,6 +248,7 @@ private fun initApp() {
                     eng.triggerSpecialAttack()
                 } else if (renderer.fireButtonRect().contains(wx, wy)) {
                     firePointerId = pe.pointerId
+                    fireTapPending = true
                 } else if (wx < 560f || joyPointerId == null) {
                     joyPointerId = pe.pointerId
                 }
@@ -301,6 +303,11 @@ private fun initApp() {
             if (ke.code == "Space" || ke.code == "ArrowUp" || ke.code == "KeyW") eng.triggerJump()
             if (ke.code == "KeyZ" || ke.code == "KeyJ" || ke.code == "Enter") eng.triggerMeleeAttack()
         }
+        if (firstPress && eng.level.mode == BattleMode.FREE_FLIGHT_SHOOTER) {
+            if (ke.code == "Space" || ke.code == "KeyZ" || ke.code == "KeyJ" || ke.code == "Enter") {
+                fireTapPending = true
+            }
+        }
         if (firstPress && eng.level.enablePlayerSpecial) {
             if (ke.code == "KeyX" || ke.code == "KeyE" || ke.code == "ShiftLeft" || ke.code == "ShiftRight") {
                 eng.triggerSpecialAttack()
@@ -322,6 +329,7 @@ private fun initApp() {
         if (eng != null) {
             applyInputs()
             eng.update(dt)
+            fireTapPending = false
             if (eng.level.enableSigrid || eng.level.enableNevan) {
                 sound.setPhase(eng.state.boss.phase)
             }

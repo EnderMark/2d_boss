@@ -8363,28 +8363,34 @@ class BossBattleEngine(
             }
         }
 
-        // Paint traversed horizontal or vertical segments!
+        // Paint traversed horizontal or vertical segments when crossing their midpoint!
         var painted = false
         if (abs(internal.amidarPlayerGy - kotlin.math.round(internal.amidarPlayerGy)) < 0.05f &&
             abs(internal.amidarPlayerGx - prevGx) > 0.001f
         ) {
             val row = kotlin.math.round(internal.amidarPlayerGy).toInt().coerceIn(0, 5)
-            val segCol = min(prevGx, internal.amidarPlayerGx).toInt().coerceIn(0, 5)
-            val mid = (prevGx + internal.amidarPlayerGx) * 0.5f
-            if (mid > segCol + 0.15f && mid < segCol + 0.85f && internal.amidarHSegs[row * 6 + segCol] == 0) {
-                internal.amidarHSegs[row * 6 + segCol] = 1
-                painted = true
+            val lo = min(prevGx, internal.amidarPlayerGx)
+            val hi = max(prevGx, internal.amidarPlayerGx)
+            for (segCol in 0..5) {
+                val center = segCol + 0.5f
+                if (lo <= center && hi >= center && internal.amidarHSegs[row * 6 + segCol] == 0) {
+                    internal.amidarHSegs[row * 6 + segCol] = 1
+                    painted = true
+                }
             }
         }
         if (abs(internal.amidarPlayerGx - kotlin.math.round(internal.amidarPlayerGx)) < 0.05f &&
             abs(internal.amidarPlayerGy - prevGy) > 0.001f
         ) {
             val col = kotlin.math.round(internal.amidarPlayerGx).toInt().coerceIn(0, 6)
-            val segRow = min(prevGy, internal.amidarPlayerGy).toInt().coerceIn(0, 4)
-            val mid = (prevGy + internal.amidarPlayerGy) * 0.5f
-            if (mid > segRow + 0.15f && mid < segRow + 0.85f && internal.amidarVSegs[segRow * 7 + col] == 0) {
-                internal.amidarVSegs[segRow * 7 + col] = 1
-                painted = true
+            val lo = min(prevGy, internal.amidarPlayerGy)
+            val hi = max(prevGy, internal.amidarPlayerGy)
+            for (segRow in 0..4) {
+                val center = segRow + 0.5f
+                if (lo <= center && hi >= center && internal.amidarVSegs[segRow * 7 + col] == 0) {
+                    internal.amidarVSegs[segRow * 7 + col] = 1
+                    painted = true
+                }
             }
         }
         if (painted) {
@@ -8395,7 +8401,7 @@ class BossBattleEngine(
         player.x = amidarX(internal.amidarPlayerGx)
         player.y = amidarY(internal.amidarPlayerGy)
 
-        // 3. Move Amidar Boss (Tracer Rex) & Grid Patrollers
+        // 3. Move Amidar Boss (Tracer Rex) & Grid Patrollers smoothly between integer intersections!
         val speedMult = if (boss.phase >= 2) 1.22f else 1.0f
         for (en in internal.amidarEnemies) {
             if (en.stunnedTimer > 0f) {
@@ -8407,43 +8413,74 @@ class BossBattleEngine(
                 continue
             }
             val step = en.speed * speedMult * (if (internal.amidarPowerTimer > 0f) 0.72f else 1.0f) * dt
-            val nextGx = en.gx + en.dirX * step
-            val nextGy = en.gy + en.dirY * step
+            val prevEX = en.gx
+            val prevEY = en.gy
+            val nextGx = (prevEX + en.dirX * step).coerceIn(0f, 6f)
+            val nextGy = (prevEY + en.dirY * step).coerceIn(0f, 5f)
 
-            // Check if crossing an intersection or hitting grid boundary
-            val crossedX = en.dirX != 0 && (kotlin.math.floor(en.gx) != kotlin.math.floor(nextGx) || nextGx <= 0f || nextGx >= 6f)
-            val crossedY = en.dirY != 0 && (kotlin.math.floor(en.gy) != kotlin.math.floor(nextGy) || nextGy <= 0f || nextGy >= 5f)
-            en.gx = nextGx.coerceIn(0f, 6f)
-            en.gy = nextGy.coerceIn(0f, 5f)
+            var reachedNode = false
+            var nodeC = kotlin.math.round(nextGx).toInt().coerceIn(0, 6)
+            var nodeR = kotlin.math.round(nextGy).toInt().coerceIn(0, 5)
 
-            if (crossedX || crossedY) {
-                val ic = kotlin.math.round(en.gx).toInt().coerceIn(0, 6)
-                val ir = kotlin.math.round(en.gy).toInt().coerceIn(0, 5)
-                en.gx = ic.toFloat()
-                en.gy = ir.toFloat()
+            if (en.dirX > 0) {
+                val targetC = (kotlin.math.floor(prevEX + 0.001f).toInt() + 1).coerceAtMost(6)
+                if (nextGx >= targetC.toFloat()) {
+                    reachedNode = true
+                    nodeC = targetC
+                    nodeR = kotlin.math.round(prevEY).toInt().coerceIn(0, 5)
+                }
+            } else if (en.dirX < 0) {
+                val targetC = (kotlin.math.ceil(prevEX - 0.001f).toInt() - 1).coerceAtLeast(0)
+                if (nextGx <= targetC.toFloat()) {
+                    reachedNode = true
+                    nodeC = targetC
+                    nodeR = kotlin.math.round(prevEY).toInt().coerceIn(0, 5)
+                }
+            } else if (en.dirY > 0) {
+                val targetR = (kotlin.math.floor(prevEY + 0.001f).toInt() + 1).coerceAtMost(5)
+                if (nextGy >= targetR.toFloat()) {
+                    reachedNode = true
+                    nodeC = kotlin.math.round(prevEX).toInt().coerceIn(0, 6)
+                    nodeR = targetR
+                }
+            } else if (en.dirY < 0) {
+                val targetR = (kotlin.math.ceil(prevEY - 0.001f).toInt() - 1).coerceAtLeast(0)
+                if (nextGy <= targetR.toFloat()) {
+                    reachedNode = true
+                    nodeC = kotlin.math.round(prevEX).toInt().coerceIn(0, 6)
+                    nodeR = targetR
+                }
+            }
+
+            if (reachedNode) {
+                en.gx = nodeC.toFloat()
+                en.gy = nodeR.toFloat()
                 val dirs = arrayOf(intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, 1), intArrayOf(0, -1))
                 val valid = dirs.filter { d ->
-                    val nc = ic + d[0]
-                    val nr = ir + d[1]
+                    val nc = nodeC + d[0]
+                    val nr = nodeR + d[1]
                     nc in 0..6 && nr in 0..5 && !(d[0] == -en.dirX && d[1] == -en.dirY)
                 }.ifEmpty {
-                    dirs.filter { d -> (ic + d[0]) in 0..6 && (ir + d[1]) in 0..5 }
+                    dirs.filter { d -> (nodeC + d[0]) in 0..6 && (nodeR + d[1]) in 0..5 }
                 }
                 if (valid.isNotEmpty()) {
                     val chosen = if (en.isBoss) {
                         // Boss chases player (or flees during Power mode!)
                         if (internal.amidarPowerTimer > 0f) {
-                            valid.maxByOrNull { abs((ic + it[0]) - internal.amidarPlayerGx) + abs((ir + it[1]) - internal.amidarPlayerGy) } ?: valid[0]
+                            valid.maxByOrNull { abs((nodeC + it[0]) - internal.amidarPlayerGx) + abs((nodeR + it[1]) - internal.amidarPlayerGy) } ?: valid[0]
                         } else {
-                            valid.minByOrNull { abs((ic + it[0]) - internal.amidarPlayerGx) + abs((ir + it[1]) - internal.amidarPlayerGy) } ?: valid[0]
+                            valid.minByOrNull { abs((nodeC + it[0]) - internal.amidarPlayerGx) + abs((nodeR + it[1]) - internal.amidarPlayerGy) } ?: valid[0]
                         }
                     } else {
                         // Classic Amidar deterministic turn pattern at intersections
-                        valid[(ic * 3 + ir * 5 + (state.elapsedTime * 2f).toInt()) % valid.size]
+                        valid[(nodeC * 3 + nodeR * 5 + (state.elapsedTime * 2f).toInt()) % valid.size]
                     }
                     en.dirX = chosen[0]
                     en.dirY = chosen[1]
                 }
+            } else {
+                en.gx = nextGx
+                en.gy = nextGy
             }
 
             val ex = amidarX(en.gx)
