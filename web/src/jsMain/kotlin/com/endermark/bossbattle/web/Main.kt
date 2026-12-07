@@ -171,6 +171,9 @@ private fun initApp() {
         val card = document.createElement("button") as HTMLButtonElement
         card.className = "level-card"
         val badge = when {
+            level.enableAmidar -> "AMIDAR • GRIGLIA"
+            level.enableMrDo -> "MR. DO! • DIGGER"
+            level.enableQix -> "QIX • ARCADE"
             level.enableBomberman -> "BOMBERMAN"
             level.enableNevan -> "DMC3 • OPERA"
             level.enableSigrid -> "4 FASI • MUSICA"

@@ -1,5 +1,6 @@
 package com.endermark.bossbattle.engine
 
+import com.endermark.bossbattle.model.AmidarEnemy
 import com.endermark.bossbattle.model.ArenaPickup
 import com.endermark.bossbattle.model.ArenaTheme
 import com.endermark.bossbattle.model.ArenaTurret
@@ -20,10 +21,13 @@ import com.endermark.bossbattle.model.LaserBeam
 import com.endermark.bossbattle.model.LevelCatalog
 import com.endermark.bossbattle.model.MinionShip
 import com.endermark.bossbattle.model.MovingPlatform
+import com.endermark.bossbattle.model.MrDoApple
+import com.endermark.bossbattle.model.MrDoEnemy
 import com.endermark.bossbattle.model.PickupKind
 import com.endermark.bossbattle.model.Player
 import com.endermark.bossbattle.model.Projectile
 import com.endermark.bossbattle.model.ProjectileKind
+import com.endermark.bossbattle.model.QixSparx
 import com.endermark.bossbattle.model.WeaponType
 import kotlin.math.PI
 import kotlin.math.abs
@@ -555,6 +559,12 @@ class BossBattleEngine(
             }
             if (level.enableBomberman) {
                 initBombermanArena()
+            } else if (level.enableQix) {
+                initQixArena()
+            } else if (level.enableMrDo) {
+                initMrDoArena()
+            } else if (level.enableAmidar) {
+                initAmidarArena()
             }
             if (level.enableBoardOfDirectors) {
                 state.secondaryBoss = Boss(
@@ -606,6 +616,18 @@ class BossBattleEngine(
 
         if (level.enableBomberman) {
             updateBombermanFrame(dt)
+            return
+        }
+        if (level.enableQix) {
+            updateQixFrame(dt)
+            return
+        }
+        if (level.enableMrDo) {
+            updateMrDoFrame(dt)
+            return
+        }
+        if (level.enableAmidar) {
+            updateAmidarFrame(dt)
             return
         }
 
@@ -7383,6 +7405,1069 @@ class BossBattleEngine(
                         internal.bomberBombs.add(BomberBomb(bCol, bRow, 1.95f, if (boss.phase == 3) 4 else 3, fromPlayer = false))
                         emitSound(GameSoundEvent.BOSS_ATTACK)
                     }
+                }
+            }
+        }
+    }
+
+    // ==================== LEVEL 36: QIX (ARCADE TERRITORY CONQUEST) ====================
+
+    private fun qixIdx(col: Int, row: Int): Int = row * 45 + col
+    private fun qixCellX(col: Int): Float = 50f + (col + 0.5f) * 20f
+    private fun qixCellY(row: Int): Float = 220f + (row + 0.5f) * 20f
+    private fun qixToCol(x: Float): Int = ((x - 50f) / 20f).toInt().coerceIn(0, 44)
+    private fun qixToRow(y: Float): Int = ((y - 220f) / 20f).toInt().coerceIn(0, 44)
+
+    private fun qixIsPerimeter(col: Int, row: Int): Boolean {
+        val grid = state.internal.qixGrid
+        if (col !in 0..44 || row !in 0..44) return false
+        if (grid[qixIdx(col, row)] != 1) return false
+        for (dr in -1..1) {
+            for (dc in -1..1) {
+                if (dc == 0 && dr == 0) continue
+                val nc = col + dc
+                val nr = row + dr
+                if (nc in 0..44 && nr in 0..44 && grid[qixIdx(nc, nr)] == 0) return true
+            }
+        }
+        return false
+    }
+
+    private fun initQixArena() {
+        val internal = state.internal
+        internal.qixTrail.clear()
+        internal.qixSparx.clear()
+        internal.qixHistory.clear()
+        for (r in 0..44) {
+            for (c in 0..44) {
+                internal.qixGrid[qixIdx(c, r)] = if (c == 0 || c == 44 || r == 0 || r == 44) 1 else 0
+            }
+        }
+        internal.qixCol = 22
+        internal.qixRow = 44
+        internal.qixStartCol = 22
+        internal.qixStartRow = 44
+        internal.qixMoveAcc = 0f
+        internal.qixDrawing = false
+        internal.qixSlowDraw = false
+        internal.qixClaimedRatio = 0f
+        internal.qixStallTimer = 0f
+        internal.qixFuseIndex = -1
+        internal.qixVx = 215f
+        internal.qixVy = 170f
+        internal.qixAngle = 0f
+        internal.qixDirTimer = 1.1f
+        internal.qixHistoryTimer = 0f
+
+        state.player.x = qixCellX(22)
+        state.player.y = qixCellY(44)
+        state.player.vx = 0f
+        state.player.vy = 0f
+        state.boss.x = qixCellX(22)
+        state.boss.y = qixCellY(18)
+
+        // Two Sparx patrolling clockwise & counter-clockwise from top center
+        internal.qixSparx.add(QixSparx(col = 22, row = 0, dirCol = 1, dirRow = 0, speed = 13.5f))
+        internal.qixSparx.add(QixSparx(col = 22, row = 0, dirCol = -1, dirRow = 0, speed = 13.5f))
+    }
+
+    private fun qixAbortTrail(damagePlayer: Boolean) {
+        val internal = state.internal
+        for (idx in internal.qixTrail) {
+            if (internal.qixGrid[idx] == 2) {
+                internal.qixGrid[idx] = 0
+            }
+        }
+        internal.qixTrail.clear()
+        internal.qixDrawing = false
+        internal.qixStallTimer = 0f
+        internal.qixFuseIndex = -1
+        internal.qixCol = internal.qixStartCol
+        internal.qixRow = internal.qixStartRow
+        state.player.x = qixCellX(internal.qixCol)
+        state.player.y = qixCellY(internal.qixRow)
+        if (damagePlayer && !state.player.isInvulnerable) {
+            applyDamageToPlayer(1)
+            if (state.status == GameStatus.PLAYING) {
+                state.player.invulnerableTimer = 1.35f
+            }
+        }
+    }
+
+    private fun qixFinishClaim() {
+        val internal = state.internal
+        val boss = state.boss
+        // 1. Convert trail cells (2) into claimed border (1)
+        val trailCount = internal.qixTrail.size
+        for (idx in internal.qixTrail) {
+            internal.qixGrid[idx] = 1
+        }
+        internal.qixTrail.clear()
+        internal.qixDrawing = false
+        internal.qixStallTimer = 0f
+        internal.qixFuseIndex = -1
+
+        // 2. Flood-fill BFS from the Qix's current open cell to find cells STILL owned by Qix
+        val visited = BooleanArray(45 * 45)
+        val queue = IntArray(45 * 45)
+        var qHead = 0
+        var qTail = 0
+        val startC = qixToCol(boss.x)
+        val startR = qixToRow(boss.y)
+
+        fun enqueueIfOpen(c: Int, r: Int) {
+            if (c !in 1..43 || r !in 1..43) return
+            val i = qixIdx(c, r)
+            if (!visited[i] && internal.qixGrid[i] == 0) {
+                visited[i] = true
+                queue[qTail++] = i
+            }
+        }
+
+        enqueueIfOpen(startC, startR)
+        // If Qix is on a newly claimed cell, search nearest open cell
+        if (qTail == 0) {
+            var found = false
+            for (rad in 1..44) {
+                if (found) break
+                for (dr in -rad..rad) {
+                    if (found) break
+                    for (dc in -rad..rad) {
+                        val nc = startC + dc
+                        val nr = startR + dr
+                        if (nc in 1..43 && nr in 1..43 && internal.qixGrid[qixIdx(nc, nr)] == 0) {
+                            enqueueIfOpen(nc, nr)
+                            boss.x = qixCellX(nc)
+                            boss.y = qixCellY(nr)
+                            found = true
+                            break
+                        }
+                    }
+                }
+            }
+        }
+
+        while (qHead < qTail) {
+            val cur = queue[qHead++]
+            val cc = cur % 45
+            val cr = cur / 45
+            enqueueIfOpen(cc + 1, cr)
+            enqueueIfOpen(cc - 1, cr)
+            enqueueIfOpen(cc, cr + 1)
+            enqueueIfOpen(cc, cr - 1)
+        }
+
+        // 3. Fill all unreachable open cells as claimed (1)!
+        var newlyFilled = 0
+        var totalClaimedInterior = 0
+        for (r in 1..43) {
+            for (c in 1..43) {
+                val i = qixIdx(c, r)
+                if (internal.qixGrid[i] == 0 && !visited[i]) {
+                    internal.qixGrid[i] = 1
+                    newlyFilled++
+                }
+                if (internal.qixGrid[i] == 1) {
+                    totalClaimedInterior++
+                }
+            }
+        }
+
+        val totalInterior = 43f * 43f
+        val newRatio = (totalClaimedInterior / totalInterior).coerceIn(0f, 1f)
+        val deltaRatio = max(0f, newRatio - internal.qixClaimedRatio)
+        internal.qixClaimedRatio = newRatio
+
+        // Slow draw awards 1.5x damage to Qix (classic Risk/Reward!)
+        val mult = if (internal.qixSlowDraw) 1.5f else 1.0f
+        val dmg = max(if (newlyFilled + trailCount > 0) 2 else 0, ((deltaRatio / 0.75f) * boss.maxHp * mult).toInt())
+        if (dmg > 0) {
+            boss.hp = max(0, boss.hp - dmg)
+            boss.hitFlashTimer = 0.28f
+            emitSound(GameSoundEvent.BOSS_HIT)
+            spawnHitParticles(state.player.x, state.player.y, color = if (internal.qixSlowDraw) COLOR_VICTORY_SPARK else 0xFF00E5FF.toInt(), count = 18)
+        }
+
+        if (boss.phase == 1 && (boss.hpRatio <= 0.55f || newRatio >= 0.40f)) {
+            boss.phase = 2
+            state.phaseFlashTimer = 0.55f
+            emitSound(GameSoundEvent.BOSS_CHARGE)
+            if (internal.qixSparx.size < 3) {
+                internal.qixSparx.add(QixSparx(col = 0, row = 22, dirCol = 0, dirRow = 1, speed = 16.5f))
+            }
+        }
+
+        if (boss.hp <= 0 || newRatio >= 0.75f) {
+            boss.hp = 0
+            state.status = GameStatus.VICTORY
+            state.endStateCooldown = END_STATE_COOLDOWN
+            emitSound(GameSoundEvent.VICTORY)
+            spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 34)
+        }
+    }
+
+    private fun updateQixFrame(dt: Float) {
+        val player = state.player
+        val boss = state.boss
+        val internal = state.internal
+        if (player.invulnerableTimer > 0f) player.invulnerableTimer = max(0f, player.invulnerableTimer - dt)
+        if (boss.hitFlashTimer > 0f) boss.hitFlashTimer = max(0f, boss.hitFlashTimer - dt)
+
+        // Action button = SLOW DRAW (golden trail, 1.5x damage!)
+        internal.qixSlowDraw = internal.isFiring
+
+        // 1. Grid-accurate 4-way movement on safe perimeter & into open arena
+        val jx = state.joystickX
+        val jy = state.joystickY
+        val hasInput = abs(jx) > 0.18f || abs(jy) > 0.18f
+        var moveDirC = 0
+        var moveDirR = 0
+        if (hasInput) {
+            if (abs(jx) >= abs(jy)) {
+                moveDirC = if (jx > 0f) 1 else -1
+            } else {
+                moveDirR = if (jy > 0f) 1 else -1
+            }
+        }
+
+        val cellsPerSec = if (internal.qixDrawing && internal.qixSlowDraw) 13.5f else 22.5f
+        var movedThisFrame = false
+        if (hasInput) {
+            internal.qixMoveAcc += cellsPerSec * dt
+            while (internal.qixMoveAcc >= 1f) {
+                val nc = internal.qixCol + moveDirC
+                val nr = internal.qixRow + moveDirR
+                if (nc !in 0..44 || nr !in 0..44) {
+                    internal.qixMoveAcc = 0f
+                    break
+                }
+                val cell = internal.qixGrid[qixIdx(nc, nr)]
+                if (!internal.qixDrawing) {
+                    if (cell == 1 && qixIsPerimeter(nc, nr)) {
+                        internal.qixCol = nc
+                        internal.qixRow = nr
+                        internal.qixMoveAcc -= 1f
+                        movedThisFrame = true
+                    } else if (cell == 0) {
+                        // Launch into open space & begin Stix trail!
+                        internal.qixDrawing = true
+                        internal.qixStartCol = internal.qixCol
+                        internal.qixStartRow = internal.qixRow
+                        internal.qixTrail.clear()
+                        internal.qixStallTimer = 0f
+                        internal.qixFuseIndex = -1
+                        internal.qixCol = nc
+                        internal.qixRow = nr
+                        val idx = qixIdx(nc, nr)
+                        internal.qixGrid[idx] = 2
+                        internal.qixTrail.add(idx)
+                        internal.qixMoveAcc -= 1f
+                        movedThisFrame = true
+                        emitSound(GameSoundEvent.PLAYER_SHOT)
+                    } else {
+                        internal.qixMoveAcc = 0f
+                        break
+                    }
+                } else {
+                    if (cell == 0) {
+                        internal.qixCol = nc
+                        internal.qixRow = nr
+                        val idx = qixIdx(nc, nr)
+                        internal.qixGrid[idx] = 2
+                        internal.qixTrail.add(idx)
+                        internal.qixMoveAcc -= 1f
+                        movedThisFrame = true
+                    } else if (cell == 1) {
+                        // Reconnected to safe territory -> claim enclosed area!
+                        internal.qixCol = nc
+                        internal.qixRow = nr
+                        internal.qixMoveAcc = 0f
+                        movedThisFrame = true
+                        qixFinishClaim()
+                        if (state.status != GameStatus.PLAYING) return
+                        break
+                    } else {
+                        // Cannot cross own trail (cell == 2)
+                        internal.qixMoveAcc = 0f
+                        break
+                    }
+                }
+            }
+        } else {
+            internal.qixMoveAcc = 0f
+        }
+
+        player.x = qixCellX(internal.qixCol)
+        player.y = qixCellY(internal.qixRow)
+
+        // 2. Classic Qix Fuse: stalling while drawing ignites a fuse along the trail!
+        if (internal.qixDrawing) {
+            if (movedThisFrame) {
+                internal.qixStallTimer = 0f
+                internal.qixFuseIndex = -1
+            } else {
+                internal.qixStallTimer += dt
+                if (internal.qixStallTimer >= 0.65f && internal.qixTrail.isNotEmpty()) {
+                    val fuseStep = ((internal.qixStallTimer - 0.65f) * 14f).toInt()
+                    internal.qixFuseIndex = min(internal.qixTrail.size - 1, fuseStep)
+                    if (fuseStep >= internal.qixTrail.size) {
+                        spawnHitParticles(player.x, player.y, color = 0xFFFF3D00.toInt(), count = 16)
+                        qixAbortTrail(damagePlayer = true)
+                        if (state.status != GameStatus.PLAYING) return
+                    }
+                }
+            }
+        }
+
+        // 3. Qix Boss erratic bouncing movement inside open space (cell == 0)
+        val qixSpeed = level.bossBaseSpeed * (if (boss.phase >= 2) 1.28f else 1.0f)
+        internal.qixDirTimer -= dt
+        if (internal.qixDirTimer <= 0f) {
+            internal.qixDirTimer = if (boss.phase >= 2) 0.75f else 1.10f
+            val turn = sin(state.elapsedTime * 5.7f + boss.x * 0.01f) * 1.15f
+            val curAng = atan2(internal.qixVy, internal.qixVx) + turn
+            internal.qixVx = cos(curAng) * qixSpeed
+            internal.qixVy = sin(curAng) * qixSpeed
+        }
+        internal.qixAngle += dt * (if (boss.phase >= 2) 5.2f else 3.4f)
+
+        val nx = boss.x + internal.qixVx * dt
+        val ny = boss.y + internal.qixVy * dt
+        val nColX = qixToCol(nx)
+        val curR = qixToRow(boss.y)
+        if (nColX !in 1..43 || internal.qixGrid[qixIdx(nColX, curR)] == 1) {
+            internal.qixVx = -internal.qixVx
+        } else {
+            boss.x = nx
+        }
+        val curC = qixToCol(boss.x)
+        val nRowY = qixToRow(ny)
+        if (nRowY !in 1..43 || internal.qixGrid[qixIdx(curC, nRowY)] == 1) {
+            internal.qixVy = -internal.qixVy
+        } else {
+            boss.y = ny
+        }
+
+        // Record Qix neon ribbon history (6 line segments: x1,y1,x2,y2 per entry = 24 floats)
+        internal.qixHistoryTimer -= dt
+        if (internal.qixHistoryTimer <= 0f) {
+            internal.qixHistoryTimer = 0.045f
+            val span = if (boss.phase >= 2) 64f else 54f
+            val x1 = boss.x + cos(internal.qixAngle) * span
+            val y1 = boss.y + sin(internal.qixAngle) * span
+            val x2 = boss.x - cos(internal.qixAngle * 0.8f) * span
+            val y2 = boss.y - sin(internal.qixAngle * 0.8f) * span
+            internal.qixHistory.add(x1)
+            internal.qixHistory.add(y1)
+            internal.qixHistory.add(x2)
+            internal.qixHistory.add(y2)
+            while (internal.qixHistory.size > 28) {
+                internal.qixHistory.removeAt(0)
+            }
+        }
+
+        // Check if Qix hits active Stix trail or drawing player!
+        if (internal.qixDrawing) {
+            val hitDistSq = 36f * 36f
+            var hitTrail = false
+            for (idx in internal.qixTrail) {
+                val tx = qixCellX(idx % 45)
+                val ty = qixCellY(idx / 45)
+                val dx = boss.x - tx
+                val dy = boss.y - ty
+                if (dx * dx + dy * dy < hitDistSq) {
+                    hitTrail = true
+                    break
+                }
+            }
+            if (hitTrail) {
+                spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 20)
+                qixAbortTrail(damagePlayer = true)
+                if (state.status != GameStatus.PLAYING) return
+            }
+        }
+
+        // 4. Sparx patrolling along safe perimeter
+        for (sp in internal.qixSparx) {
+            sp.moveAcc += sp.speed * (if (boss.phase >= 2) 1.2f else 1.0f) * dt
+            while (sp.moveAcc >= 1f) {
+                sp.moveAcc -= 1f
+                // Try continuing forward, then turning left/right, then reversing along perimeter
+                val candidates = arrayOf(
+                    intArrayOf(sp.dirCol, sp.dirRow),
+                    intArrayOf(-sp.dirRow, sp.dirCol),
+                    intArrayOf(sp.dirRow, -sp.dirCol),
+                    intArrayOf(-sp.dirCol, -sp.dirRow)
+                )
+                for (cand in candidates) {
+                    val tc = sp.col + cand[0]
+                    val tr = sp.row + cand[1]
+                    if (qixIsPerimeter(tc, tr)) {
+                        sp.col = tc
+                        sp.row = tr
+                        sp.dirCol = cand[0]
+                        sp.dirRow = cand[1]
+                        break
+                    }
+                }
+            }
+            if (!internal.qixDrawing && !player.isInvulnerable) {
+                val sx = qixCellX(sp.col)
+                val sy = qixCellY(sp.row)
+                if (hypot(player.x - sx, player.y - sy) < 26f) {
+                    applyDamageToPlayer(1)
+                    if (state.status != GameStatus.PLAYING) return
+                    player.invulnerableTimer = 1.35f
+                }
+            }
+        }
+    }
+
+    // ==================== LEVEL 37: MR. DO! (TUNNEL DIGGER + FALLING APPLES + POWER BALL) ====================
+
+    private fun mrDoIdx(col: Int, row: Int): Int = row * 9 + col
+    private fun mrDoCellX(col: Int): Float = 50f + (col + 0.5f) * 100f
+    private fun mrDoCellY(row: Int): Float = 220f + (row + 0.5f) * 100f
+    private fun mrDoToCol(x: Float): Int = ((x - 50f) / 100f).toInt().coerceIn(0, 8)
+    private fun mrDoToRow(y: Float): Int = ((y - 220f) / 100f).toInt().coerceIn(0, 8)
+
+    private fun initMrDoArena() {
+        val internal = state.internal
+        internal.mrDoApples.clear()
+        internal.mrDoEnemies.clear()
+        internal.mrDoBallActive = false
+        internal.mrDoBallCooldown = 0f
+        internal.mrDoFireWasDown = false
+        internal.mrDoBossDigger = false
+        internal.mrDoBossDirX = 0
+        internal.mrDoBossDirY = 1
+        internal.mrDoBossDirTimer = 0f
+        internal.mrDoBossInvuln = 0f
+        internal.mrDoSpawnTimer = 4.5f
+
+        // Fill 9x9 garden with dirt (1), carve central vertical shaft + monster den, plant cherries (2)!
+        var cherries = 0
+        for (r in 0..8) {
+            for (c in 0..8) {
+                val isCentralShaft = (c == 4 && r in 1..8) || (r == 4 && c in 3..5)
+                val isCherry = !isCentralShaft && (
+                    (c in 0..1 && r in 2..3) ||
+                    (c in 7..8 && r in 2..3) ||
+                    (c in 0..1 && r in 6..7) ||
+                    (c in 7..8 && r in 6..7) ||
+                    (c in 2..3 && r == 0) ||
+                    (c in 5..6 && r == 0)
+                )
+                internal.mrDoGrid[mrDoIdx(c, r)] = when {
+                    isCentralShaft -> 0
+                    isCherry -> { cherries++; 2 }
+                    else -> 1
+                }
+            }
+        }
+        internal.mrDoCherriesLeft = cherries
+
+        // 6 Giant Gravity Apples resting on dirt!
+        val appleCoords = arrayOf(
+            intArrayOf(1, 1), intArrayOf(7, 1),
+            intArrayOf(2, 3), intArrayOf(6, 3),
+            intArrayOf(2, 6), intArrayOf(6, 6)
+        )
+        for (ac in appleCoords) {
+            internal.mrDoGrid[mrDoIdx(ac[0], ac[1])] = 0
+            internal.mrDoApples.add(MrDoApple(x = mrDoCellX(ac[0]), y = mrDoCellY(ac[1])))
+        }
+
+        // Player (Mr. Do) starts at bottom of central tunnel
+        state.player.x = mrDoCellX(4)
+        state.player.y = mrDoCellY(8)
+        state.player.angle = (-PI / 2.0).toFloat()
+        // Boss (Re Digger) starts at top of central tunnel
+        state.boss.x = mrDoCellX(4)
+        state.boss.y = mrDoCellY(1)
+        // 2 initial patrolling monsters in the den
+        internal.mrDoEnemies.add(MrDoEnemy(x = mrDoCellX(3), y = mrDoCellY(4), dirX = 1, dirY = 0))
+        internal.mrDoEnemies.add(MrDoEnemy(x = mrDoCellX(5), y = mrDoCellY(4), dirX = -1, dirY = 0))
+    }
+
+    private fun mrDoDamageBoss(amount: Int) {
+        val boss = state.boss
+        val internal = state.internal
+        boss.hp = max(0, boss.hp - amount)
+        boss.hitFlashTimer = 0.28f
+        internal.mrDoBossInvuln = 0.45f
+        emitSound(GameSoundEvent.BOSS_HIT)
+        spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 20)
+        if (boss.hp <= 0) {
+            state.status = GameStatus.VICTORY
+            state.endStateCooldown = END_STATE_COOLDOWN
+            emitSound(GameSoundEvent.VICTORY)
+            spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 32)
+            return
+        }
+        if (boss.phase == 1 && boss.hpRatio <= 0.55f) {
+            boss.phase = 2
+            internal.mrDoBossDigger = true
+            state.phaseFlashTimer = 0.55f
+            emitSound(GameSoundEvent.BOSS_CHARGE)
+        }
+    }
+
+    private fun updateMrDoFrame(dt: Float) {
+        val player = state.player
+        val boss = state.boss
+        val internal = state.internal
+        if (player.invulnerableTimer > 0f) player.invulnerableTimer = max(0f, player.invulnerableTimer - dt)
+        if (boss.hitFlashTimer > 0f) boss.hitFlashTimer = max(0f, boss.hitFlashTimer - dt)
+        if (internal.mrDoBallCooldown > 0f) internal.mrDoBallCooldown = max(0f, internal.mrDoBallCooldown - dt)
+        if (internal.mrDoBossInvuln > 0f) internal.mrDoBossInvuln = max(0f, internal.mrDoBossInvuln - dt)
+
+        // 1. Smooth 2D Digger Movement (digs dirt & collects cherries!)
+        val jx = state.joystickX
+        val jy = state.joystickY
+        val mag = hypot(jx, jy)
+        if (mag > 0.14f) {
+            val scale = min(1f, mag) / mag
+            val speed = 305f
+            val nx = (player.x + jx * scale * speed * dt).coerceIn(82f, 918f)
+            val ny = (player.y + jy * scale * speed * dt).coerceIn(252f, 1088f)
+
+            // Check resting apples (push horizontally if possible, otherwise block)
+            var blocked = false
+            for (apple in internal.mrDoApples) {
+                if (apple.state == 0 && hypot(nx - apple.x, ny - apple.y) < 58f) {
+                    if (abs(jx) > abs(jy)) {
+                        val pushDir = if (jx > 0f) 1f else -1f
+                        val pushedX = (apple.x + pushDir * 140f * dt).coerceIn(95f, 905f)
+                        val ac = mrDoToCol(pushedX + pushDir * 35f)
+                        val ar = mrDoToRow(apple.y)
+                        if (internal.mrDoGrid[mrDoIdx(ac, ar)] == 0) {
+                            apple.x = pushedX
+                        } else {
+                            blocked = true
+                        }
+                    } else {
+                        blocked = true
+                    }
+                }
+            }
+            if (!blocked) {
+                player.x = nx
+                player.y = ny
+            }
+            player.angle = atan2(jy, jx)
+        }
+
+        // Dig cell under Mr. Do & collect cherries!
+        val pCol = mrDoToCol(player.x)
+        val pRow = mrDoToRow(player.y)
+        val pCell = internal.mrDoGrid[mrDoIdx(pCol, pRow)]
+        if (pCell != 0) {
+            internal.mrDoGrid[mrDoIdx(pCol, pRow)] = 0
+            if (pCell == 2) {
+                internal.mrDoCherriesLeft = max(0, internal.mrDoCherriesLeft - 1)
+                emitSound(GameSoundEvent.PICKUP)
+                spawnHitParticles(mrDoCellX(pCol), mrDoCellY(pRow), color = 0xFFFF1744.toInt(), count = 12)
+                mrDoDamageBoss(5)
+                if (state.status != GameStatus.PLAYING) return
+            }
+        }
+
+        // 2. Power Ball Throw (edge-triggered)
+        val fireJustPressed = internal.isFiring && !internal.mrDoFireWasDown
+        internal.mrDoFireWasDown = internal.isFiring
+        if (fireJustPressed && !internal.mrDoBallActive && internal.mrDoBallCooldown <= 0f) {
+            internal.mrDoBallActive = true
+            internal.mrDoBallX = player.x + cos(player.angle) * 28f
+            internal.mrDoBallY = player.y + sin(player.angle) * 28f
+            val bSpeed = 580f
+            internal.mrDoBallVx = cos(player.angle) * bSpeed
+            internal.mrDoBallVy = sin(player.angle) * bSpeed
+            internal.mrDoBallBounces = 0
+            emitSound(GameSoundEvent.PLAYER_SHOT)
+        }
+
+        // Update Power Ball
+        if (internal.mrDoBallActive) {
+            val nextX = internal.mrDoBallX + internal.mrDoBallVx * dt
+            val nextY = internal.mrDoBallY + internal.mrDoBallVy * dt
+            val cX = mrDoToCol(nextX)
+            val rCur = mrDoToRow(internal.mrDoBallY)
+            if (nextX < 62f || nextX > 938f || internal.mrDoGrid[mrDoIdx(cX, rCur)] != 0) {
+                internal.mrDoBallVx = -internal.mrDoBallVx
+                internal.mrDoBallBounces++
+            } else {
+                internal.mrDoBallX = nextX
+            }
+            val cCur = mrDoToCol(internal.mrDoBallX)
+            val rY = mrDoToRow(nextY)
+            if (nextY < 232f || nextY > 1108f || internal.mrDoGrid[mrDoIdx(cCur, rY)] != 0) {
+                internal.mrDoBallVy = -internal.mrDoBallVy
+                internal.mrDoBallBounces++
+            } else {
+                internal.mrDoBallY = nextY
+            }
+
+            // Ball hits monsters
+            val eIt = internal.mrDoEnemies.iterator()
+            while (eIt.hasNext()) {
+                val en = eIt.next()
+                if (hypot(internal.mrDoBallX - en.x, internal.mrDoBallY - en.y) < 42f) {
+                    eIt.remove()
+                    spawnHitParticles(en.x, en.y, color = 0xFF00E5FF.toInt(), count = 14)
+                    emitSound(GameSoundEvent.BOSS_HIT)
+                    internal.mrDoBallActive = false
+                    internal.mrDoBallCooldown = 0.25f
+                    break
+                }
+            }
+            // Ball hits Boss!
+            if (internal.mrDoBallActive && internal.mrDoBossInvuln <= 0f &&
+                hypot(internal.mrDoBallX - boss.x, internal.mrDoBallY - boss.y) < 56f
+            ) {
+                internal.mrDoBallActive = false
+                internal.mrDoBallCooldown = 0.35f
+                mrDoDamageBoss(22)
+                if (state.status != GameStatus.PLAYING) return
+            }
+            if (internal.mrDoBallBounces >= 5) {
+                internal.mrDoBallActive = false
+                internal.mrDoBallCooldown = 0.25f
+            }
+        }
+
+        // 3. Falling Apples Physics (crush monsters & Boss for MASSIVE damage!)
+        val appleIt = internal.mrDoApples.iterator()
+        while (appleIt.hasNext()) {
+            val apple = appleIt.next()
+            val ac = mrDoToCol(apple.x)
+            val ar = mrDoToRow(apple.y)
+            val belowRow = ar + 1
+            val belowEmpty = belowRow <= 8 && internal.mrDoGrid[mrDoIdx(ac, belowRow)] == 0
+            when (apple.state) {
+                0 -> {
+                    // Start wobbling if cell directly underneath is dug out and Mr. Do isn't right under it
+                    val playerUnder = abs(player.x - apple.x) < 42f && player.y > apple.y && player.y < apple.y + 85f
+                    if (belowEmpty && !playerUnder) {
+                        apple.state = 1
+                        apple.timer = 0.55f
+                    }
+                }
+                1 -> {
+                    apple.timer -= dt
+                    if (apple.timer <= 0f) {
+                        apple.state = 2
+                        apple.fallDist = 0f
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
+                    }
+                }
+                2 -> {
+                    val fallStep = 470f * dt
+                    val nextY = apple.y + fallStep
+                    val nextBottomRow = mrDoToRow(nextY + 34f)
+                    val hitFloor = nextY + 34f >= 1112f || (nextBottomRow <= 8 && internal.mrDoGrid[mrDoIdx(ac, nextBottomRow)] != 0 && apple.fallDist > 70f)
+                    if (!hitFloor) {
+                        apple.y = nextY
+                        apple.fallDist += fallStep
+                        internal.mrDoGrid[mrDoIdx(ac, mrDoToRow(apple.y))] = 0
+
+                        // Crush monsters!
+                        val mIt = internal.mrDoEnemies.iterator()
+                        while (mIt.hasNext()) {
+                            val en = mIt.next()
+                            if (hypot(apple.x - en.x, apple.y - en.y) < 52f) {
+                                mIt.remove()
+                                spawnHitParticles(en.x, en.y, color = 0xFFFF5252.toInt(), count = 18)
+                                emitSound(GameSoundEvent.BOSS_HIT)
+                            }
+                        }
+                        // Crush Boss for 60 MASSIVE DAMAGE!
+                        if (internal.mrDoBossInvuln <= 0f && hypot(apple.x - boss.x, apple.y - boss.y) < 66f) {
+                            spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 26)
+                            mrDoDamageBoss(60)
+                            if (state.status != GameStatus.PLAYING) return
+                        }
+                        // Watch out: falling apple can also bonk Mr. Do!
+                        if (!player.isInvulnerable && hypot(apple.x - player.x, apple.y - player.y) < 42f) {
+                            applyDamageToPlayer(1)
+                            if (state.status != GameStatus.PLAYING) return
+                            player.invulnerableTimer = 1.35f
+                        }
+                    } else {
+                        if (apple.fallDist > 120f) {
+                            spawnHitParticles(apple.x, apple.y, color = 0xFFFF5252.toInt(), count = 14)
+                            appleIt.remove()
+                        } else {
+                            apple.state = 0
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Boss (Re Digger) & Patrolling Monsters
+        val bossSpeed = level.bossBaseSpeed * (if (boss.phase >= 2) 1.22f else 1.0f)
+        internal.mrDoBossDirTimer -= dt
+        val bStepX = internal.mrDoBossDirX * bossSpeed * dt
+        val bStepY = internal.mrDoBossDirY * bossSpeed * dt
+        val bNextX = (boss.x + bStepX).coerceIn(85f, 915f)
+        val bNextY = (boss.y + bStepY).coerceIn(255f, 1085f)
+        val bNextCell = internal.mrDoGrid[mrDoIdx(mrDoToCol(bNextX), mrDoToRow(bNextY))]
+        val bossCanMove = (bNextCell == 0 || internal.mrDoBossDigger) && (bNextX != boss.x || bNextY != boss.y)
+        if (bossCanMove) {
+            boss.x = bNextX
+            boss.y = bNextY
+            if (internal.mrDoBossDigger) {
+                val idx = mrDoIdx(mrDoToCol(boss.x), mrDoToRow(boss.y))
+                if (internal.mrDoGrid[idx] == 1) internal.mrDoGrid[idx] = 0
+            }
+        }
+        val bCol = mrDoToCol(boss.x)
+        val bRow = mrDoToRow(boss.y)
+        val nearCenter = abs(boss.x - mrDoCellX(bCol)) < 12f && abs(boss.y - mrDoCellY(bRow)) < 12f
+        if (!bossCanMove || (nearCenter && internal.mrDoBossDirTimer <= 0f)) {
+            internal.mrDoBossDirTimer = 0.65f
+            val dirs = arrayOf(intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, 1), intArrayOf(0, -1))
+            val valid = dirs.filter {
+                val nc = bCol + it[0]
+                val nr = bRow + it[1]
+                nc in 0..8 && nr in 0..8 && (internal.mrDoBossDigger || internal.mrDoGrid[mrDoIdx(nc, nr)] == 0)
+            }
+            if (valid.isNotEmpty()) {
+                val best = valid.minByOrNull {
+                    abs(mrDoCellX(bCol + it[0]) - player.x) + abs(mrDoCellY(bRow + it[1]) - player.y)
+                } ?: valid[0]
+                internal.mrDoBossDirX = best[0]
+                internal.mrDoBossDirY = best[1]
+            }
+        }
+        if (!player.isInvulnerable && hypot(player.x - boss.x, player.y - boss.y) < 52f) {
+            applyDamageToPlayer(1)
+            if (state.status != GameStatus.PLAYING) return
+            player.invulnerableTimer = 1.35f
+        }
+
+        // Spawn reinforcements from den
+        internal.mrDoSpawnTimer -= dt
+        if (internal.mrDoSpawnTimer <= 0f && internal.mrDoEnemies.size < (if (boss.phase >= 2) 4 else 3)) {
+            internal.mrDoSpawnTimer = if (boss.phase >= 2) 4.5f else 6.0f
+            internal.mrDoEnemies.add(MrDoEnemy(x = mrDoCellX(4), y = mrDoCellY(4), dirX = 0, dirY = 1, digger = boss.phase >= 2))
+        }
+
+        for (en in internal.mrDoEnemies) {
+            val eSpeed = if (en.digger) 145f else 130f
+            en.dirTimer -= dt
+            val ex = (en.x + en.dirX * eSpeed * dt).coerceIn(85f, 915f)
+            val ey = (en.y + en.dirY * eSpeed * dt).coerceIn(255f, 1085f)
+            val ec = mrDoToCol(ex)
+            val er = mrDoToRow(ey)
+            val canGo = (internal.mrDoGrid[mrDoIdx(ec, er)] == 0 || en.digger) && (ex != en.x || ey != en.y)
+            if (canGo) {
+                en.x = ex
+                en.y = ey
+                if (en.digger && internal.mrDoGrid[mrDoIdx(ec, er)] == 1) {
+                    internal.mrDoGrid[mrDoIdx(ec, er)] = 0
+                }
+            }
+            val curC = mrDoToCol(en.x)
+            val curR = mrDoToRow(en.y)
+            if (!canGo || (en.dirTimer <= 0f && abs(en.x - mrDoCellX(curC)) < 12f && abs(en.y - mrDoCellY(curR)) < 12f)) {
+                en.dirTimer = 0.85f
+                val dirs = arrayOf(intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, 1), intArrayOf(0, -1))
+                val valid = dirs.filter {
+                    val nc = curC + it[0]
+                    val nr = curR + it[1]
+                    nc in 0..8 && nr in 0..8 && (en.digger || internal.mrDoGrid[mrDoIdx(nc, nr)] == 0)
+                }
+                if (valid.isNotEmpty()) {
+                    val best = valid.minByOrNull {
+                        abs(mrDoCellX(curC + it[0]) - player.x) + abs(mrDoCellY(curR + it[1]) - player.y)
+                    } ?: valid[0]
+                    en.dirX = best[0]
+                    en.dirY = best[1]
+                }
+            }
+            if (!player.isInvulnerable && hypot(player.x - en.x, player.y - en.y) < 42f) {
+                applyDamageToPlayer(1)
+                if (state.status != GameStatus.PLAYING) return
+                player.invulnerableTimer = 1.35f
+            }
+        }
+    }
+
+    // ==================== LEVEL 38: AMIDAR (GRID PAINTER + 4-CORNER POWER + JUMP) ====================
+
+    private fun amidarX(gx: Float): Float = 80f + gx * 140f
+    private fun amidarY(gy: Float): Float = 240f + gy * 170f
+
+    private fun initAmidarArena() {
+        val internal = state.internal
+        internal.amidarHSegs.fill(0)
+        internal.amidarVSegs.fill(0)
+        internal.amidarBoxes.fill(0)
+        internal.amidarEnemies.clear()
+        internal.amidarPlayerGx = 0f
+        internal.amidarPlayerGy = 5f
+        internal.amidarPlayerDirX = 0
+        internal.amidarPlayerDirY = 0
+        internal.amidarJumpsLeft = 3
+        internal.amidarJumpTimer = 0f
+        internal.amidarFireWasDown = false
+        internal.amidarPowerTimer = 0f
+        internal.amidarCornersClaimed = false
+        internal.amidarBoxesFilled = 0
+        internal.amidarBossInvuln = 0f
+
+        state.player.x = amidarX(0f)
+        state.player.y = amidarY(5f)
+        state.boss.x = amidarX(6f)
+        state.boss.y = amidarY(0f)
+
+        // Boss (Tracer Rex) + 3 classic Amidar grid patrollers
+        internal.amidarEnemies.add(AmidarEnemy(gx = 6f, gy = 0f, dirX = -1, dirY = 0, speed = 1.85f, isBoss = true))
+        internal.amidarEnemies.add(AmidarEnemy(gx = 0f, gy = 0f, dirX = 1, dirY = 0, speed = 1.45f, isBoss = false))
+        internal.amidarEnemies.add(AmidarEnemy(gx = 6f, gy = 5f, dirX = 0, dirY = -1, speed = 1.45f, isBoss = false))
+        internal.amidarEnemies.add(AmidarEnemy(gx = 3f, gy = 2f, dirX = 1, dirY = 0, speed = 1.50f, isBoss = false))
+    }
+
+    private fun amidarDamageBoss(amount: Int) {
+        val boss = state.boss
+        val internal = state.internal
+        boss.hp = max(0, boss.hp - amount)
+        boss.hitFlashTimer = 0.25f
+        internal.amidarBossInvuln = 0.55f
+        emitSound(GameSoundEvent.BOSS_HIT)
+        spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 18)
+        if (boss.hp <= 0) {
+            state.status = GameStatus.VICTORY
+            state.endStateCooldown = END_STATE_COOLDOWN
+            emitSound(GameSoundEvent.VICTORY)
+            spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 34)
+            return
+        }
+        if (boss.phase == 1 && boss.hpRatio <= 0.55f) {
+            boss.phase = 2
+            state.phaseFlashTimer = 0.55f
+            emitSound(GameSoundEvent.BOSS_CHARGE)
+            if (internal.amidarEnemies.size < 5) {
+                internal.amidarEnemies.add(AmidarEnemy(gx = 3f, gy = 0f, dirX = 0, dirY = 1, speed = 1.75f, isBoss = false))
+            }
+        }
+    }
+
+    private fun amidarCheckCompletedBoxes() {
+        val internal = state.internal
+        var newlyCompleted = 0
+        for (r in 0..4) {
+            for (c in 0..5) {
+                val bIdx = r * 6 + c
+                if (internal.amidarBoxes[bIdx] == 0) {
+                    val top = internal.amidarHSegs[r * 6 + c] == 1
+                    val bottom = internal.amidarHSegs[(r + 1) * 6 + c] == 1
+                    val left = internal.amidarVSegs[r * 7 + c] == 1
+                    val right = internal.amidarVSegs[r * 7 + (c + 1)] == 1
+                    if (top && bottom && left && right) {
+                        internal.amidarBoxes[bIdx] = 1
+                        internal.amidarBoxesFilled++
+                        newlyCompleted++
+                        spawnHitParticles(amidarX(c + 0.5f), amidarY(r + 0.5f), color = 0xFFFFEA00.toInt(), count = 16)
+                        if (internal.amidarBoxesFilled % 5 == 0) {
+                            internal.amidarJumpsLeft = min(3, internal.amidarJumpsLeft + 1)
+                        }
+                    }
+                }
+            }
+        }
+        if (newlyCompleted > 0) {
+            emitSound(GameSoundEvent.PICKUP)
+            // Classic Amidar 4-Corner Power-Up!
+            if (!internal.amidarCornersClaimed &&
+                internal.amidarBoxes[0] == 1 &&
+                internal.amidarBoxes[5] == 1 &&
+                internal.amidarBoxes[24] == 1 &&
+                internal.amidarBoxes[29] == 1
+            ) {
+                internal.amidarCornersClaimed = true
+                internal.amidarPowerTimer = 7.5f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+            }
+            amidarDamageBoss(newlyCompleted * 12)
+            if (state.status == GameStatus.PLAYING && internal.amidarBoxesFilled >= 30) {
+                amidarDamageBoss(state.boss.hp)
+            }
+        }
+    }
+
+    private fun updateAmidarFrame(dt: Float) {
+        val player = state.player
+        val boss = state.boss
+        val internal = state.internal
+        if (player.invulnerableTimer > 0f) player.invulnerableTimer = max(0f, player.invulnerableTimer - dt)
+        if (boss.hitFlashTimer > 0f) boss.hitFlashTimer = max(0f, boss.hitFlashTimer - dt)
+        if (internal.amidarJumpTimer > 0f) internal.amidarJumpTimer = max(0f, internal.amidarJumpTimer - dt)
+        if (internal.amidarPowerTimer > 0f) internal.amidarPowerTimer = max(0f, internal.amidarPowerTimer - dt)
+        if (internal.amidarBossInvuln > 0f) internal.amidarBossInvuln = max(0f, internal.amidarBossInvuln - dt)
+
+        // 1. Amidar JUMP button (makes all enemies jump harmlessly in the air for 1.8s!)
+        val fireJustPressed = internal.isFiring && !internal.amidarFireWasDown
+        internal.amidarFireWasDown = internal.isFiring
+        if (fireJustPressed && internal.amidarJumpsLeft > 0 && internal.amidarJumpTimer <= 0f) {
+            internal.amidarJumpsLeft--
+            internal.amidarJumpTimer = 1.85f
+            emitSound(GameSoundEvent.JUMP)
+        }
+
+        // 2. Smooth Grid-Rail Movement with generous intersection turn-assist!
+        val jx = state.joystickX
+        val jy = state.joystickY
+        val hasX = abs(jx) > 0.16f
+        val hasY = abs(jy) > 0.16f
+        val speed = 2.65f * dt
+        val prevGx = internal.amidarPlayerGx
+        val prevGy = internal.amidarPlayerGy
+
+        val nearestGx = kotlin.math.round(internal.amidarPlayerGx).coerceIn(0f, 6f)
+        val nearestGy = kotlin.math.round(internal.amidarPlayerGy).coerceIn(0f, 5f)
+        val nearVLine = abs(internal.amidarPlayerGx - nearestGx) < 0.28f
+        val nearHLine = abs(internal.amidarPlayerGy - nearestGy) < 0.28f
+
+        var moveAxis = 0 // 1 = X, 2 = Y
+        if (hasX && hasY) {
+            moveAxis = if (abs(jx) >= abs(jy)) 1 else 2
+        } else if (hasX) {
+            moveAxis = 1
+        } else if (hasY) {
+            moveAxis = 2
+        }
+
+        if (moveAxis == 1) {
+            if (nearHLine) {
+                internal.amidarPlayerGy = nearestGy
+                val dir = if (jx > 0f) 1 else -1
+                internal.amidarPlayerGx = (internal.amidarPlayerGx + dir * speed).coerceIn(0f, 6f)
+                player.angle = if (dir > 0) 0f else PI.toFloat()
+            } else {
+                // Slide smoothly toward nearest horizontal line so turning feels effortless!
+                val pull = (nearestGy - internal.amidarPlayerGy).coerceIn(-speed, speed)
+                internal.amidarPlayerGy = (internal.amidarPlayerGy + pull).coerceIn(0f, 5f)
+            }
+        } else if (moveAxis == 2) {
+            if (nearVLine) {
+                internal.amidarPlayerGx = nearestGx
+                val dir = if (jy > 0f) 1 else -1
+                internal.amidarPlayerGy = (internal.amidarPlayerGy + dir * speed).coerceIn(0f, 5f)
+                player.angle = if (dir > 0) (PI / 2.0).toFloat() else (-PI / 2.0).toFloat()
+            } else {
+                val pull = (nearestGx - internal.amidarPlayerGx).coerceIn(-speed, speed)
+                internal.amidarPlayerGx = (internal.amidarPlayerGx + pull).coerceIn(0f, 6f)
+            }
+        }
+
+        // Paint traversed horizontal or vertical segments!
+        var painted = false
+        if (abs(internal.amidarPlayerGy - kotlin.math.round(internal.amidarPlayerGy)) < 0.05f &&
+            abs(internal.amidarPlayerGx - prevGx) > 0.001f
+        ) {
+            val row = kotlin.math.round(internal.amidarPlayerGy).toInt().coerceIn(0, 5)
+            val segCol = min(prevGx, internal.amidarPlayerGx).toInt().coerceIn(0, 5)
+            val mid = (prevGx + internal.amidarPlayerGx) * 0.5f
+            if (mid > segCol + 0.15f && mid < segCol + 0.85f && internal.amidarHSegs[row * 6 + segCol] == 0) {
+                internal.amidarHSegs[row * 6 + segCol] = 1
+                painted = true
+            }
+        }
+        if (abs(internal.amidarPlayerGx - kotlin.math.round(internal.amidarPlayerGx)) < 0.05f &&
+            abs(internal.amidarPlayerGy - prevGy) > 0.001f
+        ) {
+            val col = kotlin.math.round(internal.amidarPlayerGx).toInt().coerceIn(0, 6)
+            val segRow = min(prevGy, internal.amidarPlayerGy).toInt().coerceIn(0, 4)
+            val mid = (prevGy + internal.amidarPlayerGy) * 0.5f
+            if (mid > segRow + 0.15f && mid < segRow + 0.85f && internal.amidarVSegs[segRow * 7 + col] == 0) {
+                internal.amidarVSegs[segRow * 7 + col] = 1
+                painted = true
+            }
+        }
+        if (painted) {
+            amidarCheckCompletedBoxes()
+            if (state.status != GameStatus.PLAYING) return
+        }
+
+        player.x = amidarX(internal.amidarPlayerGx)
+        player.y = amidarY(internal.amidarPlayerGy)
+
+        // 3. Move Amidar Boss (Tracer Rex) & Grid Patrollers
+        val speedMult = if (boss.phase >= 2) 1.22f else 1.0f
+        for (en in internal.amidarEnemies) {
+            if (en.stunnedTimer > 0f) {
+                en.stunnedTimer = max(0f, en.stunnedTimer - dt)
+                if (en.isBoss) {
+                    boss.x = amidarX(en.gx)
+                    boss.y = amidarY(en.gy)
+                }
+                continue
+            }
+            val step = en.speed * speedMult * (if (internal.amidarPowerTimer > 0f) 0.72f else 1.0f) * dt
+            val nextGx = en.gx + en.dirX * step
+            val nextGy = en.gy + en.dirY * step
+
+            // Check if crossing an intersection or hitting grid boundary
+            val crossedX = en.dirX != 0 && (kotlin.math.floor(en.gx) != kotlin.math.floor(nextGx) || nextGx <= 0f || nextGx >= 6f)
+            val crossedY = en.dirY != 0 && (kotlin.math.floor(en.gy) != kotlin.math.floor(nextGy) || nextGy <= 0f || nextGy >= 5f)
+            en.gx = nextGx.coerceIn(0f, 6f)
+            en.gy = nextGy.coerceIn(0f, 5f)
+
+            if (crossedX || crossedY) {
+                val ic = kotlin.math.round(en.gx).toInt().coerceIn(0, 6)
+                val ir = kotlin.math.round(en.gy).toInt().coerceIn(0, 5)
+                en.gx = ic.toFloat()
+                en.gy = ir.toFloat()
+                val dirs = arrayOf(intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, 1), intArrayOf(0, -1))
+                val valid = dirs.filter { d ->
+                    val nc = ic + d[0]
+                    val nr = ir + d[1]
+                    nc in 0..6 && nr in 0..5 && !(d[0] == -en.dirX && d[1] == -en.dirY)
+                }.ifEmpty {
+                    dirs.filter { d -> (ic + d[0]) in 0..6 && (ir + d[1]) in 0..5 }
+                }
+                if (valid.isNotEmpty()) {
+                    val chosen = if (en.isBoss) {
+                        // Boss chases player (or flees during Power mode!)
+                        if (internal.amidarPowerTimer > 0f) {
+                            valid.maxByOrNull { abs((ic + it[0]) - internal.amidarPlayerGx) + abs((ir + it[1]) - internal.amidarPlayerGy) } ?: valid[0]
+                        } else {
+                            valid.minByOrNull { abs((ic + it[0]) - internal.amidarPlayerGx) + abs((ir + it[1]) - internal.amidarPlayerGy) } ?: valid[0]
+                        }
+                    } else {
+                        // Classic Amidar deterministic turn pattern at intersections
+                        valid[(ic * 3 + ir * 5 + (state.elapsedTime * 2f).toInt()) % valid.size]
+                    }
+                    en.dirX = chosen[0]
+                    en.dirY = chosen[1]
+                }
+            }
+
+            val ex = amidarX(en.gx)
+            val ey = amidarY(en.gy)
+            if (en.isBoss) {
+                boss.x = ex
+                boss.y = ey
+            }
+
+            // Collision with player (harmless while JUMP is active!)
+            if (internal.amidarJumpTimer <= 0f && hypot(player.x - ex, player.y - ey) < (if (en.isBoss) 52f else 42f)) {
+                if (internal.amidarPowerTimer > 0f) {
+                    en.stunnedTimer = 3.0f
+                    spawnHitParticles(ex, ey, color = 0xFF00E5FF.toInt(), count = 18)
+                    if (en.isBoss && internal.amidarBossInvuln <= 0f) {
+                        amidarDamageBoss(35)
+                        if (state.status != GameStatus.PLAYING) return
+                    } else {
+                        emitSound(GameSoundEvent.BOSS_HIT)
+                    }
+                } else if (!player.isInvulnerable) {
+                    applyDamageToPlayer(1)
+                    if (state.status != GameStatus.PLAYING) return
+                    player.invulnerableTimer = 1.35f
                 }
             }
         }

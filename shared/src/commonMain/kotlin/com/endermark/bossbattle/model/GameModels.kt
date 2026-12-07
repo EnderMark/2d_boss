@@ -429,7 +429,62 @@ class EngineInternalState(
     var bomberTelegraphTimer: Float = 0f,
     var bomberWarnTimer: Float = 0f,
     var bomberBossInvulnTimer: Float = 0f,
-    var bomberFireWasDown: Boolean = false
+    var bomberFireWasDown: Boolean = false,
+    // QIX (Level 36)
+    val qixGrid: IntArray = IntArray(45 * 45),
+    val qixTrail: MutableList<Int> = mutableListOf(),
+    val qixSparx: MutableList<QixSparx> = mutableListOf(),
+    val qixHistory: MutableList<Float> = mutableListOf(),
+    var qixCol: Int = 22,
+    var qixRow: Int = 44,
+    var qixStartCol: Int = 22,
+    var qixStartRow: Int = 44,
+    var qixMoveAcc: Float = 0f,
+    var qixDrawing: Boolean = false,
+    var qixSlowDraw: Boolean = false,
+    var qixClaimedRatio: Float = 0f,
+    var qixStallTimer: Float = 0f,
+    var qixFuseIndex: Int = -1,
+    var qixVx: Float = 210f,
+    var qixVy: Float = 175f,
+    var qixAngle: Float = 0f,
+    var qixDirTimer: Float = 0f,
+    var qixHistoryTimer: Float = 0f,
+    // MR. DO! (Level 37)
+    val mrDoGrid: IntArray = IntArray(81),
+    val mrDoApples: MutableList<MrDoApple> = mutableListOf(),
+    val mrDoEnemies: MutableList<MrDoEnemy> = mutableListOf(),
+    var mrDoBallActive: Boolean = false,
+    var mrDoBallX: Float = 0f,
+    var mrDoBallY: Float = 0f,
+    var mrDoBallVx: Float = 0f,
+    var mrDoBallVy: Float = 0f,
+    var mrDoBallBounces: Int = 0,
+    var mrDoBallCooldown: Float = 0f,
+    var mrDoFireWasDown: Boolean = false,
+    var mrDoCherriesLeft: Int = 0,
+    var mrDoBossDigger: Boolean = false,
+    var mrDoBossDirX: Int = 0,
+    var mrDoBossDirY: Int = 1,
+    var mrDoBossDirTimer: Float = 0f,
+    var mrDoBossInvuln: Float = 0f,
+    var mrDoSpawnTimer: Float = 0f,
+    // AMIDAR (Level 38)
+    val amidarHSegs: IntArray = IntArray(36),
+    val amidarVSegs: IntArray = IntArray(35),
+    val amidarBoxes: IntArray = IntArray(30),
+    val amidarEnemies: MutableList<AmidarEnemy> = mutableListOf(),
+    var amidarPlayerGx: Float = 0f,
+    var amidarPlayerGy: Float = 5f,
+    var amidarPlayerDirX: Int = 0,
+    var amidarPlayerDirY: Int = 0,
+    var amidarJumpsLeft: Int = 3,
+    var amidarJumpTimer: Float = 0f,
+    var amidarFireWasDown: Boolean = false,
+    var amidarPowerTimer: Float = 0f,
+    var amidarCornersClaimed: Boolean = false,
+    var amidarBoxesFilled: Int = 0,
+    var amidarBossInvuln: Float = 0f
 )
 
 class BomberBomb(
@@ -451,6 +506,42 @@ class BomberPickup(
     val col: Int,
     val row: Int,
     val kind: Int // 0=EXTRA_BOMB, 1=FLAME_UP, 2=SPEED, 3=HEAL
+)
+
+class QixSparx(
+    var col: Int,
+    var row: Int,
+    var dirCol: Int,
+    var dirRow: Int,
+    var moveAcc: Float = 0f,
+    var speed: Float = 14f
+)
+
+class MrDoApple(
+    var x: Float,
+    var y: Float,
+    var state: Int = 0, // 0=resting, 1=wobbling, 2=falling
+    var timer: Float = 0f,
+    var fallDist: Float = 0f
+)
+
+class MrDoEnemy(
+    var x: Float,
+    var y: Float,
+    var dirX: Int = 1,
+    var dirY: Int = 0,
+    var digger: Boolean = false,
+    var dirTimer: Float = 0f
+)
+
+class AmidarEnemy(
+    var gx: Float,
+    var gy: Float,
+    var dirX: Int,
+    var dirY: Int,
+    var speed: Float,
+    val isBoss: Boolean = false,
+    var stunnedTimer: Float = 0f
 )
 
 class CrystalBarrier(

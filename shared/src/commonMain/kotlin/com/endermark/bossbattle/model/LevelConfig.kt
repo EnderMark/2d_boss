@@ -28,7 +28,10 @@ enum class ArenaTheme {
     OPERA_CHAMBER,
     BOMBER_FACTORY,
     BOMBER_ICE,
-    BOMBER_CRYPT
+    BOMBER_CRYPT,
+    QIX_NEON,
+    MRDO_GARDEN,
+    AMIDAR_CIRCUIT
 }
 
 class BossLevel(
@@ -65,6 +68,9 @@ class BossLevel(
     val enableNevan: Boolean = false,
     val enableBomberman: Boolean = false,
     val bomberVariant: Int = 0,
+    val enableQix: Boolean = false,
+    val enableMrDo: Boolean = false,
+    val enableAmidar: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -749,6 +755,63 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_36 = BossLevel(
+        id = 36,
+        title = "LIVELLO 36 • GRIGLIA QIX",
+        bossName = "QIX • FRATTALE NEON",
+        subtitle = "Arcade Qix • Traccia linee per conquistare il 75% dell'arena! Evita il Qix, gli Sparx sul bordo e la miccia!",
+        mode = BattleMode.FREE_FLIGHT_SHOOTER,
+        arenaTheme = ArenaTheme.QIX_NEON,
+        hasShield = false,
+        bossMaxHp = 100,
+        multiPhase = true,
+        enableQix = true,
+        bossBaseSpeed = 230f,
+        bossAttackInterval = 2.0f,
+        bossEnragedAttackInterval = 1.35f,
+        bossProjectileSpeed = 400f,
+        bossEnragedProjectileSpeed = 480f,
+        isUnlocked = true
+    )
+
+    val LEVEL_37 = BossLevel(
+        id = 37,
+        title = "LIVELLO 37 • GIARDINO MR. DO!",
+        bossName = "RE DIGGER",
+        subtitle = "Arcade Mr. Do! • Scava tunnel, raccogli ciliegie, lancia la Palla Rimbalzante e fai cadere le Mele sul Boss!",
+        mode = BattleMode.FREE_FLIGHT_SHOOTER,
+        arenaTheme = ArenaTheme.MRDO_GARDEN,
+        hasShield = false,
+        bossMaxHp = 240,
+        multiPhase = true,
+        enableMrDo = true,
+        bossBaseSpeed = 165f,
+        bossAttackInterval = 2.0f,
+        bossEnragedAttackInterval = 1.4f,
+        bossProjectileSpeed = 420f,
+        bossEnragedProjectileSpeed = 500f,
+        isUnlocked = true
+    )
+
+    val LEVEL_38 = BossLevel(
+        id = 38,
+        title = "LIVELLO 38 • CIRCUITO AMIDAR",
+        bossName = "TRACER REX",
+        subtitle = "Arcade Amidar • Colora i lati per chiudere i rettangoli, conquista i 4 angoli per il Power-Up e usa SALTA!",
+        mode = BattleMode.FREE_FLIGHT_SHOOTER,
+        arenaTheme = ArenaTheme.AMIDAR_CIRCUIT,
+        hasShield = false,
+        bossMaxHp = 240,
+        multiPhase = true,
+        enableAmidar = true,
+        bossBaseSpeed = 190f,
+        bossAttackInterval = 2.0f,
+        bossEnragedAttackInterval = 1.4f,
+        bossProjectileSpeed = 420f,
+        bossEnragedProjectileSpeed = 500f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -784,7 +847,10 @@ object LevelCatalog {
         LEVEL_32,
         LEVEL_33,
         LEVEL_34,
-        LEVEL_35
+        LEVEL_35,
+        LEVEL_36,
+        LEVEL_37,
+        LEVEL_38
     )
 
     fun findById(id: Int): BossLevel {

@@ -509,8 +509,13 @@ class GameRenderer {
 
         val isMelee = state.level.mode == BattleMode.MELEE_PLATFORMER
         val isFreeFlight = state.level.mode == BattleMode.FREE_FLIGHT_SHOOTER
-        if (state.level.enableBomberman) {
-            drawBombermanScene(canvas, state)
+        if (state.level.enableBomberman || state.level.enableQix || state.level.enableMrDo || state.level.enableAmidar) {
+            when {
+                state.level.enableBomberman -> drawBombermanScene(canvas, state)
+                state.level.enableQix -> drawQixScene(canvas, state)
+                state.level.enableMrDo -> drawMrDoScene(canvas, state)
+                state.level.enableAmidar -> drawAmidarScene(canvas, state)
+            }
             drawBossHealthBar(canvas, state.boss, state.worldWidth, state.level.multiPhase)
             drawPlayerHud(canvas, state.player, baseY = 178f, showWeaponStatus = false)
             drawFreeFlightControls(canvas, state)
@@ -3169,8 +3174,15 @@ class GameRenderer {
         canvas.drawCircle(knobX, knobY, 44f, playerPaint)
         canvas.drawCircle(knobX, knobY, 44f, controlShieldBorderPaint)
 
-        // Fire button
-        drawControlButton(canvas, fireButtonRect(), if (state.level.enableBomberman) "BOMBA" else "FUOCO", style = ControlStyle.ATTACK)
+        // Fire / Arcade Action button
+        val actionLabel = when {
+            state.level.enableBomberman -> "BOMBA"
+            state.level.enableQix -> "LENTO"
+            state.level.enableMrDo -> "PALLA"
+            state.level.enableAmidar -> "SALTA"
+            else -> "FUOCO"
+        }
+        drawControlButton(canvas, fireButtonRect(), actionLabel, style = ControlStyle.ATTACK)
 
         // Special Nova-Burst button + charge bar (Level 24)
         if (state.level.enablePlayerSpecial) {
@@ -3269,6 +3281,9 @@ class GameRenderer {
 
         val readyHint = when {
             state.level.enableBomberman -> "${state.boss.name} • Pad / Frecce per muoverti + BOMBA (Spazio)"
+            state.level.enableQix -> "${state.boss.name} • Conquista il 75% dell'arena! LENTO (Spazio) = x1.5 danno"
+            state.level.enableMrDo -> "${state.boss.name} • Scava tunnel, lancia PALLA (Spazio) e fai cadere le Mele!"
+            state.level.enableAmidar -> "${state.boss.name} • Chiudi i rettangoli + 4 angoli Power + SALTA (Spazio)"
             state.level.mode == BattleMode.FREE_FLIGHT_SHOOTER -> "${state.boss.name} • Pad 360° per volare/ruotare + FUOCO"
             state.level.hasShield -> "${state.boss.name} • Spada, scudo e doppio salto"
             state.level.mode == BattleMode.MELEE_PLATFORMER -> "${state.boss.name} • Muovi, salta (x2) e colpisci"
@@ -6764,6 +6779,384 @@ class GameRenderer {
         drawParticles(canvas, state)
         val statsText = "BOMBE: ${internal.bomberMaxBombs}  •  FIAMMA: ${internal.bomberFlameRange}  •  VEL: +${internal.bomberSpeedLevel}"
         drawCenteredBadge(canvas, statsText, w * 0.5f, gridTop + 9f * tile + 48f, 0xFFFFD54F.toInt())
+    }
+
+    // ==================== LEVEL 36: QIX RENDERER ====================
+
+    private fun drawQixScene(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val internal = state.internal
+        val t = state.elapsedTime
+        val gridLeft = 50f
+        val gridTop = 220f
+        val cell = 20f
+
+        // Deep retro arcade vector background
+        scratchFillPaint.color = 0xFF070914.toInt()
+        canvas.drawRect(0f, 0f, w, h, scratchFillPaint)
+
+        // Open arena interior
+        scratchFillPaint.color = 0xFF0B1024.toInt()
+        canvas.drawRect(gridLeft, gridTop, gridLeft + 45f * cell, gridTop + 45f * cell, scratchFillPaint)
+
+        // Subtle vector scanlines inside open arena
+        scratchStrokePaint.color = Color.argb(32, 0, 229, 255)
+        scratchStrokePaint.strokeWidth = 1f
+        for (i in 0..9) {
+            val gx = gridLeft + i * 100f
+            val gy = gridTop + i * 100f
+            canvas.drawLine(gx, gridTop, gx, gridTop + 900f, scratchStrokePaint)
+            canvas.drawLine(gridLeft, gy, gridLeft + 900f, gy, scratchStrokePaint)
+        }
+
+        // Claimed territory (cell == 1) & active Stix trail (cell == 2) — batch horizontal runs for 60fps!
+        for (r in 0..44) {
+            var c = 0
+            while (c < 45) {
+                val v = internal.qixGrid[r * 45 + c]
+                if (v == 0) {
+                    c++
+                    continue
+                }
+                val startC = c
+                while (c < 45 && internal.qixGrid[r * 45 + c] == v) c++
+                val x0 = gridLeft + startC * cell
+                val y0 = gridTop + r * cell
+                val x1 = gridLeft + c * cell
+                val y1 = y0 + cell
+                scratchFillPaint.color = when {
+                    v == 1 -> if (r == 0 || r == 44 || startC == 0 || c == 45) 0xFF1A3A5C.toInt() else 0xFF132D4F.toInt()
+                    internal.qixSlowDraw -> 0xFFFFD54F.toInt()
+                    else -> 0xFF00E5FF.toInt()
+                }
+                canvas.drawRect(x0, y0, x1, y1, scratchFillPaint)
+            }
+        }
+
+        // Neon outer frame
+        scratchStrokePaint.color = 0xFF00E5FF.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawRect(gridLeft, gridTop, gridLeft + 900f, gridTop + 900f, scratchStrokePaint)
+
+        // Active Fuse spark if stalling on trail
+        if (internal.qixFuseIndex in 0 until internal.qixTrail.size) {
+            val fIdx = internal.qixTrail[internal.qixFuseIndex]
+            val fx = gridLeft + ((fIdx % 45) + 0.5f) * cell
+            val fy = gridTop + ((fIdx / 45) + 0.5f) * cell
+            scratchFillPaint.color = if (((t * 24f).toInt() % 2) == 0) 0xFFFFEA00.toInt() else 0xFFFF1744.toInt()
+            canvas.drawCircle(fx, fy, 15f, scratchFillPaint)
+        }
+
+        // QIX Boss: iconic Taito rainbow ribbon lines!
+        val hist = internal.qixHistory
+        val colors = intArrayOf(
+            0xFFFF1744.toInt(),
+            0xFFFF9100.toInt(),
+            0xFFFFEA00.toInt(),
+            0xFF00E676.toInt(),
+            0xFF00E5FF.toInt(),
+            0xFFD500F9.toInt(),
+            0xFFFF4081.toInt()
+        )
+        val segs = hist.size / 4
+        for (i in 0 until segs) {
+            val x1 = hist[i * 4]
+            val y1 = hist[i * 4 + 1]
+            val x2 = hist[i * 4 + 2]
+            val y2 = hist[i * 4 + 3]
+            scratchStrokePaint.color = if (state.boss.hitFlashTimer > 0f) Color.WHITE else colors[i % colors.size]
+            scratchStrokePaint.strokeWidth = 5f + (i.toFloat() / kotlin.math.max(1, segs)) * 3.5f
+            canvas.drawLine(x1, y1, x2, y2, scratchStrokePaint)
+        }
+        // Core diamond of the Qix
+        val bx = state.boss.x
+        val by = state.boss.y
+        scratchFillPaint.color = if (state.boss.hitFlashTimer > 0f) Color.WHITE else 0xFFE040FB.toInt()
+        canvas.drawCircle(bx, by, 14f + sin(t * 16f) * 3f, scratchFillPaint)
+
+        // Sparx patrolling the perimeter
+        for (sp in internal.qixSparx) {
+            val sx = gridLeft + (sp.col + 0.5f) * cell
+            val sy = gridTop + (sp.row + 0.5f) * cell
+            scratchFillPaint.color = if (((t * 18f).toInt() % 2) == 0) 0xFFFF3D00.toInt() else 0xFFFFEA00.toInt()
+            canvas.drawCircle(sx, sy, 14f, scratchFillPaint)
+            scratchStrokePaint.color = Color.WHITE
+            scratchStrokePaint.strokeWidth = 2.5f
+            canvas.drawCircle(sx, sy, 18f, scratchStrokePaint)
+        }
+
+        // Player Diamond Marker
+        val p = state.player
+        val blinkHide = p.isInvulnerable && ((t * 20f).toInt() % 2 == 0)
+        if (!blinkHide) {
+            tempPath.reset()
+            tempPath.moveTo(p.x, p.y - 18f)
+            tempPath.lineTo(p.x + 18f, p.y)
+            tempPath.lineTo(p.x, p.y + 18f)
+            tempPath.lineTo(p.x - 18f, p.y)
+            tempPath.close()
+            scratchFillPaint.color = if (internal.qixSlowDraw) 0xFFFFD54F.toInt() else 0xFF00E5FF.toInt()
+            canvas.drawPath(tempPath, scratchFillPaint)
+            scratchStrokePaint.color = Color.WHITE
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawPath(tempPath, scratchStrokePaint)
+        }
+
+        drawParticles(canvas, state)
+        val pct = (internal.qixClaimedRatio * 100f).toInt()
+        val modeTag = if (internal.qixSlowDraw) "LENTO x1.5" else "NORMALE"
+        drawCenteredBadge(canvas, "AREA: $pct% / 75%  •  TAGLIO: $modeTag", w * 0.5f, gridTop + 948f, 0xFF00E5FF.toInt())
+    }
+
+    // ==================== LEVEL 37: MR. DO! RENDERER ====================
+
+    private fun drawMrDoScene(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val internal = state.internal
+        val t = state.elapsedTime
+        val gridLeft = 50f
+        val gridTop = 220f
+        val tile = 100f
+
+        // Rich underground soil backdrop
+        scratchFillPaint.color = 0xFF1A120B.toInt()
+        canvas.drawRect(0f, 0f, w, h, scratchFillPaint)
+
+        // Garden frame
+        tempRect.set(gridLeft - 8f, gridTop - 8f, gridLeft + 9f * tile + 8f, gridTop + 9f * tile + 8f)
+        scratchFillPaint.color = 0xFF2E7D32.toInt()
+        canvas.drawRoundRect(tempRect, 18f, 18f, scratchFillPaint)
+
+        // Draw 9x9 dug tunnels (0), rich dirt (1), and cherries (2)
+        for (r in 0..8) {
+            for (c in 0..8) {
+                val x0 = gridLeft + c * tile
+                val y0 = gridTop + r * tile
+                val cell = internal.mrDoGrid[r * 9 + c]
+                if (cell == 0) {
+                    // Dug tunnel floor
+                    scratchFillPaint.color = 0xFF120E0A.toInt()
+                    canvas.drawRect(x0, y0, x0 + tile, y0 + tile, scratchFillPaint)
+                } else {
+                    // Layered arcade garden dirt
+                    scratchFillPaint.color = if ((r + c) % 2 == 0) 0xFF6D4C41.toInt() else 0xFF5D4037.toInt()
+                    canvas.drawRect(x0, y0, x0 + tile, y0 + tile, scratchFillPaint)
+                    // Small pebble accents
+                    scratchFillPaint.color = 0xFF8D6E63.toInt()
+                    canvas.drawCircle(x0 + 24f, y0 + 28f, 5f, scratchFillPaint)
+                    canvas.drawCircle(x0 + 74f, y0 + 72f, 6f, scratchFillPaint)
+                    if (cell == 2) {
+                        // Classic bright red pair of Mr. Do! Cherries
+                        val cx = x0 + 50f
+                        val cy = y0 + 56f
+                        scratchStrokePaint.color = 0xFF69F0AE.toInt()
+                        scratchStrokePaint.strokeWidth = 4f
+                        canvas.drawLine(cx - 14f, cy - 4f, cx + 2f, cy - 26f, scratchStrokePaint)
+                        canvas.drawLine(cx + 14f, cy - 2f, cx + 2f, cy - 26f, scratchStrokePaint)
+                        scratchFillPaint.color = 0xFFFF1744.toInt()
+                        canvas.drawCircle(cx - 15f, cy + 6f, 15f, scratchFillPaint)
+                        canvas.drawCircle(cx + 15f, cy + 8f, 15f, scratchFillPaint)
+                        scratchFillPaint.color = Color.WHITE
+                        canvas.drawCircle(cx - 19f, cy + 1f, 4f, scratchFillPaint)
+                        canvas.drawCircle(cx + 11f, cy + 3f, 4f, scratchFillPaint)
+                    }
+                }
+            }
+        }
+
+        // Monster Den center marker at (4, 4)
+        val denX = gridLeft + 4.5f * tile
+        val denY = gridTop + 4.5f * tile
+        scratchStrokePaint.color = Color.argb(120, 255, 213, 79)
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawCircle(denX, denY, 32f, scratchStrokePaint)
+
+        // Giant Gravity Apples!
+        for (apple in internal.mrDoApples) {
+            val wobble = if (apple.state == 1) sin(t * 48f) * 7f else 0f
+            val ax = apple.x + wobble
+            val ay = apple.y
+            scratchFillPaint.color = 0xFFD50000.toInt()
+            canvas.drawCircle(ax, ay + 4f, 34f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFF8A80.toInt()
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawCircle(ax, ay + 4f, 34f, scratchStrokePaint)
+            // Shine & green leaf
+            scratchFillPaint.color = Color.argb(190, 255, 255, 255)
+            canvas.drawCircle(ax - 11f, ay - 7f, 8f, scratchFillPaint)
+            scratchFillPaint.color = 0xFF69F0AE.toInt()
+            canvas.drawCircle(ax + 10f, ay - 28f, 9f, scratchFillPaint)
+        }
+
+        // Power Ball
+        if (internal.mrDoBallActive) {
+            scratchFillPaint.color = 0xFF00E5FF.toInt()
+            canvas.drawCircle(internal.mrDoBallX, internal.mrDoBallY, 16f, scratchFillPaint)
+            scratchFillPaint.color = Color.WHITE
+            canvas.drawCircle(internal.mrDoBallX, internal.mrDoBallY, 8f, scratchFillPaint)
+        }
+
+        // Monsters
+        for (en in internal.mrDoEnemies) {
+            scratchFillPaint.color = if (en.digger) 0xFFFF3D00.toInt() else 0xFFAB47BC.toInt()
+            canvas.drawCircle(en.x, en.y, 28f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFFEA00.toInt()
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawCircle(en.x, en.y, 28f, scratchStrokePaint)
+            scratchFillPaint.color = Color.WHITE
+            canvas.drawCircle(en.x - 9f, en.y - 6f, 6f, scratchFillPaint)
+            canvas.drawCircle(en.x + 9f, en.y - 6f, 6f, scratchFillPaint)
+        }
+
+        // Boss: RE DIGGER (giant crowned monster!)
+        val boss = state.boss
+        if (boss.hp > 0) {
+            val isHit = boss.hitFlashTimer > 0f
+            scratchFillPaint.color = when {
+                isHit -> Color.WHITE
+                internal.mrDoBossDigger -> 0xFFD50000.toInt()
+                else -> 0xFFE65100.toInt()
+            }
+            canvas.drawCircle(boss.x, boss.y, 38f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFFD54F.toInt()
+            scratchStrokePaint.strokeWidth = 4.5f
+            canvas.drawCircle(boss.x, boss.y, 38f, scratchStrokePaint)
+            scratchFillPaint.color = 0xFFFFEA00.toInt()
+            canvas.drawCircle(boss.x - 13f, boss.y - 7f, 8f, scratchFillPaint)
+            canvas.drawCircle(boss.x + 13f, boss.y - 7f, 8f, scratchFillPaint)
+        }
+
+        // Player: Mr. Do! (classic white clown hat + red nose)
+        val p = state.player
+        val blinkHide = p.isInvulnerable && ((t * 20f).toInt() % 2 == 0)
+        if (!blinkHide) {
+            scratchFillPaint.color = Color.WHITE
+            canvas.drawCircle(p.x, p.y, 28f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFF00E5FF.toInt()
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawCircle(p.x, p.y, 28f, scratchStrokePaint)
+            val fx = cos(p.angle) * 11f
+            val fy = sin(p.angle) * 11f
+            scratchFillPaint.color = 0xFFFF1744.toInt()
+            canvas.drawCircle(p.x + fx, p.y + fy, 9f, scratchFillPaint)
+        }
+
+        drawParticles(canvas, state)
+        val ballStatus = if (internal.mrDoBallActive) "IN VOLO" else "PRONTA"
+        drawCenteredBadge(
+            canvas,
+            "CILIEGIE: ${internal.mrDoCherriesLeft}  •  MELE: ${internal.mrDoApples.size}  •  PALLA: $ballStatus",
+            w * 0.5f,
+            gridTop + 948f,
+            0xFFFFD54F.toInt()
+        )
+    }
+
+    // ==================== LEVEL 38: AMIDAR RENDERER ====================
+
+    private fun drawAmidarScene(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val internal = state.internal
+        val t = state.elapsedTime
+
+        // Classic Konami Amidar dark navy circuit background
+        scratchFillPaint.color = 0xFF080C1C.toInt()
+        canvas.drawRect(0f, 0f, w, h, scratchFillPaint)
+
+        fun gxToX(gx: Float) = 80f + gx * 140f
+        fun gyToY(gy: Float) = 240f + gy * 170f
+
+        // 1. Filled rectangles (6x5 = 30 boxes) + corner star markers
+        for (r in 0..4) {
+            for (c in 0..5) {
+                val x0 = gxToX(c.toFloat())
+                val y0 = gyToY(r.toFloat())
+                val x1 = gxToX((c + 1).toFloat())
+                val y1 = gyToY((r + 1).toFloat())
+                val filled = internal.amidarBoxes[r * 6 + c] == 1
+                val isCorner = (c == 0 || c == 5) && (r == 0 || r == 4)
+                if (filled) {
+                    scratchFillPaint.color = if (isCorner) 0xFF4A148C.toInt() else 0xFF0D47A1.toInt()
+                    canvas.drawRect(x0 + 6f, y0 + 6f, x1 - 6f, y1 - 6f, scratchFillPaint)
+                    scratchFillPaint.color = Color.argb(70, 0, 229, 255)
+                    canvas.drawRect(x0 + 18f, y0 + 18f, x1 - 18f, y1 - 18f, scratchFillPaint)
+                } else if (isCorner) {
+                    drawCenteredBadge(canvas, "★", (x0 + x1) * 0.5f, (y0 + y1) * 0.5f + 8f, 0xFFFFD54F.toInt())
+                }
+            }
+        }
+
+        // 2. Grid lines (unpainted vs painted neon gold/cyan!)
+        for (r in 0..5) {
+            for (c in 0..5) {
+                val painted = internal.amidarHSegs[r * 6 + c] == 1
+                scratchStrokePaint.color = if (painted) 0xFFFFEA00.toInt() else 0xFF283593.toInt()
+                scratchStrokePaint.strokeWidth = if (painted) 9f else 5f
+                canvas.drawLine(gxToX(c.toFloat()), gyToY(r.toFloat()), gxToX((c + 1).toFloat()), gyToY(r.toFloat()), scratchStrokePaint)
+            }
+        }
+        for (r in 0..4) {
+            for (c in 0..6) {
+                val painted = internal.amidarVSegs[r * 7 + c] == 1
+                scratchStrokePaint.color = if (painted) 0xFFFFEA00.toInt() else 0xFF283593.toInt()
+                scratchStrokePaint.strokeWidth = if (painted) 9f else 5f
+                canvas.drawLine(gxToX(c.toFloat()), gyToY(r.toFloat()), gxToX(c.toFloat()), gyToY((r + 1).toFloat()), scratchStrokePaint)
+            }
+        }
+
+        // 3. Enemies & Boss (Tracer Rex) — jump vertically when JUMP is active!
+        val jumpLift = if (internal.amidarJumpTimer > 0f) abs(sin(t * 14f)) * 42f else 0f
+        val powerMode = internal.amidarPowerTimer > 0f
+        for (en in internal.amidarEnemies) {
+            val ex = gxToX(en.gx)
+            val ey = gyToY(en.gy) - jumpLift
+            if (jumpLift > 2f) {
+                scratchFillPaint.color = Color.argb(90, 0, 0, 0)
+                canvas.drawCircle(ex, gyToY(en.gy) + 10f, 22f, scratchFillPaint)
+            }
+            val radius = if (en.isBoss) 36f else 26f
+            scratchFillPaint.color = when {
+                en.stunnedTimer > 0f -> 0xFF455A64.toInt()
+                powerMode -> if (((t * 14f).toInt() % 2) == 0) 0xFF00E5FF.toInt() else 0xFF2962FF.toInt()
+                en.isBoss -> if (state.boss.hitFlashTimer > 0f) Color.WHITE else 0xFFD50000.toInt()
+                else -> 0xFFFF6D00.toInt()
+            }
+            canvas.drawCircle(ex, ey, radius, scratchFillPaint)
+            scratchStrokePaint.color = if (en.isBoss) 0xFFFFD54F.toInt() else Color.WHITE
+            scratchStrokePaint.strokeWidth = if (en.isBoss) 4.5f else 3f
+            canvas.drawCircle(ex, ey, radius, scratchStrokePaint)
+            scratchFillPaint.color = Color.WHITE
+            canvas.drawCircle(ex - 9f, ey - 5f, 5.5f, scratchFillPaint)
+            canvas.drawCircle(ex + 9f, ey - 5f, 5.5f, scratchFillPaint)
+        }
+
+        // 4. Player (Amidar Painter / Gorilla)
+        val p = state.player
+        val blinkHide = p.isInvulnerable && ((t * 20f).toInt() % 2 == 0)
+        if (!blinkHide) {
+            scratchFillPaint.color = if (powerMode) 0xFFFFEA00.toInt() else 0xFF00E676.toInt()
+            canvas.drawCircle(p.x, p.y, 28f, scratchFillPaint)
+            scratchStrokePaint.color = Color.WHITE
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawCircle(p.x, p.y, 28f, scratchStrokePaint)
+            val fx = cos(p.angle) * 10f
+            val fy = sin(p.angle) * 10f
+            scratchFillPaint.color = 0xFF1A237E.toInt()
+            canvas.drawCircle(p.x + fx, p.y + fy, 8f, scratchFillPaint)
+        }
+
+        drawParticles(canvas, state)
+        val powerTag = if (powerMode) "  •  POWER ${internal.amidarPowerTimer.toInt() + 1}s!" else ""
+        drawCenteredBadge(
+            canvas,
+            "CASE: ${internal.amidarBoxesFilled}/30  •  SALTI: ${internal.amidarJumpsLeft}$powerTag",
+            w * 0.5f,
+            1148f,
+            if (powerMode) 0xFF00E5FF.toInt() else 0xFFFFEA00.toInt()
+        )
     }
 
     companion object {

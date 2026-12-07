@@ -20,7 +20,7 @@ class BossBattleEngineTest {
 
     @Test
     fun levelCatalogContainsAllThirtyFiveLevels() {
-        assertEquals(35, LevelCatalog.levels.size)
+        assertEquals(38, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -1184,5 +1184,55 @@ class BossBattleEngineTest {
             repeat(35) { engine.update(0.016f) }
             assertTrue(engine.state.internal.bomberFlames.isEmpty())
         }
+    }
+
+    @Test
+    fun arcadeLevels36To38QixMrDoAmidarWork() {
+        // Level 36: QIX — launch into arena, carve a rectangle, claim territory & damage Qix!
+        val qix = BossBattleEngine(level = LevelCatalog.LEVEL_36)
+        qix.startGame()
+        assertTrue(LevelCatalog.LEVEL_36.enableQix)
+        val qixHp0 = qix.state.boss.hp
+        qix.state.boss.x = 50f + 10.5f * 20f
+        qix.state.boss.y = 220f + 10.5f * 20f
+        qix.setJoystickInput(0f, -1f)
+        repeat(20) { qix.update(0.016f) } // draw up into arena
+        assertTrue(qix.state.internal.qixDrawing)
+        qix.setJoystickInput(1f, 0f)
+        repeat(80) { qix.update(0.016f) } // reconnect to right border -> flood fill!
+        assertFalse(qix.state.internal.qixDrawing)
+        assertTrue(qix.state.internal.qixClaimedRatio > 0.05f)
+        assertTrue(qix.state.boss.hp < qixHp0)
+
+        // Level 37: MR. DO! — dig cherries, throw Power Ball, drop falling apple on boss!
+        val mrDo = BossBattleEngine(level = LevelCatalog.LEVEL_37)
+        mrDo.startGame()
+        assertTrue(LevelCatalog.LEVEL_37.enableMrDo)
+        assertTrue(mrDo.state.internal.mrDoCherriesLeft > 0)
+        assertTrue(mrDo.state.internal.mrDoApples.isNotEmpty())
+        mrDo.setFiring(true)
+        mrDo.update(0.016f)
+        mrDo.setFiring(false)
+        assertTrue(mrDo.state.internal.mrDoBallActive)
+
+        // Level 38: AMIDAR — paint all 4 edges of a box to fill it & damage boss, plus JUMP!
+        val amidar = BossBattleEngine(level = LevelCatalog.LEVEL_38)
+        amidar.startGame()
+        assertTrue(LevelCatalog.LEVEL_38.enableAmidar)
+        val amidarHp0 = amidar.state.boss.hp
+        // Paint box (0,4): top, left, right, then walk bottom edge to close it!
+        amidar.state.internal.amidarHSegs[4 * 6 + 0] = 1
+        amidar.state.internal.amidarVSegs[4 * 7 + 0] = 1
+        amidar.state.internal.amidarVSegs[4 * 7 + 1] = 1
+        amidar.setJoystickInput(1f, 0f)
+        repeat(25) { amidar.update(0.016f) }
+        assertTrue(amidar.state.internal.amidarBoxesFilled >= 1)
+        assertTrue(amidar.state.boss.hp < amidarHp0)
+        // Test JUMP button
+        amidar.setFiring(true)
+        amidar.update(0.016f)
+        amidar.setFiring(false)
+        assertTrue(amidar.state.internal.amidarJumpTimer > 0f)
+        assertEquals(2, amidar.state.internal.amidarJumpsLeft)
     }
 }
