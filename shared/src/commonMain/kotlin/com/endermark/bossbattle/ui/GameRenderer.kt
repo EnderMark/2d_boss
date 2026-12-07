@@ -6614,11 +6614,30 @@ class GameRenderer {
             drawCenteredBadge(canvas, label, px, py + 7f, Color.WHITE)
         }
 
-        // 5. Pulsing Bombs with Lit Sparkling Fuses!
+        // 5. Pulsing Bombs with Lit Sparkling Fuses + Pre-Detonation Blast Preview!
         for (bomb in internal.bomberBombs) {
+            if (bomb.fuse < 0.55f) {
+                val warnAlpha = (55 + 65 * (0.5f + 0.5f * sin(t * 32f))).toInt()
+                scratchFillPaint.color = if (bomb.fromPlayer) Color.argb(warnAlpha, 255, 193, 7) else Color.argb(warnAlpha, 255, 61, 0)
+                val dirs = arrayOf(intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, 1), intArrayOf(0, -1))
+                for (d in dirs) {
+                    for (step in 1..bomb.range) {
+                        val nc = bomb.col + d[0] * step
+                        val nr = bomb.row + d[1] * step
+                        if (nc !in 0..8 || nr !in 0..8) break
+                        val cell = internal.bomberGrid[nr * 9 + nc]
+                        if (cell == 1) break
+                        val x0 = gridLeft + nc * tile
+                        val y0 = gridTop + nr * tile
+                        tempRect.set(x0 + 8f, y0 + 8f, x0 + tile - 8f, y0 + tile - 8f)
+                        canvas.drawRoundRect(tempRect, 12f, 12f, scratchFillPaint)
+                        if (cell == 2) break
+                    }
+                }
+            }
             val bx = gridLeft + (bomb.col + 0.5f) * tile
             val by = gridTop + (bomb.row + 0.5f) * tile
-            val urgency = (1f - (bomb.fuse / 1.85f).coerceIn(0f, 1f))
+            val urgency = (1f - (bomb.fuse / 2.05f).coerceIn(0f, 1f))
             val pulse = 1f + sin(t * (10f + urgency * 24f)) * (0.06f + urgency * 0.08f)
             val br = 30f * pulse
             scratchFillPaint.color = if (bomb.fromPlayer) 0xFF1C2833.toInt() else 0xFFB71C1C.toInt()

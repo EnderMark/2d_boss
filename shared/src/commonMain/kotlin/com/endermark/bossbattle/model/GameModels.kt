@@ -428,7 +428,8 @@ class EngineInternalState(
     var bomberTelegraphCol: Int = -1,
     var bomberTelegraphTimer: Float = 0f,
     var bomberWarnTimer: Float = 0f,
-    var bomberBossInvulnTimer: Float = 0f
+    var bomberBossInvulnTimer: Float = 0f,
+    var bomberFireWasDown: Boolean = false
 )
 
 class BomberBomb(
