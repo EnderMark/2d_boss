@@ -6965,76 +6965,122 @@ class BossBattleEngine(
         if (internal.bomberPlaceCooldown > 0f) internal.bomberPlaceCooldown = max(0f, internal.bomberPlaceCooldown - dt)
         if (internal.bomberBossInvulnTimer > 0f) internal.bomberBossInvulnTimer = max(0f, internal.bomberBossInvulnTimer - dt)
 
-        // 1. Crisp 4-Way Cardinal Bomberman Movement with Corridor Auto-Align & Corner-Assist!
+        // 1. Butter-Smooth Bomberman Movement (half=22f, dual-corridor corner-assist, diagonal fallback!)
         val jx = state.joystickX
         val jy = state.joystickY
-        val speed = 310f + internal.bomberSpeedLevel * 45f
-        val half = 30f
-        if (abs(jx) > 0.14f || abs(jy) > 0.14f) {
+        val speed = 320f + internal.bomberSpeedLevel * 45f
+        val half = 22f
+        val hasX = abs(jx) > 0.14f
+        val hasY = abs(jy) > 0.14f
+        if (hasX || hasY) {
             val step = speed * dt
-            val curCol = bomberToCol(player.x)
-            val curRow = bomberToRow(player.y)
-            val centerX = bomberCellX(curCol)
-            val centerY = bomberCellY(curRow)
 
-            if (abs(jx) >= abs(jy)) {
-                val dir = if (jx > 0f) 1 else -1
-                player.angle = if (dir > 0) 0f else PI.toFloat()
+            fun tryMoveX(dir: Int): Boolean {
                 val targetX = player.x + dir * step
                 if (bomberCanStandAt(targetX, player.y, half, false, player.x, player.y)) {
                     player.x = targetX
-                    // Gentle corridor auto-center vertically while moving horizontally
-                    val align = (centerY - player.y).coerceIn(-step * 0.45f, step * 0.45f)
-                    if (abs(align) > 0.1f && bomberCanStandAt(player.x, player.y + align, half, false, player.x, player.y)) {
-                        player.y += align
-                    }
-                } else {
-                    // Corner-assist: if the corridor ahead in our row is open, slide toward centerY!
-                    val aheadCol = curCol + dir
-                    val aheadOpen = !bomberIsSolidFor(aheadCol, curRow, false) &&
-                        !bomberCellHasBlockingBomb(aheadCol, curRow, player.x, player.y, half)
-                    if (aheadOpen && abs(centerY - player.y) > 1.5f) {
-                        val slide = (centerY - player.y).coerceIn(-step, step)
-                        if (bomberCanStandAt(player.x, player.y + slide, half, false, player.x, player.y)) {
-                            player.y += slide
-                        }
-                    } else {
-                        // Clamp cleanly flush against the blocking wall edge
-                        val wallEdgeX = if (dir > 0) 50f + (curCol + 1) * 100f - half - 1f else 50f + curCol * 100f + half + 1f
-                        val clamped = if (dir > 0) min(targetX, wallEdgeX) else max(targetX, wallEdgeX)
-                        if (bomberCanStandAt(clamped, player.y, half, false, player.x, player.y)) {
-                            player.x = clamped
+                    player.angle = if (dir > 0) 0f else PI.toFloat()
+                    return true
+                }
+                // Dual-corridor corner-assist: find nearest open row within 46px and slide smoothly into it!
+                val curCol = bomberToCol(player.x)
+                val curRow = bomberToRow(player.y)
+                val aheadCol = curCol + dir
+                var bestRow = -1
+                var bestDist = 47f
+                for (r in max(0, curRow - 1)..min(8, curRow + 1)) {
+                    val rowOpen = !bomberIsSolidFor(curCol, r, false) &&
+                        !bomberIsSolidFor(aheadCol, r, false) &&
+                        !bomberCellHasBlockingBomb(aheadCol, r, player.x, player.y, half)
+                    if (rowOpen) {
+                        val d = abs(bomberCellY(r) - player.y)
+                        if (d < bestDist) {
+                            bestDist = d
+                            bestRow = r
                         }
                     }
                 }
-            } else {
-                val dir = if (jy > 0f) 1 else -1
-                player.angle = if (dir > 0) (PI / 2.0).toFloat() else (-PI / 2.0).toFloat()
+                if (bestRow >= 0 && bestDist > 1f) {
+                    val slide = (bomberCellY(bestRow) - player.y).coerceIn(-step, step)
+                    if (bomberCanStandAt(player.x, player.y + slide, half, false, player.x, player.y)) {
+                        player.y += slide
+                        player.angle = if (dir > 0) 0f else PI.toFloat()
+                        // Also advance X immediately if the slide cleared the corner!
+                        val retryX = player.x + dir * step * 0.65f
+                        if (bomberCanStandAt(retryX, player.y, half, false, player.x, player.y)) {
+                            player.x = retryX
+                        }
+                        return true
+                    }
+                }
+                // Flush wall clamp
+                val wallEdgeX = if (dir > 0) 50f + (curCol + 1) * 100f - half - 1f else 50f + curCol * 100f + half + 1f
+                val clamped = if (dir > 0) min(targetX, wallEdgeX) else max(targetX, wallEdgeX)
+                if (abs(clamped - player.x) > 0.2f && bomberCanStandAt(clamped, player.y, half, false, player.x, player.y)) {
+                    player.x = clamped
+                    player.angle = if (dir > 0) 0f else PI.toFloat()
+                    return true
+                }
+                return false
+            }
+
+            fun tryMoveY(dir: Int): Boolean {
                 val targetY = player.y + dir * step
                 if (bomberCanStandAt(player.x, targetY, half, false, player.x, player.y)) {
                     player.y = targetY
-                    // Gentle corridor auto-center horizontally while moving vertically
-                    val align = (centerX - player.x).coerceIn(-step * 0.45f, step * 0.45f)
-                    if (abs(align) > 0.1f && bomberCanStandAt(player.x + align, player.y, half, false, player.x, player.y)) {
-                        player.x += align
-                    }
-                } else {
-                    // Corner-assist: if the corridor ahead in our col is open, slide toward centerX!
-                    val aheadRow = curRow + dir
-                    val aheadOpen = !bomberIsSolidFor(curCol, aheadRow, false) &&
-                        !bomberCellHasBlockingBomb(curCol, aheadRow, player.x, player.y, half)
-                    if (aheadOpen && abs(centerX - player.x) > 1.5f) {
-                        val slide = (centerX - player.x).coerceIn(-step, step)
-                        if (bomberCanStandAt(player.x + slide, player.y, half, false, player.x, player.y)) {
-                            player.x += slide
-                        }
-                    } else {
-                        val wallEdgeY = if (dir > 0) 220f + (curRow + 1) * 100f - half - 1f else 220f + curRow * 100f + half + 1f
-                        val clamped = if (dir > 0) min(targetY, wallEdgeY) else max(targetY, wallEdgeY)
-                        if (bomberCanStandAt(player.x, clamped, half, false, player.x, player.y)) {
-                            player.y = clamped
+                    player.angle = if (dir > 0) (PI / 2.0).toFloat() else (-PI / 2.0).toFloat()
+                    return true
+                }
+                // Dual-corridor corner-assist: find nearest open col within 46px and slide smoothly into it!
+                val curCol = bomberToCol(player.x)
+                val curRow = bomberToRow(player.y)
+                val aheadRow = curRow + dir
+                var bestCol = -1
+                var bestDist = 47f
+                for (c in max(0, curCol - 1)..min(8, curCol + 1)) {
+                    val colOpen = !bomberIsSolidFor(c, curRow, false) &&
+                        !bomberIsSolidFor(c, aheadRow, false) &&
+                        !bomberCellHasBlockingBomb(c, aheadRow, player.x, player.y, half)
+                    if (colOpen) {
+                        val d = abs(bomberCellX(c) - player.x)
+                        if (d < bestDist) {
+                            bestDist = d
+                            bestCol = c
                         }
                     }
+                }
+                if (bestCol >= 0 && bestDist > 1f) {
+                    val slide = (bomberCellX(bestCol) - player.x).coerceIn(-step, step)
+                    if (bomberCanStandAt(player.x + slide, player.y, half, false, player.x, player.y)) {
+                        player.x += slide
+                        player.angle = if (dir > 0) (PI / 2.0).toFloat() else (-PI / 2.0).toFloat()
+                        val retryY = player.y + dir * step * 0.65f
+                        if (bomberCanStandAt(player.x, retryY, half, false, player.x, player.y)) {
+                            player.y = retryY
+                        }
+                        return true
+                    }
+                }
+                // Flush wall clamp
+                val wallEdgeY = if (dir > 0) 220f + (curRow + 1) * 100f - half - 1f else 220f + curRow * 100f + half + 1f
+                val clamped = if (dir > 0) min(targetY, wallEdgeY) else max(targetY, wallEdgeY)
+                if (abs(clamped - player.y) > 0.2f && bomberCanStandAt(player.x, clamped, half, false, player.x, player.y)) {
+                    player.y = clamped
+                    player.angle = if (dir > 0) (PI / 2.0).toFloat() else (-PI / 2.0).toFloat()
+                    return true
+                }
+                return false
+            }
+
+            if (abs(jx) >= abs(jy)) {
+                val movedX = tryMoveX(if (jx > 0f) 1 else -1)
+                if (!movedX && hasY) {
+                    tryMoveY(if (jy > 0f) 1 else -1)
+                }
+            } else {
+                val movedY = tryMoveY(if (jy > 0f) 1 else -1)
+                if (!movedY && hasX) {
+                    tryMoveX(if (jx > 0f) 1 else -1)
                 }
             }
         }
@@ -7042,7 +7088,7 @@ class BossBattleEngine(
         val pCol = bomberToCol(player.x)
         val pRow = bomberToRow(player.y)
 
-        // 2. Edge-Triggered Single-Tap Bomb Placement (1 tap = 1 crisp bomb, never accidental double-drop!)
+        // 2. Edge-Triggered Single-Tap Bomb Placement (1 tap = 1 crisp bomb!)
         val fireJustPressed = state.internal.isFiring && !internal.bomberFireWasDown
         internal.bomberFireWasDown = state.internal.isFiring
         if (fireJustPressed && internal.bomberPlaceCooldown <= 0f) {
@@ -7053,7 +7099,7 @@ class BossBattleEngine(
                     BomberBomb(
                         col = pCol,
                         row = pRow,
-                        fuse = 2.05f,
+                        fuse = 2.0f,
                         range = internal.bomberFlameRange,
                         fromPlayer = true
                     )
@@ -7080,7 +7126,13 @@ class BossBattleEngine(
             }
         }
 
-        // 4. Tick Bomb Fuses & Chain Reactions!
+        // 4. Tick & Remove Expired Flames FIRST (guaranteed cleanup every single frame!)
+        for (f in internal.bomberFlames) {
+            f.timer -= dt
+        }
+        internal.bomberFlames.removeAll { it.timer <= 0f }
+
+        // 5. Tick Bomb Fuses & Detonate!
         val exploding = mutableListOf<BomberBomb>()
         for (bomb in internal.bomberBombs) {
             bomb.fuse -= dt
@@ -7089,27 +7141,20 @@ class BossBattleEngine(
             }
         }
         if (exploding.isNotEmpty()) {
-            internal.bomberBombs.removeAll(exploding)
+            internal.bomberBombs.removeAll { it.fuse <= 0f }
             for (b in exploding) {
                 detonateBomberBomb(b)
             }
         }
 
-        // 5. Update Boss AI (3 distinct variants for Levels 33, 34, 35!)
+        // 6. Update Boss AI (3 distinct variants for Levels 33, 34, 35!)
         updateBombermanBoss(dt)
 
-        // 6. Tick Active Flames & Resolve Flame Hits (accurate box overlap!)
-        val flameIt = internal.bomberFlames.iterator()
-        while (flameIt.hasNext()) {
-            val f = flameIt.next()
-            f.timer -= dt
-            if (f.timer <= 0f) {
-                flameIt.remove()
-                continue
-            }
+        // 7. Resolve Active Flame Hits (accurate box overlap!)
+        for (f in internal.bomberFlames) {
             val fx = bomberCellX(f.col)
             val fy = bomberCellY(f.row)
-            if (!player.isInvulnerable && abs(player.x - fx) < 42f && abs(player.y - fy) < 42f) {
+            if (!player.isInvulnerable && abs(player.x - fx) < 40f && abs(player.y - fy) < 40f) {
                 applyDamageToPlayer(1)
                 if (state.status != GameStatus.PLAYING) return
                 player.invulnerableTimer = 1.35f
@@ -7121,13 +7166,22 @@ class BossBattleEngine(
         }
     }
 
+    private fun addBomberFlame(col: Int, row: Int, duration: Float, fromPlayer: Boolean) {
+        val existing = state.internal.bomberFlames.firstOrNull { it.col == col && it.row == row && it.fromPlayer == fromPlayer }
+        if (existing != null) {
+            existing.timer = max(existing.timer, duration)
+        } else {
+            state.internal.bomberFlames.add(BomberFlame(col, row, duration, fromPlayer))
+        }
+    }
+
     private fun detonateBomberBomb(bomb: BomberBomb) {
         val internal = state.internal
         emitSound(GameSoundEvent.BOSS_ATTACK)
         val cx = bomberCellX(bomb.col)
         val cy = bomberCellY(bomb.row)
         spawnHitParticles(cx, cy, color = if (bomb.fromPlayer) 0xFFFFAB00.toInt() else 0xFFFF3D00.toInt(), count = 16)
-        internal.bomberFlames.add(BomberFlame(bomb.col, bomb.row, 0.45f, bomb.fromPlayer))
+        addBomberFlame(bomb.col, bomb.row, 0.36f, bomb.fromPlayer)
 
         val dirs = arrayOf(intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, 1), intArrayOf(0, -1))
         for (d in dirs) {
@@ -7138,7 +7192,7 @@ class BossBattleEngine(
                 val idx = bomberIdx(nc, nr)
                 val cell = internal.bomberGrid[idx]
                 if (cell == 1) break // Solid pillar blocks blast
-                internal.bomberFlames.add(BomberFlame(nc, nr, 0.45f, bomb.fromPlayer))
+                addBomberFlame(nc, nr, 0.36f, bomb.fromPlayer)
                 // Chain reaction on other bombs!
                 for (other in internal.bomberBombs) {
                     if (other.col == nc && other.row == nr && other.fuse > 0.06f) {

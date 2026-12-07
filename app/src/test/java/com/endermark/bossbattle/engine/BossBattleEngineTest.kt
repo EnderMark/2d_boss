@@ -1178,6 +1178,11 @@ class BossBattleEngineTest {
             engine.update(0.02f)
             assertTrue(engine.state.internal.bomberFlames.isNotEmpty())
             assertTrue(engine.state.boss.hp < hpBefore)
+
+            // Verify flames disappear cleanly within 0.5s!
+            engine.state.boss.attackCooldown = 99f
+            repeat(35) { engine.update(0.016f) }
+            assertTrue(engine.state.internal.bomberFlames.isEmpty())
         }
     }
 }
