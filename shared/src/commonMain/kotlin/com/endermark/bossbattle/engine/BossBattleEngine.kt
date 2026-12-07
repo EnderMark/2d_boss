@@ -4,6 +4,9 @@ import com.endermark.bossbattle.model.ArenaPickup
 import com.endermark.bossbattle.model.ArenaTheme
 import com.endermark.bossbattle.model.ArenaTurret
 import com.endermark.bossbattle.model.BattleMode
+import com.endermark.bossbattle.model.BomberBomb
+import com.endermark.bossbattle.model.BomberFlame
+import com.endermark.bossbattle.model.BomberPickup
 import com.endermark.bossbattle.model.Boss
 import com.endermark.bossbattle.model.BossAction
 import com.endermark.bossbattle.model.BossLevel
@@ -550,6 +553,9 @@ class BossBattleEngine(
                 hitsSinceVanish = 0
                 defeatTime = 0f
             }
+            if (level.enableBomberman) {
+                initBombermanArena()
+            }
             if (level.enableBoardOfDirectors) {
                 state.secondaryBoss = Boss(
                     name = "IVANONE",
@@ -595,6 +601,11 @@ class BossBattleEngine(
 
         if (state.introDialogTimer > 0f) {
             state.introDialogTimer = max(0f, state.introDialogTimer - dt)
+            return
+        }
+
+        if (level.enableBomberman) {
+            updateBombermanFrame(dt)
             return
         }
 
@@ -6826,6 +6837,436 @@ class BossBattleEngine(
                     else -> {
                         boss.action = BossAction.PATROL
                         boss.attackCooldown = 1.1f
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // LEVELS 33-35: TOP-DOWN BOMBERMAN MODE (9x9 Grid, Chain Reactions, 3 Bosses)
+    // =========================================================================
+
+    private fun bomberCellX(col: Int): Float = 50f + (col + 0.5f) * 100f
+    private fun bomberCellY(row: Int): Float = 220f + (row + 0.5f) * 100f
+    private fun bomberToCol(x: Float): Int = ((x - 50f) / 100f).toInt().coerceIn(0, 8)
+    private fun bomberToRow(y: Float): Int = ((y - 220f) / 100f).toInt().coerceIn(0, 8)
+    private fun bomberIdx(col: Int, row: Int): Int = row * 9 + col
+
+    private fun initBombermanArena() {
+        val internal = state.internal
+        internal.bomberBombs.clear()
+        internal.bomberFlames.clear()
+        internal.bomberPickups.clear()
+        internal.bomberWarnCells.clear()
+        internal.bomberMaxBombs = 2
+        internal.bomberFlameRange = 2
+        internal.bomberSpeedLevel = 0
+        internal.bomberPlaceCooldown = 0f
+        internal.bomberBossDirX = -1
+        internal.bomberBossDirY = 0
+        internal.bomberBossMoveTimer = 0f
+        internal.bomberBossAttackIndex = 0
+        internal.bomberTelegraphRow = -1
+        internal.bomberTelegraphCol = -1
+        internal.bomberTelegraphTimer = 0f
+        internal.bomberWarnTimer = 0f
+        internal.bomberBossInvulnTimer = 0f
+
+        for (i in 0 until 81) internal.bomberGrid[i] = 0
+
+        // Classic Bomberman indestructible pillars at even intersections (leaving center (4,4) open!)
+        for (r in 0 until 9) {
+            for (c in 0 until 9) {
+                if (c % 2 == 1 && r % 2 == 1 && !(c == 4 && r == 4)) {
+                    internal.bomberGrid[bomberIdx(c, r)] = 1
+                }
+            }
+        }
+
+        // Deterministic destructible crates (keeping player spawn bottom-left & boss spawn top-right clear!)
+        val seed = level.bomberVariant * 17 + 5
+        for (r in 0 until 9) {
+            for (c in 0 until 9) {
+                val idx = bomberIdx(c, r)
+                if (internal.bomberGrid[idx] != 0) continue
+                val nearPlayer = (c <= 2 && r >= 6)
+                val nearBoss = (c >= 6 && r <= 2) || (c == 4 && r == 4)
+                if (nearPlayer || nearBoss) continue
+                if (((c * 7 + r * 13 + seed) % 5) < 3) {
+                    internal.bomberGrid[idx] = 2
+                }
+            }
+        }
+
+        state.player.x = bomberCellX(0)
+        state.player.y = bomberCellY(8)
+        state.player.vx = 0f
+        state.player.vy = 0f
+        state.boss.x = bomberCellX(8)
+        state.boss.y = bomberCellY(0)
+        state.boss.attackCooldown = 1.6f
+    }
+
+    private fun bomberIsSolidFor(col: Int, row: Int, passCrates: Boolean): Boolean {
+        if (col !in 0..8 || row !in 0..8) return true
+        val cell = state.internal.bomberGrid[bomberIdx(col, row)]
+        if (cell == 1) return true
+        if (cell == 2 && !passCrates) return true
+        return false
+    }
+
+    private fun bomberCanStandAt(nx: Float, ny: Float, half: Float, passCrates: Boolean): Boolean {
+        val left = nx - half
+        val right = nx + half
+        val top = ny - half
+        val bottom = ny + half
+        if (left < 54f || right > 946f || top < 224f || bottom > 1116f) return false
+        val c0 = bomberToCol(left)
+        val c1 = bomberToCol(right)
+        val r0 = bomberToRow(top)
+        val r1 = bomberToRow(bottom)
+        for (r in r0..r1) {
+            for (c in c0..c1) {
+                if (bomberIsSolidFor(c, r, passCrates)) return false
+            }
+        }
+        return true
+    }
+
+    private fun updateBombermanFrame(dt: Float) {
+        val player = state.player
+        val boss = state.boss
+        val internal = state.internal
+
+        if (player.invulnerableTimer > 0f) player.invulnerableTimer = max(0f, player.invulnerableTimer - dt)
+        if (boss.hitFlashTimer > 0f) boss.hitFlashTimer = max(0f, boss.hitFlashTimer - dt)
+        if (internal.bomberPlaceCooldown > 0f) internal.bomberPlaceCooldown = max(0f, internal.bomberPlaceCooldown - dt)
+        if (internal.bomberBossInvulnTimer > 0f) internal.bomberBossInvulnTimer = max(0f, internal.bomberBossInvulnTimer - dt)
+
+        // 1. Player Top-Down Movement with smooth corner-assist!
+        val jx = state.joystickX
+        val jy = state.joystickY
+        val speed = 295f + internal.bomberSpeedLevel * 45f
+        val half = 28f
+        if (abs(jx) > 0.12f || abs(jy) > 0.12f) {
+            player.angle = atan2(jy.toDouble(), jx.toDouble()).toFloat()
+            val dx = jx * speed * dt
+            val dy = jy * speed * dt
+            if (dx != 0f) {
+                if (bomberCanStandAt(player.x + dx, player.y, half, false)) {
+                    player.x += dx
+                } else {
+                    // Corner-assist nudge toward corridor center
+                    val centerY = bomberCellY(bomberToRow(player.y))
+                    val nudge = (centerY - player.y).coerceIn(-speed * 0.7f * dt, speed * 0.7f * dt)
+                    if (bomberCanStandAt(player.x, player.y + nudge, half, false)) player.y += nudge
+                }
+            }
+            if (dy != 0f) {
+                if (bomberCanStandAt(player.x, player.y + dy, half, false)) {
+                    player.y += dy
+                } else {
+                    val centerX = bomberCellX(bomberToCol(player.x))
+                    val nudge = (centerX - player.x).coerceIn(-speed * 0.7f * dt, speed * 0.7f * dt)
+                    if (bomberCanStandAt(player.x + nudge, player.y, half, false)) player.x += nudge
+                }
+            }
+        }
+
+        val pCol = bomberToCol(player.x)
+        val pRow = bomberToRow(player.y)
+
+        // 2. Place Player Bomb when Fire/Space is pressed!
+        if (state.internal.isFiring && internal.bomberPlaceCooldown <= 0f) {
+            val activePlayerBombs = internal.bomberBombs.count { it.fromPlayer }
+            val cellHasBomb = internal.bomberBombs.any { it.col == pCol && it.row == pRow }
+            if (activePlayerBombs < internal.bomberMaxBombs && !cellHasBomb) {
+                internal.bomberBombs.add(
+                    BomberBomb(
+                        col = pCol,
+                        row = pRow,
+                        fuse = 1.85f,
+                        range = internal.bomberFlameRange,
+                        fromPlayer = true
+                    )
+                )
+                internal.bomberPlaceCooldown = 0.28f
+                emitSound(GameSoundEvent.PLAYER_SHOT)
+            }
+        }
+
+        // 3. Collect Bomberman Pickups!
+        val pickupIt = internal.bomberPickups.iterator()
+        while (pickupIt.hasNext()) {
+            val pk = pickupIt.next()
+            if (pk.col == pCol && pk.row == pRow) {
+                pickupIt.remove()
+                emitSound(GameSoundEvent.PICKUP)
+                spawnHitParticles(bomberCellX(pk.col), bomberCellY(pk.row), color = COLOR_VICTORY_SPARK, count = 14)
+                when (pk.kind) {
+                    0 -> internal.bomberMaxBombs = min(5, internal.bomberMaxBombs + 1)
+                    1 -> internal.bomberFlameRange = min(5, internal.bomberFlameRange + 1)
+                    2 -> internal.bomberSpeedLevel = min(3, internal.bomberSpeedLevel + 1)
+                    3 -> player.hp = min(player.maxHp, player.hp + 1)
+                }
+            }
+        }
+
+        // 4. Tick Bomb Fuses & Chain Reactions!
+        val exploding = mutableListOf<BomberBomb>()
+        for (bomb in internal.bomberBombs) {
+            bomb.fuse -= dt
+            if (bomb.fuse <= 0f) {
+                exploding.add(bomb)
+            }
+        }
+        if (exploding.isNotEmpty()) {
+            internal.bomberBombs.removeAll(exploding)
+            for (b in exploding) {
+                detonateBomberBomb(b)
+            }
+        }
+
+        // 5. Update Boss AI (3 distinct variants for Levels 33, 34, 35!)
+        updateBombermanBoss(dt)
+
+        // 6. Tick Active Flames & Resolve Flame Hits!
+        val bCol = bomberToCol(boss.x)
+        val bRow = bomberToRow(boss.y)
+        val flameIt = internal.bomberFlames.iterator()
+        while (flameIt.hasNext()) {
+            val f = flameIt.next()
+            f.timer -= dt
+            if (f.timer <= 0f) {
+                flameIt.remove()
+                continue
+            }
+            if (f.col == pCol && f.row == pRow && !player.isInvulnerable) {
+                applyDamageToPlayer(1)
+                if (state.status != GameStatus.PLAYING) return
+                player.invulnerableTimer = 1.35f
+            }
+            if (f.fromPlayer && f.col == bCol && f.row == bRow && internal.bomberBossInvulnTimer <= 0f) {
+                damageBombermanBoss(28)
+                if (state.status != GameStatus.PLAYING) return
+            }
+        }
+    }
+
+    private fun detonateBomberBomb(bomb: BomberBomb) {
+        val internal = state.internal
+        emitSound(GameSoundEvent.BOSS_ATTACK)
+        val cx = bomberCellX(bomb.col)
+        val cy = bomberCellY(bomb.row)
+        spawnHitParticles(cx, cy, color = if (bomb.fromPlayer) 0xFFFFAB00.toInt() else 0xFFFF3D00.toInt(), count = 16)
+        internal.bomberFlames.add(BomberFlame(bomb.col, bomb.row, 0.42f, bomb.fromPlayer))
+
+        val dirs = arrayOf(intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, 1), intArrayOf(0, -1))
+        for (d in dirs) {
+            for (step in 1..bomb.range) {
+                val nc = bomb.col + d[0] * step
+                val nr = bomb.row + d[1] * step
+                if (nc !in 0..8 || nr !in 0..8) break
+                val idx = bomberIdx(nc, nr)
+                val cell = internal.bomberGrid[idx]
+                if (cell == 1) break // Solid pillar blocks blast
+                internal.bomberFlames.add(BomberFlame(nc, nr, 0.42f, bomb.fromPlayer))
+                // Chain reaction on other bombs!
+                for (other in internal.bomberBombs) {
+                    if (other.col == nc && other.row == nr && other.fuse > 0.06f) {
+                        other.fuse = 0.06f
+                    }
+                }
+                if (cell == 2) {
+                    // Destroy crate & deterministically drop a useful Bomberman power-up!
+                    internal.bomberGrid[idx] = 0
+                    spawnHitParticles(bomberCellX(nc), bomberCellY(nr), color = 0xFFFFD54F.toInt(), count = 10)
+                    val roll = (nc * 11 + nr * 7 + level.id) % 10
+                    if (roll < 4 && internal.bomberPickups.none { it.col == nc && it.row == nr }) {
+                        internal.bomberPickups.add(BomberPickup(nc, nr, roll % 4))
+                    }
+                    break
+                }
+            }
+        }
+    }
+
+    private fun damageBombermanBoss(amount: Int) {
+        val boss = state.boss
+        val internal = state.internal
+        boss.hp = max(0, boss.hp - amount)
+        boss.hitFlashTimer = 0.28f
+        internal.bomberBossInvulnTimer = 0.65f
+        emitSound(GameSoundEvent.BOSS_HIT)
+        spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 20)
+
+        if (boss.hp <= 0) {
+            state.status = GameStatus.VICTORY
+            state.endStateCooldown = END_STATE_COOLDOWN
+            internal.bomberBombs.clear()
+            internal.bomberFlames.clear()
+            internal.bomberWarnCells.clear()
+            emitSound(GameSoundEvent.VICTORY)
+            spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 30)
+            return
+        }
+
+        // Phase transitions per variant
+        if (boss.phase == 1 && boss.hpRatio <= 0.55f) {
+            boss.phase = 2
+            state.phaseFlashTimer = 0.55f
+            emitSound(GameSoundEvent.BOSS_CHARGE)
+            if (level.bomberVariant == 2) {
+                // Cryo-Mech freezes 4 new ice crates around the arena in Phase 2!
+                val spots = arrayOf(intArrayOf(4, 2), intArrayOf(4, 6), intArrayOf(2, 4), intArrayOf(6, 4))
+                val pCol = bomberToCol(state.player.x)
+                val pRow = bomberToRow(state.player.y)
+                for (s in spots) {
+                    if (internal.bomberGrid[bomberIdx(s[0], s[1])] == 0 && !(s[0] == pCol && s[1] == pRow)) {
+                        internal.bomberGrid[bomberIdx(s[0], s[1])] = 2
+                    }
+                }
+            }
+        } else if (level.bomberVariant == 3 && boss.phase == 2 && boss.hpRatio <= 0.30f) {
+            boss.phase = 3
+            state.phaseFlashTimer = 0.65f
+            emitSound(GameSoundEvent.BOSS_CHARGE)
+        }
+
+        // Variant 3 (Ombra del Labirinto) teleports to an open far corner when damaged!
+        if (level.bomberVariant == 3) {
+            val candidates = arrayOf(intArrayOf(0, 0), intArrayOf(8, 0), intArrayOf(8, 8), intArrayOf(4, 4))
+            val best = candidates.maxByOrNull { abs(bomberCellX(it[0]) - state.player.x) + abs(bomberCellY(it[1]) - state.player.y) }
+            if (best != null) {
+                spawnHitParticles(boss.x, boss.y, color = 0xFFE040FB.toInt(), count = 16)
+                boss.x = bomberCellX(best[0])
+                boss.y = bomberCellY(best[1])
+                emitSound(GameSoundEvent.BOSS_VANISH)
+            }
+        }
+    }
+
+    private fun updateBombermanBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val internal = state.internal
+        val passCrates = (level.bomberVariant == 3)
+        val speed = level.bossBaseSpeed * (if (boss.phase >= 2) 1.22f else 1.0f)
+
+        // Move along grid corridors
+        internal.bomberBossMoveTimer -= dt
+        val stepX = internal.bomberBossDirX * speed * dt
+        val stepY = internal.bomberBossDirY * speed * dt
+        val moved = (stepX != 0f || stepY != 0f) && bomberCanStandAt(boss.x + stepX, boss.y + stepY, 32f, passCrates)
+        if (moved) {
+            boss.x += stepX
+            boss.y += stepY
+        }
+        if (!moved || internal.bomberBossMoveTimer <= 0f) {
+            internal.bomberBossMoveTimer = if (level.bomberVariant == 2) 1.4f else 0.95f
+            val bCol = bomberToCol(boss.x)
+            val bRow = bomberToRow(boss.y)
+            // Snap gently toward corridor line before turning
+            boss.x = bomberCellX(bCol)
+            boss.y = bomberCellY(bRow)
+            val dirs = arrayOf(intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, 1), intArrayOf(0, -1))
+            val valid = dirs.filter { !bomberIsSolidFor(bCol + it[0], bRow + it[1], passCrates) }
+            if (valid.isNotEmpty()) {
+                // Pick direction trending toward player (with deterministic alternation)
+                val chosen = if ((internal.bomberBossAttackIndex % 2) == 0) {
+                    valid.minByOrNull {
+                        abs(bomberCellX(bCol + it[0]) - player.x) + abs(bomberCellY(bRow + it[1]) - player.y)
+                    } ?: valid[0]
+                } else {
+                    valid[(internal.bomberBossAttackIndex + bCol + bRow) % valid.size]
+                }
+                internal.bomberBossDirX = chosen[0]
+                internal.bomberBossDirY = chosen[1]
+            }
+        }
+
+        // Variant 2 (Cryo-Mech): Row/Column Ice Beam telegraph -> fire!
+        if (internal.bomberTelegraphTimer > 0f) {
+            internal.bomberTelegraphTimer -= dt
+            if (internal.bomberTelegraphTimer <= 0f) {
+                emitSound(GameSoundEvent.LASER_FIRE)
+                if (internal.bomberTelegraphRow in 0..8) {
+                    for (c in 0..8) {
+                        if (internal.bomberGrid[bomberIdx(c, internal.bomberTelegraphRow)] != 1) {
+                            internal.bomberFlames.add(BomberFlame(c, internal.bomberTelegraphRow, 0.48f, fromPlayer = false))
+                        }
+                    }
+                }
+                if (internal.bomberTelegraphCol in 0..8) {
+                    for (r in 0..8) {
+                        if (internal.bomberGrid[bomberIdx(internal.bomberTelegraphCol, r)] != 1) {
+                            internal.bomberFlames.add(BomberFlame(internal.bomberTelegraphCol, r, 0.48f, fromPlayer = false))
+                        }
+                    }
+                }
+                internal.bomberTelegraphRow = -1
+                internal.bomberTelegraphCol = -1
+            }
+        }
+
+        // Variant 3 (Ombra del Labirinto): Checkerboard Neon Warning Cells -> erupt!
+        if (internal.bomberWarnTimer > 0f) {
+            internal.bomberWarnTimer -= dt
+            if (internal.bomberWarnTimer <= 0f) {
+                emitSound(GameSoundEvent.BOSS_ATTACK)
+                for (cellIdx in internal.bomberWarnCells) {
+                    internal.bomberFlames.add(BomberFlame(cellIdx % 9, cellIdx / 9, 0.46f, fromPlayer = false))
+                }
+                internal.bomberWarnCells.clear()
+            }
+        }
+
+        // Boss Attack Cooldown per Variant
+        boss.attackCooldown -= dt
+        if (boss.attackCooldown <= 0f) {
+            val bCol = bomberToCol(boss.x)
+            val bRow = bomberToRow(boss.y)
+            internal.bomberBossAttackIndex += 1
+            boss.attackCooldown = if (boss.phase >= 2) level.bossEnragedAttackInterval else level.bossAttackInterval
+            when (level.bomberVariant) {
+                1 -> {
+                    // Re Pyro-Bomb: drops Red Boss Bombs (range 2 -> 3 in Phase 2!)
+                    val range = if (boss.phase >= 2) 3 else 2
+                    if (internal.bomberBombs.none { it.col == bCol && it.row == bRow }) {
+                        internal.bomberBombs.add(BomberBomb(bCol, bRow, 1.75f, range, fromPlayer = false))
+                        emitSound(GameSoundEvent.BOSS_CHARGE)
+                    }
+                }
+                2 -> {
+                    // Cryo-Mech: alternates Ice Mines & Row/Col Cryo Beams!
+                    if (internal.bomberBossAttackIndex % 2 == 0) {
+                        internal.bomberTelegraphRow = bRow
+                        internal.bomberTelegraphCol = if (boss.phase >= 2) bCol else -1
+                        internal.bomberTelegraphTimer = 0.90f
+                        emitSound(GameSoundEvent.BOSS_CHARGE)
+                    } else if (internal.bomberBombs.none { it.col == bCol && it.row == bRow }) {
+                        internal.bomberBombs.add(BomberBomb(bCol, bRow, 1.70f, 3, fromPlayer = false))
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
+                    }
+                }
+                else -> {
+                    // Ombra del Labirinto: Spectral Bombs + Checkerboard Neon Explosions in Phase 2/3!
+                    if (boss.phase >= 2 && internal.bomberBossAttackIndex % 2 == 0) {
+                        internal.bomberWarnCells.clear()
+                        val parity = internal.bomberBossAttackIndex % 2
+                        for (r in 0..8) {
+                            for (c in 0..8) {
+                                if (internal.bomberGrid[bomberIdx(c, r)] != 1 && ((c + r) % 2 == parity) && ((c * 3 + r) % 3 == 0)) {
+                                    internal.bomberWarnCells.add(bomberIdx(c, r))
+                                }
+                            }
+                        }
+                        internal.bomberWarnTimer = 1.15f
+                        emitSound(GameSoundEvent.BOSS_CHARGE)
+                    } else if (internal.bomberBombs.none { it.col == bCol && it.row == bRow }) {
+                        internal.bomberBombs.add(BomberBomb(bCol, bRow, 1.55f, if (boss.phase == 3) 4 else 3, fromPlayer = false))
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
                     }
                 }
             }

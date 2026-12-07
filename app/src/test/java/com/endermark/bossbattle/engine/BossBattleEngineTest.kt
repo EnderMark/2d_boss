@@ -19,8 +19,8 @@ import org.junit.Test
 class BossBattleEngineTest {
 
     @Test
-    fun levelCatalogContainsAllThirtyTwoLevels() {
-        assertEquals(32, LevelCatalog.levels.size)
+    fun levelCatalogContainsAllThirtyFiveLevels() {
+        assertEquals(35, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -1150,5 +1150,34 @@ class BossBattleEngineTest {
         engine.update(0.016f)
         assertEquals(playerHpBefore - 1, engine.state.player.hp)
         assertEquals(nevanHpBefore + 35, engine.state.boss.hp)
+    }
+
+    @Test
+    fun bombermanLevels33To35Work() {
+        for (level in listOf(LevelCatalog.LEVEL_33, LevelCatalog.LEVEL_34, LevelCatalog.LEVEL_35)) {
+            val engine = BossBattleEngine(level = level)
+            engine.startGame()
+            assertTrue(level.enableBomberman)
+            assertTrue(engine.state.internal.bomberGrid.any { it == 1 }) // Pillars
+            assertTrue(engine.state.internal.bomberGrid.any { it == 2 }) // Destructible crates
+
+            // Place player bomb via firing input
+            engine.setFiring(true)
+            engine.update(0.016f)
+            engine.setFiring(false)
+            assertEquals(1, engine.state.internal.bomberBombs.count { it.fromPlayer })
+
+            // Move boss onto bomb blast cell and detonate -> boss takes damage!
+            val bomb = engine.state.internal.bomberBombs.first { it.fromPlayer }
+            engine.state.boss.x = 50f + (bomb.col + 0.5f) * 100f
+            engine.state.boss.y = 220f + (bomb.row + 0.5f) * 100f
+            engine.state.player.x = 50f + 8.5f * 100f
+            engine.state.player.y = 220f + 8.5f * 100f
+            bomb.fuse = 0.01f
+            val hpBefore = engine.state.boss.hp
+            engine.update(0.02f)
+            assertTrue(engine.state.internal.bomberFlames.isNotEmpty())
+            assertTrue(engine.state.boss.hp < hpBefore)
+        }
     }
 }

@@ -509,6 +509,22 @@ class GameRenderer {
 
         val isMelee = state.level.mode == BattleMode.MELEE_PLATFORMER
         val isFreeFlight = state.level.mode == BattleMode.FREE_FLIGHT_SHOOTER
+        if (state.level.enableBomberman) {
+            drawBombermanScene(canvas, state)
+            drawBossHealthBar(canvas, state.boss, state.worldWidth, state.level.multiPhase)
+            drawPlayerHud(canvas, state.player, baseY = 178f, showWeaponStatus = false)
+            drawFreeFlightControls(canvas, state)
+            if (state.phaseFlashTimer > 0f) {
+                val flashAlpha = ((state.phaseFlashTimer / 0.6f).coerceIn(0f, 1f) * 190).toInt()
+                scratchFillPaint.color = Color.argb(flashAlpha, 255, 245, 200)
+                canvas.drawRect(0f, 0f, state.worldWidth, state.worldHeight, scratchFillPaint)
+            }
+            if (state.status != GameStatus.PLAYING) {
+                drawOverlay(canvas, state)
+            }
+            canvas.restore()
+            return
+        }
         val useCamera = state.level.enableGiantStatue || (state.level.enableGlassCannon && state.cameraY != 0f)
 
         if (useCamera) {
@@ -3154,7 +3170,7 @@ class GameRenderer {
         canvas.drawCircle(knobX, knobY, 44f, controlShieldBorderPaint)
 
         // Fire button
-        drawControlButton(canvas, fireButtonRect(), "FUOCO", style = ControlStyle.ATTACK)
+        drawControlButton(canvas, fireButtonRect(), if (state.level.enableBomberman) "BOMBA" else "FUOCO", style = ControlStyle.ATTACK)
 
         // Special Nova-Burst button + charge bar (Level 24)
         if (state.level.enablePlayerSpecial) {
@@ -3252,6 +3268,7 @@ class GameRenderer {
         val centerY = state.worldHeight / 2f
 
         val readyHint = when {
+            state.level.enableBomberman -> "${state.boss.name} • Pad / Frecce per muoverti + BOMBA (Spazio)"
             state.level.mode == BattleMode.FREE_FLIGHT_SHOOTER -> "${state.boss.name} • Pad 360° per volare/ruotare + FUOCO"
             state.level.hasShield -> "${state.boss.name} • Spada, scudo e doppio salto"
             state.level.mode == BattleMode.MELEE_PLATFORMER -> "${state.boss.name} • Muovi, salta (x2) e colpisci"
@@ -6461,6 +6478,271 @@ class GameRenderer {
         phaseBadgePaint.textAlign = Paint.Align.RIGHT
         canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
         phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawBombermanScene(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val internal = state.internal
+        val theme = state.level.arenaTheme
+
+        // 1. Arena backdrop per Bomberman theme
+        val bgTop: Int
+        val bgBot: Int
+        val floorA: Int
+        val floorB: Int
+        val pillarFill: Int
+        val pillarStroke: Int
+        val crateFill: Int
+        val crateStroke: Int
+        when (theme) {
+            ArenaTheme.BOMBER_ICE -> {
+                bgTop = 0xFF0A1D33.toInt(); bgBot = 0xFF102A43.toInt()
+                floorA = 0xFF173A5E.toInt(); floorB = 0xFF1C4670.toInt()
+                pillarFill = 0xFF4FC3F7.toInt(); pillarStroke = 0xFFE1F5FE.toInt()
+                crateFill = 0xFF81D4FA.toInt(); crateStroke = 0xFF0288D1.toInt()
+            }
+            ArenaTheme.BOMBER_CRYPT -> {
+                bgTop = 0xFF0A0614.toInt(); bgBot = 0xFF180C2E.toInt()
+                floorA = 0xFF1A102B.toInt(); floorB = 0xFF221538.toInt()
+                pillarFill = 0xFF4A148C.toInt(); pillarStroke = 0xFFE040FB.toInt()
+                crateFill = 0xFF2E1E4A.toInt(); crateStroke = 0xFF69F0AE.toInt()
+            }
+            else -> { // BOMBER_FACTORY
+                bgTop = 0xFF1B1918.toInt(); bgBot = 0xFF2C2623.toInt()
+                floorA = 0xFF2F3438.toInt(); floorB = 0xFF394045.toInt()
+                pillarFill = 0xFF546E7A.toInt(); pillarStroke = 0xFFCFD8DC.toInt()
+                crateFill = 0xFF8D5B32.toInt(); crateStroke = 0xFFFFCA28.toInt()
+            }
+        }
+        skyGradientPaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(bgTop, bgBot), null, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+        skyGradientPaint.shader = null
+
+        val gridLeft = 50f
+        val gridTop = 220f
+        val tile = 100f
+
+        // Outer metallic arena border frame
+        scratchFillPaint.color = pillarFill
+        tempRect.set(gridLeft - 14f, gridTop - 14f, gridLeft + 9f * tile + 14f, gridTop + 9f * tile + 14f)
+        canvas.drawRoundRect(tempRect, 14f, 14f, scratchFillPaint)
+        scratchStrokePaint.color = pillarStroke
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawRoundRect(tempRect, 14f, 14f, scratchStrokePaint)
+
+        // 2. 9x9 Checkerboard Floor, Indestructible Pillars & Destructible Crates
+        for (r in 0 until 9) {
+            for (c in 0 until 9) {
+                val x0 = gridLeft + c * tile
+                val y0 = gridTop + r * tile
+                scratchFillPaint.color = if ((c + r) % 2 == 0) floorA else floorB
+                canvas.drawRect(x0, y0, x0 + tile, y0 + tile, scratchFillPaint)
+
+                val cell = internal.bomberGrid[r * 9 + c]
+                if (cell == 1) {
+                    // Indestructible pillar with bevel highlight
+                    scratchFillPaint.color = pillarFill
+                    tempRect.set(x0 + 5f, y0 + 5f, x0 + tile - 5f, y0 + tile - 5f)
+                    canvas.drawRoundRect(tempRect, 12f, 12f, scratchFillPaint)
+                    scratchStrokePaint.color = pillarStroke
+                    scratchStrokePaint.strokeWidth = 3.5f
+                    canvas.drawRoundRect(tempRect, 12f, 12f, scratchStrokePaint)
+                    scratchFillPaint.color = Color.argb(80, 255, 255, 255)
+                    canvas.drawCircle(x0 + 22f, y0 + 22f, 5f, scratchFillPaint)
+                    canvas.drawCircle(x0 + tile - 22f, y0 + tile - 22f, 5f, scratchFillPaint)
+                } else if (cell == 2) {
+                    // Destructible crate with X cross-brace
+                    scratchFillPaint.color = crateFill
+                    tempRect.set(x0 + 8f, y0 + 8f, x0 + tile - 8f, y0 + tile - 8f)
+                    canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
+                    scratchStrokePaint.color = crateStroke
+                    scratchStrokePaint.strokeWidth = 3.5f
+                    canvas.drawRoundRect(tempRect, 10f, 10f, scratchStrokePaint)
+                    canvas.drawLine(x0 + 16f, y0 + 16f, x0 + tile - 16f, y0 + tile - 16f, scratchStrokePaint)
+                    canvas.drawLine(x0 + tile - 16f, y0 + 16f, x0 + 16f, y0 + tile - 16f, scratchStrokePaint)
+                }
+            }
+        }
+
+        // 3. Variant 2 (Cryo-Mech) Row/Col Beam Telegraph & Variant 3 Checkerboard Warning Cells!
+        if (internal.bomberTelegraphTimer > 0f) {
+            val pulse = 0.5f + 0.5f * sin(t * 28f)
+            scratchFillPaint.color = Color.argb((75 + pulse * 100).toInt(), 0, 229, 255)
+            if (internal.bomberTelegraphRow in 0..8) {
+                val ry = gridTop + internal.bomberTelegraphRow * tile
+                canvas.drawRect(gridLeft, ry + 8f, gridLeft + 9f * tile, ry + tile - 8f, scratchFillPaint)
+            }
+            if (internal.bomberTelegraphCol in 0..8) {
+                val cx = gridLeft + internal.bomberTelegraphCol * tile
+                canvas.drawRect(cx + 8f, gridTop, cx + tile - 8f, gridTop + 9f * tile, scratchFillPaint)
+            }
+        }
+        if (internal.bomberWarnTimer > 0f && internal.bomberWarnCells.isNotEmpty()) {
+            val pulse = 0.5f + 0.5f * sin(t * 28f)
+            scratchFillPaint.color = Color.argb((75 + pulse * 105).toInt(), 224, 64, 251)
+            for (idx in internal.bomberWarnCells) {
+                val x0 = gridLeft + (idx % 9) * tile
+                val y0 = gridTop + (idx / 9) * tile
+                tempRect.set(x0 + 6f, y0 + 6f, x0 + tile - 6f, y0 + tile - 6f)
+                canvas.drawRoundRect(tempRect, 12f, 12f, scratchFillPaint)
+            }
+        }
+
+        // 4. Bomberman Pickups (B+, F+, Speed, Heal)
+        for (pk in internal.bomberPickups) {
+            val px = gridLeft + (pk.col + 0.5f) * tile
+            val py = gridTop + (pk.row + 0.5f) * tile + sin(t * 6f + pk.col) * 4f
+            val color = when (pk.kind) {
+                0 -> 0xFF42A5F5.toInt() // Extra Bomb
+                1 -> 0xFFFF9800.toInt() // Flame Range
+                2 -> 0xFF69F0AE.toInt() // Speed
+                else -> 0xFFFF4081.toInt() // Heal
+            }
+            val label = when (pk.kind) {
+                0 -> "B+"
+                1 -> "F+"
+                2 -> "VEL"
+                else -> "+HP"
+            }
+            scratchFillPaint.color = color
+            canvas.drawCircle(px, py, 28f, scratchFillPaint)
+            scratchStrokePaint.color = Color.WHITE
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawCircle(px, py, 28f, scratchStrokePaint)
+            drawCenteredBadge(canvas, label, px, py + 7f, Color.WHITE)
+        }
+
+        // 5. Pulsing Bombs with Lit Sparkling Fuses!
+        for (bomb in internal.bomberBombs) {
+            val bx = gridLeft + (bomb.col + 0.5f) * tile
+            val by = gridTop + (bomb.row + 0.5f) * tile
+            val urgency = (1f - (bomb.fuse / 1.85f).coerceIn(0f, 1f))
+            val pulse = 1f + sin(t * (10f + urgency * 24f)) * (0.06f + urgency * 0.08f)
+            val br = 30f * pulse
+            scratchFillPaint.color = if (bomb.fromPlayer) 0xFF1C2833.toInt() else 0xFFB71C1C.toInt()
+            canvas.drawCircle(bx, by + 4f, br, scratchFillPaint)
+            scratchStrokePaint.color = if (bomb.fromPlayer) 0xFF00E5FF.toInt() else 0xFFFFAB00.toInt()
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawCircle(bx, by + 4f, br, scratchStrokePaint)
+            // Lit fuse spark at top
+            scratchStrokePaint.color = 0xFFD7CCC8.toInt()
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawLine(bx, by - br + 4f, bx + 10f, by - br - 10f, scratchStrokePaint)
+            scratchFillPaint.color = if (((t * 24f).toInt() % 2) == 0) 0xFFFFEA00.toInt() else 0xFFFF3D00.toInt()
+            canvas.drawCircle(bx + 12f, by - br - 12f, 7f + urgency * 5f, scratchFillPaint)
+        }
+
+        // 6. Active Cross-Blast Flames!
+        for (f in internal.bomberFlames) {
+            val x0 = gridLeft + f.col * tile
+            val y0 = gridTop + f.row * tile
+            val alpha = ((f.timer / 0.42f).coerceIn(0f, 1f) * 235).toInt()
+            scratchFillPaint.color = when {
+                f.fromPlayer -> Color.argb(alpha, 255, 171, 0)
+                theme == ArenaTheme.BOMBER_ICE -> Color.argb(alpha, 0, 229, 255)
+                theme == ArenaTheme.BOMBER_CRYPT -> Color.argb(alpha, 224, 64, 251)
+                else -> Color.argb(alpha, 255, 61, 0)
+            }
+            tempRect.set(x0 + 6f, y0 + 6f, x0 + tile - 6f, y0 + tile - 6f)
+            canvas.drawRoundRect(tempRect, 16f, 16f, scratchFillPaint)
+            scratchFillPaint.color = Color.argb(alpha, 255, 255, 220)
+            tempRect.set(x0 + 22f, y0 + 22f, x0 + tile - 22f, y0 + tile - 22f)
+            canvas.drawRoundRect(tempRect, 12f, 12f, scratchFillPaint)
+        }
+
+        // 7. Top-Down Bomberman Hero (white-blue helmet + antenna pom-pom + directional visor!)
+        val player = state.player
+        val blinkHide = player.isInvulnerable && ((t * 20f).toInt() % 2 == 0)
+        if (!blinkHide) {
+            val px = player.x
+            val py = player.y
+            scratchFillPaint.color = Color.argb(90, 0, 0, 0)
+            canvas.drawCircle(px, py + 8f, 30f, scratchFillPaint)
+            // Body & white Bomberman helmet
+            scratchFillPaint.color = 0xFF1E88E5.toInt()
+            canvas.drawCircle(px, py + 4f, 29f, scratchFillPaint)
+            scratchFillPaint.color = Color.WHITE
+            canvas.drawCircle(px, py - 2f, 25f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFF00E5FF.toInt()
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawCircle(px, py - 2f, 25f, scratchStrokePaint)
+            // Visor facing movement angle
+            val fx = cos(player.angle) * 11f
+            val fy = sin(player.angle) * 11f
+            scratchFillPaint.color = 0xFFFFE0B2.toInt()
+            canvas.drawCircle(px + fx, py - 2f + fy, 11f, scratchFillPaint)
+            // Classic pink Bomberman pom-pom on top of helmet!
+            scratchFillPaint.color = 0xFFFF4081.toInt()
+            canvas.drawCircle(px - fx * 0.6f, py - 14f - fy * 0.4f, 8f, scratchFillPaint)
+        }
+
+        // 8. Top-Down Boss (3 distinct visual designs!)
+        val boss = state.boss
+        if (boss.hp > 0) {
+            val bx = boss.x
+            val by = boss.y
+            val isHit = boss.hitFlashTimer > 0f
+            val pulse = 1f + sin(t * 7f) * 0.05f
+            when (state.level.bomberVariant) {
+                1 -> {
+                    // RE PYRO-BOMB: giant crowned bomb-king!
+                    scratchFillPaint.color = if (isHit) Color.WHITE else 0xFFD84315.toInt()
+                    canvas.drawCircle(bx, by, 38f * pulse, scratchFillPaint)
+                    scratchStrokePaint.color = 0xFFFFD54F.toInt()
+                    scratchStrokePaint.strokeWidth = 4.5f
+                    canvas.drawCircle(bx, by, 38f * pulse, scratchStrokePaint)
+                    // Golden crown
+                    scratchFillPaint.color = 0xFFFFD54F.toInt()
+                    tempPath.reset()
+                    tempPath.moveTo(bx - 20f, by - 26f)
+                    tempPath.lineTo(bx - 16f, by - 46f)
+                    tempPath.lineTo(bx - 5f, by - 32f)
+                    tempPath.lineTo(bx, by - 48f)
+                    tempPath.lineTo(bx + 5f, by - 32f)
+                    tempPath.lineTo(bx + 16f, by - 46f)
+                    tempPath.lineTo(bx + 20f, by - 26f)
+                    tempPath.close()
+                    canvas.drawPath(tempPath, scratchFillPaint)
+                    // Fierce yellow eyes
+                    scratchFillPaint.color = 0xFFFFEA00.toInt()
+                    canvas.drawCircle(bx - 12f, by - 4f, 6f, scratchFillPaint)
+                    canvas.drawCircle(bx + 12f, by - 4f, 6f, scratchFillPaint)
+                }
+                2 -> {
+                    // CRYO-MECH: armored hexagonal ice robot!
+                    scratchFillPaint.color = if (isHit) Color.WHITE else 0xFF0288D1.toInt()
+                    tempRect.set(bx - 36f, by - 36f, bx + 36f, by + 36f)
+                    canvas.drawRoundRect(tempRect, 14f, 14f, scratchFillPaint)
+                    scratchStrokePaint.color = 0xFF80DEEA.toInt()
+                    scratchStrokePaint.strokeWidth = 4.5f
+                    canvas.drawRoundRect(tempRect, 14f, 14f, scratchStrokePaint)
+                    scratchFillPaint.color = 0xFF00E5FF.toInt()
+                    canvas.drawCircle(bx, by, 16f * pulse, scratchFillPaint)
+                    scratchFillPaint.color = Color.WHITE
+                    canvas.drawCircle(bx, by, 7f, scratchFillPaint)
+                }
+                else -> {
+                    // OMBRA DEL LABIRINTO: neon phantom phasing through crates!
+                    scratchFillPaint.color = Color.argb(95, 224, 64, 251)
+                    canvas.drawCircle(bx, by, 44f * pulse, scratchFillPaint)
+                    scratchFillPaint.color = if (isHit) Color.WHITE else 0xFF311B92.toInt()
+                    canvas.drawCircle(bx, by, 34f, scratchFillPaint)
+                    scratchStrokePaint.color = 0xFF69F0AE.toInt()
+                    scratchStrokePaint.strokeWidth = 4f
+                    canvas.drawCircle(bx, by, 34f, scratchStrokePaint)
+                    scratchFillPaint.color = 0xFF69F0AE.toInt()
+                    canvas.drawCircle(bx - 11f, by - 4f, 6f, scratchFillPaint)
+                    canvas.drawCircle(bx + 11f, by - 4f, 6f, scratchFillPaint)
+                }
+            }
+        }
+
+        // 9. Particles & Compact Bomberman Power-Up HUD strip below grid!
+        drawParticles(canvas, state)
+        val statsText = "BOMBE: ${internal.bomberMaxBombs}  •  FIAMMA: ${internal.bomberFlameRange}  •  VEL: +${internal.bomberSpeedLevel}"
+        drawCenteredBadge(canvas, statsText, w * 0.5f, gridTop + 9f * tile + 48f, 0xFFFFD54F.toInt())
     }
 
     companion object {

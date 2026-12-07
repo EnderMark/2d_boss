@@ -410,7 +410,46 @@ class EngineInternalState(
     var nevanKissVy: Float = 0f,
     var nevanKissHit: Boolean = false,
     var nevanSpinTimer: Float = 0f,
-    var nevanTeleportFlash: Float = 0f
+    var nevanTeleportFlash: Float = 0f,
+    val bomberGrid: IntArray = IntArray(81),
+    val bomberBombs: MutableList<BomberBomb> = mutableListOf(),
+    val bomberFlames: MutableList<BomberFlame> = mutableListOf(),
+    val bomberPickups: MutableList<BomberPickup> = mutableListOf(),
+    val bomberWarnCells: MutableList<Int> = mutableListOf(),
+    var bomberMaxBombs: Int = 2,
+    var bomberFlameRange: Int = 2,
+    var bomberSpeedLevel: Int = 0,
+    var bomberPlaceCooldown: Float = 0f,
+    var bomberBossDirX: Int = 0,
+    var bomberBossDirY: Int = 1,
+    var bomberBossMoveTimer: Float = 0f,
+    var bomberBossAttackIndex: Int = 0,
+    var bomberTelegraphRow: Int = -1,
+    var bomberTelegraphCol: Int = -1,
+    var bomberTelegraphTimer: Float = 0f,
+    var bomberWarnTimer: Float = 0f,
+    var bomberBossInvulnTimer: Float = 0f
+)
+
+class BomberBomb(
+    var col: Int,
+    var row: Int,
+    var fuse: Float,
+    val range: Int,
+    val fromPlayer: Boolean
+)
+
+class BomberFlame(
+    val col: Int,
+    val row: Int,
+    var timer: Float = 0.42f,
+    val fromPlayer: Boolean
+)
+
+class BomberPickup(
+    val col: Int,
+    val row: Int,
+    val kind: Int // 0=EXTRA_BOMB, 1=FLAME_UP, 2=SPEED, 3=HEAL
 )
 
 class CrystalBarrier(

@@ -161,6 +161,15 @@ object BossSoundtracks {
                     }
                 }
             }
+            33 -> { // Re Pyro-Bomb (classic upbeat Bomberman chiptune arcade!)
+                rootMidi = 64; scaleIdx = 0; stepMs = 134; leadWave = WaveKind.SQUARE; bassWave = WaveKind.TRIANGLE
+            }
+            34 -> { // Cryo-Mech (crystalline ice-maze synth arpeggio!)
+                rootMidi = 67; scaleIdx = 2; stepMs = 138; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SAW
+            }
+            35 -> { // Ombra del Labirinto (fast spooky neon crypt arcade!)
+                rootMidi = 62; scaleIdx = 5; stepMs = 122; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
+            }
             3, 14 -> { // Hanoi / Spa (pentatonic Eastern)
                 rootMidi = 64 - (id % 3); scaleIdx = 3; stepMs = 165; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE
             }

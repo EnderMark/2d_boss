@@ -25,7 +25,10 @@ enum class ArenaTheme {
     ANCIENT_TEMPLE,
     VOLCANIC_FORGE,
     SIGRID_STAGE,
-    OPERA_CHAMBER
+    OPERA_CHAMBER,
+    BOMBER_FACTORY,
+    BOMBER_ICE,
+    BOMBER_CRYPT
 }
 
 class BossLevel(
@@ -60,6 +63,8 @@ class BossLevel(
     val enableForgeMaster: Boolean = false,
     val enableSigrid: Boolean = false,
     val enableNevan: Boolean = false,
+    val enableBomberman: Boolean = false,
+    val bomberVariant: Int = 0,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -684,6 +689,66 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_33 = BossLevel(
+        id = 33,
+        title = "LIVELLO 33 • FABBRICA DI BOMBE",
+        bossName = "RE PYRO-BOMB",
+        subtitle = "Bomberman Top-Down • Distruggi le casse per power-up, piazza bombe a catena e intrappola il Re delle Bombe!",
+        mode = BattleMode.FREE_FLIGHT_SHOOTER,
+        arenaTheme = ArenaTheme.BOMBER_FACTORY,
+        hasShield = false,
+        bossMaxHp = 220,
+        multiPhase = true,
+        enableBomberman = true,
+        bomberVariant = 1,
+        bossBaseSpeed = 165f,
+        bossAttackInterval = 2.10f,
+        bossEnragedAttackInterval = 1.50f,
+        bossProjectileSpeed = 400f,
+        bossEnragedProjectileSpeed = 480f,
+        isUnlocked = true
+    )
+
+    val LEVEL_34 = BossLevel(
+        id = 34,
+        title = "LIVELLO 34 • LABIRINTO GLACIALE",
+        bossName = "CRYO-MECH",
+        subtitle = "Bomberman Top-Down • Pattina nei corridoi, spara raggi glaciali lungo righe/colonne e rigenera blocchi di ghiaccio!",
+        mode = BattleMode.FREE_FLIGHT_SHOOTER,
+        arenaTheme = ArenaTheme.BOMBER_ICE,
+        hasShield = false,
+        bossMaxHp = 260,
+        multiPhase = true,
+        enableBomberman = true,
+        bomberVariant = 2,
+        bossBaseSpeed = 195f,
+        bossAttackInterval = 2.00f,
+        bossEnragedAttackInterval = 1.45f,
+        bossProjectileSpeed = 440f,
+        bossEnragedProjectileSpeed = 520f,
+        isUnlocked = true
+    )
+
+    val LEVEL_35 = BossLevel(
+        id = 35,
+        title = "LIVELLO 35 • CRIPTA AL NEON",
+        bossName = "OMBRA DEL LABIRINTO",
+        subtitle = "Bomberman Top-Down • Attraversa le casse, si teletrasporta e scatena esplosioni a scacchiera nella cripta!",
+        mode = BattleMode.FREE_FLIGHT_SHOOTER,
+        arenaTheme = ArenaTheme.BOMBER_CRYPT,
+        hasShield = false,
+        bossMaxHp = 300,
+        multiPhase = true,
+        enableBomberman = true,
+        bomberVariant = 3,
+        bossBaseSpeed = 205f,
+        bossAttackInterval = 1.85f,
+        bossEnragedAttackInterval = 1.30f,
+        bossProjectileSpeed = 460f,
+        bossEnragedProjectileSpeed = 540f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -716,7 +781,10 @@ object LevelCatalog {
         LEVEL_29,
         LEVEL_30,
         LEVEL_31,
-        LEVEL_32
+        LEVEL_32,
+        LEVEL_33,
+        LEVEL_34,
+        LEVEL_35
     )
 
     fun findById(id: Int): BossLevel {
