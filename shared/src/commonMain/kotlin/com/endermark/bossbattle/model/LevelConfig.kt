@@ -33,7 +33,8 @@ enum class ArenaTheme {
     MRDO_GARDEN,
     AMIDAR_CIRCUIT,
     SIGRID_MUSE_CONCERT,
-    AURORA_CATHEDRAL
+    AURORA_CATHEDRAL,
+    NIGHTMARE_SANCTUM
 }
 
 class BossLevel(
@@ -75,6 +76,7 @@ class BossLevel(
     val enableAmidar: Boolean = false,
     val enableSigridMuse: Boolean = false,
     val enableAuroraValkyrie: Boolean = false,
+    val enableNightmareKing: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -858,6 +860,27 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_41 = BossLevel(
+        id = 41,
+        title = "LIVELLO 41 • CUORE DELL'INCUBO",
+        bossName = "GRIMM",
+        subtitle = "Stile Hollow Knight (NKG) • Hitstop, Screen Shake, 5 mosse coreografate, Organo Gotico 6/8 e Cavaliere illustrato!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.NIGHTMARE_SANCTUM,
+        hasShield = true,
+        bossMaxHp = 420,
+        multiPhase = true,
+        enablePlatforms = false,
+        enableLasers = true,
+        enableNightmareKing = true,
+        bossBaseSpeed = 300f,
+        bossAttackInterval = 1.15f,
+        bossEnragedAttackInterval = 0.85f,
+        bossProjectileSpeed = 540f,
+        bossEnragedProjectileSpeed = 660f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -898,7 +921,8 @@ object LevelCatalog {
         LEVEL_37,
         LEVEL_38,
         LEVEL_39,
-        LEVEL_40
+        LEVEL_40,
+        LEVEL_41
     )
 
     fun findById(id: Int): BossLevel {

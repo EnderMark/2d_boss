@@ -320,7 +320,7 @@ class BossBattleEngine(
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
-        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie)) 4.8f else 0f
+        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing)) 4.8f else 0f
         state.cameraX = 0f
         state.cameraY = 0f
         pendingSoundEvents.clear()
@@ -488,6 +488,9 @@ class BossBattleEngine(
             if (level.enableAuroraValkyrie) {
                 enterAuroraPhase1()
             }
+            if (level.enableNightmareKing) {
+                enterNightmareKing()
+            }
             if (level.enableNevan) {
                 enterNevanPhase1()
             }
@@ -618,6 +621,16 @@ class BossBattleEngine(
         if (state.introDialogTimer > 0f) {
             state.introDialogTimer = max(0f, state.introDialogTimer - dt)
             return
+        }
+
+        if (level.enableNightmareKing) {
+            if (state.internal.screenShakeTimer > 0f) {
+                state.internal.screenShakeTimer = max(0f, state.internal.screenShakeTimer - dt)
+            }
+            if (state.internal.hitstopTimer > 0f) {
+                state.internal.hitstopTimer = max(0f, state.internal.hitstopTimer - dt)
+                return
+            }
         }
 
         if (level.enableBomberman) {
@@ -1929,6 +1942,10 @@ class BossBattleEngine(
             updateAuroraValkyrieBoss(dt)
             return
         }
+        if (level.enableNightmareKing) {
+            updateNightmareKingBoss(dt)
+            return
+        }
         if (level.enableNevan) {
             updateNevanBoss(dt)
             return
@@ -2286,8 +2303,8 @@ class BossBattleEngine(
                 }
             }
 
-            // Boss body contact vs Player (skip if boss is stunned, Selene, Efesto, Sigrid, Nevan, or Seraphina!)
-            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableAuroraValkyrie && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
+            // Boss body contact vs Player (skip if boss is stunned, Selene, Efesto, Sigrid, Nevan, Seraphina, or Nightmare King!)
+            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableAuroraValkyrie && !level.enableNightmareKing && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
                     player.x, player.y, player.radius * 0.9f,
                     boss.x, boss.y, boss.radius * 0.85f
                 )
@@ -4532,6 +4549,48 @@ class BossBattleEngine(
                     sigridShout("I CRISTALLI RISORGONO!", 1.5f)
                     spawnAuroraCrystals()
                     startSigridLeapTo(state.worldWidth * 0.50f, 650f)
+                }
+            }
+        } else if (level.enableNightmareKing) {
+            // Hollow Knight Impact Weight: crisp Hitstop freeze-frame + directional Screen Shake!
+            val internal = state.internal
+            boss.hitFlashTimer = 0.16f
+            internal.hitstopTimer = 0.052f
+            internal.screenShakeTimer = 0.14f
+            internal.screenShakeIntensity = 11f
+            spawnHitParticles(hitX, hitY, color = 0xFFFF1744.toInt(), count = 18)
+            spawnHitParticles(hitX, hitY, color = 0xFFFFFFFF.toInt(), count = 8)
+
+            // Phase transitions at 66% and 33% HP (music intensifies!)
+            if (boss.phase == 1 && boss.hpRatio <= 0.66f) {
+                boss.phase = 2
+                state.phaseFlashTimer = 0.55f
+                internal.screenShakeTimer = 0.28f
+                internal.screenShakeIntensity = 16f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+            } else if (boss.phase == 2 && boss.hpRatio <= 0.33f) {
+                boss.phase = 3
+                state.phaseFlashTimer = 0.65f
+                internal.screenShakeTimer = 0.34f
+                internal.screenShakeIntensity = 20f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+            }
+
+            // Stagger every 10 hits (unless already staggered or in Pufferfish)!
+            if (!boss.isStunned && internal.nkgState != 11) {
+                internal.nkgHitsToStagger += 1
+                if (internal.nkgHitsToStagger >= 10) {
+                    internal.nkgHitsToStagger = 0
+                    boss.stunTimer = 2.65f
+                    internal.nkgState = 12
+                    internal.nkgStateTimer = 2.65f
+                    internal.nkgCloakOpen = 0f
+                    state.lasers.clear()
+                    boss.y = state.groundY - boss.radius
+                    internal.screenShakeTimer = 0.24f
+                    internal.screenShakeIntensity = 15f
+                    emitSound(GameSoundEvent.ARMOR_BREAK)
+                    spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 28)
                 }
             }
         } else if (level.enableNevan) {
@@ -9461,9 +9520,407 @@ class BossBattleEngine(
         }
     }
 
+    // ==================== LEVEL 41: RE SCARLATTO (HOLLOW KNIGHT / NKG STYLE) ====================
+
+    private fun enterNightmareKing() {
+        val boss = state.boss
+        val internal = state.internal
+        val w = state.worldWidth
+        boss.phase = 1
+        boss.stunTimer = 0f
+        boss.vanishTimer = 0f
+        boss.x = w * 0.74f
+        boss.y = state.groundY - boss.radius
+        boss.facingDir = -1
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.platforms.clear()
+
+        internal.hitstopTimer = 0f
+        internal.screenShakeTimer = 0f
+        internal.screenShakeIntensity = 0f
+        internal.nkgState = 1 // Brief initial bow -> first attack!
+        internal.nkgStateTimer = 0.75f
+        internal.nkgSubStep = 0
+        internal.nkgAttackCount = 0
+        internal.nkgHitsToStagger = 0
+        internal.nkgPufferThreshold = 3 // Triggers Pufferfish at 75%, 50%, 25% HP!
+        internal.nkgCloakOpen = 0f
+        internal.nkgSlashArcTimer = 0f
+        internal.nkgAfterimages.clear()
+    }
+
+    private fun nkgPushAfterimage(x: Float, y: Float) {
+        val list = state.internal.nkgAfterimages
+        list.add(x)
+        list.add(y)
+        list.add(0.85f)
+        while (list.size > 18) { // max 6 afterimages (3 floats each)
+            list.removeAt(0)
+            list.removeAt(0)
+            list.removeAt(0)
+        }
+    }
+
+    private fun updateNightmareKingBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val internal = state.internal
+        val w = state.worldWidth
+        val floorY = state.groundY - boss.radius
+        val speedMult = when (boss.phase) {
+            1 -> 1.0f
+            2 -> 1.12f
+            else -> 1.24f
+        }
+
+        // Fade afterimage ghosts
+        var i = 0
+        while (i + 2 < internal.nkgAfterimages.size) {
+            internal.nkgAfterimages[i + 2] = internal.nkgAfterimages[i + 2] - dt * 3.2f
+            if (internal.nkgAfterimages[i + 2] <= 0f) {
+                internal.nkgAfterimages.removeAt(i)
+                internal.nkgAfterimages.removeAt(i)
+                internal.nkgAfterimages.removeAt(i)
+            } else {
+                i += 3
+            }
+        }
+        if (internal.nkgSlashArcTimer > 0f) {
+            internal.nkgSlashArcTimer = max(0f, internal.nkgSlashArcTimer - dt)
+        }
+
+        // Check Pufferfish HP thresholds (75%, 50%, 25%) when ready for next move!
+        fun checkStartPufferfish(): Boolean {
+            val trigger = (internal.nkgPufferThreshold == 3 && boss.hpRatio <= 0.75f) ||
+                (internal.nkgPufferThreshold == 2 && boss.hpRatio <= 0.50f) ||
+                (internal.nkgPufferThreshold == 1 && boss.hpRatio <= 0.25f)
+            if (trigger) {
+                internal.nkgPufferThreshold -= 1
+                internal.nkgState = 11 // PUFFERFISH
+                internal.nkgStateTimer = 3.2f
+                internal.nkgSubStep = 0
+                internal.nkgCloakOpen = 1f
+                boss.vanishTimer = 0f
+                boss.x = w * 0.50f
+                boss.y = 780f
+                internal.screenShakeTimer = 0.30f
+                internal.screenShakeIntensity = 14f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+                spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 32)
+                return true
+            }
+            return false
+        }
+
+        fun teleportOut(delay: Float = 0.32f) {
+            spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 20)
+            emitSound(GameSoundEvent.BOSS_VANISH)
+            boss.vanishTimer = delay
+            internal.nkgState = 0
+            internal.nkgStateTimer = delay
+            internal.nkgCloakOpen = 0f
+        }
+
+        fun checkBodyHit(damageRadiusScale: Float = 0.88f): Boolean {
+            if (!player.isInvulnerable && circlesCollide(player.x, player.y, player.radius * 0.85f, boss.x, boss.y, boss.radius * damageRadiusScale)) {
+                applyDamageToPlayer(1)
+                if (state.status == GameStatus.PLAYING) {
+                    player.invulnerableTimer = 1.25f
+                    internal.hitstopTimer = 0.06f
+                    internal.screenShakeTimer = 0.22f
+                    internal.screenShakeIntensity = 16f
+                }
+                return true
+            }
+            return false
+        }
+
+        internal.nkgStateTimer -= dt
+
+        when (internal.nkgState) {
+            0 -> {
+                // TELEPORT_OUT: vanished in crimson flames, preparing next telegraphed move!
+                boss.vanishTimer = max(0f, internal.nkgStateTimer)
+                if (internal.nkgStateTimer <= 0f) {
+                    boss.vanishTimer = 0f
+                    if (checkStartPufferfish()) return
+                    val move = internal.nkgAttackCount++ % 4
+                    when (move) {
+                        0 -> {
+                            // MOVE 1: UPPERCUT SLASH + 5 FIREBALLS
+                            val side = if (player.x > w * 0.5f) -1f else 1f
+                            boss.x = (player.x + side * 260f).coerceIn(130f, w - 130f)
+                            boss.y = floorY
+                            boss.facingDir = if (player.x >= boss.x) 1 else -1
+                            internal.nkgState = 2 // UPPERCUT_PREP
+                            internal.nkgStateTimer = 0.42f / speedMult
+                            internal.nkgCloakOpen = 0.5f
+                            emitSound(GameSoundEvent.BOSS_VANISH)
+                            spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 18)
+                        }
+                        1 -> {
+                            // MOVE 2: DIVE DASH (45° aerial plunge + fiery ground slide!)
+                            val side = if (player.x > w * 0.5f) -1f else 1f
+                            boss.x = (player.x + side * 290f).coerceIn(140f, w - 140f)
+                            boss.y = 700f
+                            boss.facingDir = if (player.x >= boss.x) 1 else -1
+                            internal.nkgTargetX = player.x.coerceIn(140f, w - 140f)
+                            internal.nkgState = 5 // DIVE_PREP
+                            internal.nkgStateTimer = 0.44f / speedMult
+                            internal.nkgCloakOpen = 0.7f
+                            emitSound(GameSoundEvent.BOSS_VANISH)
+                            spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 18)
+                        }
+                        2 -> {
+                            // MOVE 3: FIRE BATS (4 crimson bats at alternating heights!)
+                            boss.x = if (player.x > w * 0.5f) 150f else w - 150f
+                            boss.y = floorY
+                            boss.facingDir = if (player.x >= boss.x) 1 else -1
+                            internal.nkgState = 8 // BATS_PREP
+                            internal.nkgStateTimer = 0.38f / speedMult
+                            internal.nkgSubStep = 0
+                            internal.nkgCloakOpen = 1f
+                            emitSound(GameSoundEvent.BOSS_VANISH)
+                            spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 18)
+                        }
+                        else -> {
+                            // MOVE 4: FLAME PILLARS (4 sequential crimson pillars erupting under player!)
+                            boss.x = w * 0.50f + (if (player.x > w * 0.5f) -140f else 140f)
+                            boss.y = 780f
+                            boss.facingDir = if (player.x >= boss.x) 1 else -1
+                            internal.nkgState = 10 // PILLARS_CAST
+                            internal.nkgStateTimer = 0.35f
+                            internal.nkgSubStep = 0
+                            internal.nkgCloakOpen = 1f
+                            emitSound(GameSoundEvent.BOSS_VANISH)
+                            spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 20)
+                        }
+                    }
+                }
+            }
+            1 -> {
+                // INITIAL BOW before first teleport!
+                boss.y = floorY
+                boss.facingDir = if (player.x >= boss.x) 1 else -1
+                if (internal.nkgStateTimer <= 0f) {
+                    teleportOut(0.28f)
+                }
+            }
+            2 -> {
+                // UPPERCUT_PREP (clear crouch telegraph!)
+                boss.y = floorY
+                boss.facingDir = if (player.x >= boss.x) 1 else -1
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 3 // UPPERCUT_DASH
+                    internal.nkgStateTimer = 0.24f
+                    internal.nkgSlashArcTimer = 0.28f
+                    boss.velocityX = boss.facingDir * 860f * speedMult
+                    emitSound(GameSoundEvent.ATTACK)
+                }
+            }
+            3 -> {
+                // UPPERCUT_DASH (horizontal crimson slash!)
+                nkgPushAfterimage(boss.x, boss.y)
+                boss.x = (boss.x + boss.velocityX * dt).coerceIn(110f, w - 110f)
+                boss.y = floorY
+                if (checkBodyHit(0.95f)) return
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 4 // UPPERCUT_RISE
+                    internal.nkgStateTimer = 0.28f
+                    internal.nkgSlashArcTimer = 0.25f
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                }
+            }
+            4 -> {
+                // UPPERCUT_RISE (vertical uppercut -> explodes into 5 raining fireballs!)
+                nkgPushAfterimage(boss.x, boss.y)
+                boss.y = max(560f, boss.y - 1250f * dt)
+                if (checkBodyHit(0.85f)) return
+                if (internal.nkgStateTimer <= 0f) {
+                    // Explode into 5 parabolic fireballs!
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    internal.screenShakeTimer = 0.16f
+                    internal.screenShakeIntensity = 10f
+                    for (k in -2..2) {
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x,
+                                y = boss.y,
+                                vx = k * 195f,
+                                vy = 260f + abs(k) * 55f,
+                                radius = 16f,
+                                fromPlayer = false,
+                                damage = 1
+                            )
+                        )
+                    }
+                    teleportOut(0.45f / speedMult)
+                }
+            }
+            5 -> {
+                // DIVE_PREP (aerial hover pointing crimson claws toward player!)
+                boss.facingDir = if (internal.nkgTargetX >= boss.x) 1 else -1
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 6 // DIVE_DESCEND
+                    internal.nkgStateTimer = 0.28f
+                    emitSound(GameSoundEvent.BOSS_CHARGE)
+                }
+            }
+            6 -> {
+                // DIVE_DESCEND (45° plunge to floor!)
+                nkgPushAfterimage(boss.x, boss.y)
+                val dx = internal.nkgTargetX - boss.x
+                val dy = floorY - boss.y
+                val dist = hypot(dx, dy).coerceAtLeast(1f)
+                val plungeSpeed = 1350f * speedMult
+                boss.x = (boss.x + (dx / dist) * plungeSpeed * dt).coerceIn(110f, w - 110f)
+                boss.y = min(floorY, boss.y + (dy / dist) * plungeSpeed * dt)
+                if (checkBodyHit(0.9f)) return
+                if (boss.y >= floorY - 2f || internal.nkgStateTimer <= 0f) {
+                    boss.y = floorY
+                    internal.nkgState = 7 // DIVE_SLIDE
+                    internal.nkgStateTimer = 0.34f
+                    internal.nkgSlashArcTimer = 0.28f
+                    boss.velocityX = boss.facingDir * 780f * speedMult
+                    internal.screenShakeTimer = 0.14f
+                    internal.screenShakeIntensity = 10f
+                    emitSound(GameSoundEvent.ATTACK)
+                }
+            }
+            7 -> {
+                // DIVE_SLIDE (fiery floor dash leaving rising embers!)
+                nkgPushAfterimage(boss.x, boss.y)
+                boss.x = (boss.x + boss.velocityX * dt).coerceIn(110f, w - 110f)
+                boss.y = floorY
+                if (((state.elapsedTime * 22f).toInt() % 3) == 0 && state.projectiles.size < 14) {
+                    state.projectiles.add(
+                        Projectile(
+                            x = boss.x,
+                            y = floorY + 20f,
+                            vx = 0f,
+                            vy = -120f,
+                            radius = 12f,
+                            fromPlayer = false,
+                            damage = 1
+                        )
+                    )
+                }
+                if (checkBodyHit(0.9f)) return
+                if (internal.nkgStateTimer <= 0f) {
+                    teleportOut(0.45f / speedMult)
+                }
+            }
+            8 -> {
+                // BATS_PREP -> open scarlet cloak!
+                boss.y = floorY
+                boss.facingDir = if (player.x >= boss.x) 1 else -1
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 9 // BATS_CAST
+                    internal.nkgStateTimer = 0.05f
+                    internal.nkgSubStep = 0
+                }
+            }
+            9 -> {
+                // BATS_CAST: fires 4 crimson fire bats at alternating low/high altitudes (punish window!)
+                boss.y = floorY
+                if (internal.nkgStateTimer <= 0f) {
+                    if (internal.nkgSubStep < 4) {
+                        val isLow = (internal.nkgSubStep % 2 == 0)
+                        val batY = if (isLow) state.groundY - 46f else state.groundY - 155f
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + boss.facingDir * 36f,
+                                y = batY,
+                                vx = boss.facingDir * (540f * speedMult),
+                                vy = 0f,
+                                radius = 17f,
+                                fromPlayer = false,
+                                damage = 1
+                            )
+                        )
+                        internal.nkgSubStep += 1
+                        internal.nkgStateTimer = 0.28f / speedMult
+                    } else {
+                        teleportOut(0.42f / speedMult)
+                    }
+                }
+            }
+            10 -> {
+                // PILLARS_CAST: hovers exposed while summoning 4 sequential flame pillars under player!
+                boss.x += sin(state.elapsedTime * 2.5f) * 45f * dt
+                boss.y = 775f + sin(state.elapsedTime * 3.8f) * 16f
+                boss.facingDir = if (player.x >= boss.x) 1 else -1
+                if (internal.nkgStateTimer <= 0f) {
+                    if (internal.nkgSubStep < 4) {
+                        val px = player.x.coerceIn(110f, w - 110f)
+                        emitSound(GameSoundEvent.LASER_FIRE)
+                        state.lasers.add(
+                            LaserBeam(
+                                isHorizontal = false,
+                                position = px,
+                                thickness = 58f,
+                                telegraphTimer = 0.68f / speedMult,
+                                activeTimer = 0.45f
+                            )
+                        )
+                        internal.nkgSubStep += 1
+                        internal.nkgStateTimer = 0.58f / speedMult
+                    } else {
+                        teleportOut(0.55f / speedMult)
+                    }
+                }
+            }
+            11 -> {
+                // PUFFERFISH (75%, 50%, 25% HP): swells at center firing rhythmic fireball rings to jump over!
+                boss.x = w * 0.50f
+                boss.y = 780f
+                if (internal.nkgStateTimer <= 0f) {
+                    teleportOut(0.50f)
+                } else {
+                    val pulseInterval = 0.56f / speedMult
+                    val expectedShots = ((3.2f - internal.nkgStateTimer) / pulseInterval).toInt()
+                    if (expectedShots > internal.nkgSubStep) {
+                        internal.nkgSubStep = expectedShots
+                        emitSound(GameSoundEvent.BOSS_ATTACK)
+                        internal.screenShakeTimer = 0.10f
+                        internal.screenShakeIntensity = 7f
+                        val highRow = (expectedShots % 2 == 1)
+                        val yLow = state.groundY - 46f
+                        val yMid = state.groundY - 148f
+                        for (dir in floatArrayOf(-1f, 1f)) {
+                            state.projectiles.add(
+                                Projectile(
+                                    x = boss.x + dir * 48f,
+                                    y = if (highRow) yMid else yLow,
+                                    vx = dir * 430f,
+                                    vy = 0f,
+                                    radius = 17f,
+                                    fromPlayer = false,
+                                    damage = 1
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+            12 -> {
+                // STAGGERED (every 10 hits — kneels vulnerable for 2.65s!)
+                boss.y = floorY
+                boss.stunTimer = max(0f, internal.nkgStateTimer)
+                if (internal.nkgStateTimer <= 0f) {
+                    boss.stunTimer = 0f
+                    teleportOut(0.32f)
+                }
+            }
+        }
+    }
+
     private fun populateInitialPlatforms() {
         state.platforms.clear()
-        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNevan) {
+        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableNevan) {
             // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase/enterSigridPhase/enterSigridMusePhase/enterAuroraPhase/enterNevanPhase!
             return
         }

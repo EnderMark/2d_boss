@@ -267,7 +267,7 @@ class GameSurfaceView(
                 try {
                     synchronized(stateLock) {
                         engine.update(dt)
-                        if (level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie) {
+                        if (level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing) {
                             soundManager.setPhase(engine.state.boss.phase)
                         }
                         soundEvents = engine.drainSoundEvents()

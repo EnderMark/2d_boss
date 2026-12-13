@@ -536,6 +536,12 @@ class GameRenderer {
             canvas.save()
             canvas.translate(-state.cameraX, -state.cameraY)
         }
+        val useShake = state.level.enableNightmareKing && state.internal.screenShakeTimer > 0f
+        if (useShake) {
+            val mag = state.internal.screenShakeIntensity * (state.internal.screenShakeTimer / 0.18f).coerceIn(0f, 1.4f)
+            canvas.save()
+            canvas.translate(sin(state.elapsedTime * 79f) * mag, cos(state.elapsedTime * 67f) * mag)
+        }
 
         when (state.level.arenaTheme) {
             ArenaTheme.HANOI -> drawHanoiBackground(canvas, state)
@@ -549,6 +555,7 @@ class GameRenderer {
             ArenaTheme.SIGRID_STAGE -> drawSigridBackground(canvas, state)
             ArenaTheme.SIGRID_MUSE_CONCERT -> drawSigridMuseConcertBackground(canvas, state)
             ArenaTheme.AURORA_CATHEDRAL -> drawAuroraCathedralBackground(canvas, state)
+            ArenaTheme.NIGHTMARE_SANCTUM -> drawNightmareSanctumBackground(canvas, state)
             ArenaTheme.OPERA_CHAMBER -> drawOperaChamberBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
@@ -556,7 +563,7 @@ class GameRenderer {
             ArenaTheme.GOOGLE_ZURICH -> drawGoogleCampusBackground(canvas, state)
             else -> drawArenaGrid(canvas, state.worldWidth, if (isMelee) state.groundY else state.worldHeight)
         }
-        if (!state.level.enableGiantStatue && (isMelee || (state.level.arenaTheme != ArenaTheme.SPACE && state.level.arenaTheme != ArenaTheme.DEEP_SPACE))) {
+        if (!state.level.enableGiantStatue && !state.level.enableNightmareKing && (isMelee || (state.level.arenaTheme != ArenaTheme.SPACE && state.level.arenaTheme != ArenaTheme.DEEP_SPACE))) {
             drawGroundArena(canvas, state)
         }
 
@@ -598,6 +605,7 @@ class GameRenderer {
                 ArenaTheme.VOLCANIC_FORGE -> drawForgeMasterBoss(canvas, state)
                 ArenaTheme.SIGRID_STAGE, ArenaTheme.SIGRID_MUSE_CONCERT -> drawSigridBoss(canvas, state)
                 ArenaTheme.AURORA_CATHEDRAL -> drawAuroraValkyrieBoss(canvas, state)
+                ArenaTheme.NIGHTMARE_SANCTUM -> drawNightmareKingBoss(canvas, state)
                 ArenaTheme.OPERA_CHAMBER -> drawNevanBoss(canvas, state)
                 ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
                     drawAshenWardenBoss(canvas, state)
@@ -646,11 +654,15 @@ class GameRenderer {
         }
 
         when {
+            state.level.enableNightmareKing -> drawHollowKnightHero(canvas, state.player, state.elapsedTime)
             isMelee -> drawMeleeCharacter(canvas, state.player, state.elapsedTime, state.level.hasShield, state.level.enablePistol || state.player.statueAmmo > 0)
             isFreeFlight -> drawRotatedPlayerShip(canvas, state.player, state.elapsedTime)
             else -> drawPlayerShip(canvas, state.player, state.elapsedTime)
         }
 
+        if (useShake) {
+            canvas.restore()
+        }
         if (useCamera) {
             canvas.restore()
             drawBossHealthBar(canvas, state.boss, state.worldWidth, state.level.multiPhase)
@@ -4543,6 +4555,7 @@ class GameRenderer {
         val isSigrid = state.level.enableSigrid
         val isSigridMuse = state.level.enableSigridMuse
         val isAurora = state.level.enableAuroraValkyrie
+        val isNightmare = state.level.enableNightmareKing
         val isNevan = state.level.enableNevan
         val total = 4.8f
         val elapsed = (total - state.introDialogTimer).coerceIn(0f, total)
@@ -4552,6 +4565,11 @@ class GameRenderer {
             else -> 2
         }
         val line1 = when {
+            isNightmare -> when (page) {
+                0 -> "\"Brucia il padre, nutri il figlio..."
+                1 -> "\"Osserva i miei passi, piccolo spettro:"
+                else -> "\"Danziamo fino all'ultimo battito"
+            }
             isAurora -> when (page) {
                 0 -> "\"Sotto le volte dell'Aurora,"
                 1 -> "\"Rifletti i miei globi con la spada"
@@ -4599,6 +4617,11 @@ class GameRenderer {
             }
         }
         val line2 = when {
+            isNightmare -> when (page) {
+                0 -> "il Cuore dell'Incubo si risveglia.\""
+                1 -> "ogni colpo ha un ritmo, ogni fiamma un varco.\""
+                else -> "del Re Scarlatto!\""
+            }
             isAurora -> when (page) {
                 0 -> "solo le anime pure sopravvivono.\""
                 1 -> "e spezza i Cristalli del Prisma!\""
@@ -4646,6 +4669,7 @@ class GameRenderer {
             }
         }
         val accent = when {
+            isNightmare -> 0xFFFF1744.toInt()
             isAurora -> 0xFF69F0AE.toInt()
             isSigridMuse -> 0xFF00E5FF.toInt()
             isNevan -> 0xFFE040FB.toInt()
@@ -4657,6 +4681,7 @@ class GameRenderer {
             else -> 0xFF80DEEA.toInt()
         }
         val speaker = when {
+            isNightmare -> "GRIMM • RE SCARLATTO"
             isAurora -> "SERAPHINA • VALCHIRIA DELL'AURORA"
             isSigridMuse -> "SIGRID • CONCERTO DEI MUSE"
             isNevan -> "NEVAN • STREGA DEI FULMINI"
@@ -4678,10 +4703,11 @@ class GameRenderer {
         val boxBottom = 505f
 
         // Outer gothic card + subtle inner trim
-        scratchFillPaint.color = Color.argb(238, 12, 16, 32)
+        scratchFillPaint.color = if (isNightmare) Color.argb(244, 10, 4, 12) else Color.argb(238, 12, 16, 32)
         tempRect.set(boxLeft, boxTop, boxRight, boxBottom)
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchFillPaint)
         scratchStrokePaint.color = when {
+            isNightmare -> 0xFFFF1744.toInt()
             isAurora -> 0xFFA7FFEB.toInt()
             isSelene -> 0xFFFCE4EC.toInt()
             isEclipse -> 0xFFF3E5F5.toInt()
@@ -4690,7 +4716,7 @@ class GameRenderer {
         }
         scratchStrokePaint.strokeWidth = 4f
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchStrokePaint)
-        scratchStrokePaint.color = Color.argb(90, if (isSelene) 244 else if (isAshen) 255 else if (isEclipse) 224 else 128, if (isSelene) 143 else if (isAshen) 171 else if (isEclipse) 64 else 222, if (isSelene) 177 else if (isAshen) 64 else if (isEclipse) 251 else 234)
+        scratchStrokePaint.color = Color.argb(90, if (isNightmare) 255 else if (isSelene) 244 else if (isAshen) 255 else if (isEclipse) 224 else 128, if (isNightmare) 23 else if (isSelene) 143 else if (isAshen) 171 else if (isEclipse) 64 else 222, if (isNightmare) 68 else if (isSelene) 177 else if (isAshen) 64 else if (isEclipse) 251 else 234)
         scratchStrokePaint.strokeWidth = 2f
         tempRect.set(boxLeft + 10f, boxTop + 10f, boxRight - 10f, boxBottom - 10f)
         canvas.drawRoundRect(tempRect, 16f, 16f, scratchStrokePaint)
@@ -4698,12 +4724,36 @@ class GameRenderer {
         // Left portrait medallion
         val px = boxLeft + 88f
         val py = (boxTop + boxBottom) * 0.5f - 6f
-        scratchFillPaint.color = 0xFF1A223B.toInt()
+        scratchFillPaint.color = if (isNightmare) 0xFF14050B.toInt() else 0xFF1A223B.toInt()
         canvas.drawCircle(px, py, 56f, scratchFillPaint)
         scratchStrokePaint.color = accent
         scratchStrokePaint.strokeWidth = 3f
         canvas.drawCircle(px, py, 56f, scratchStrokePaint)
-        if (isAurora) {
+        if (isNightmare) {
+            // Miniature Nightmare King Grimm: tall crimson-black cloak, bone-white horned mask, glowing crimson eyes
+            scratchFillPaint.color = 0xFF8E001C.toInt()
+            canvas.drawCircle(px, py + 24f, 28f, scratchFillPaint)
+            scratchFillPaint.color = 0xFFF5EFE6.toInt()
+            // Swept-back curved horns
+            tempPath.reset()
+            tempPath.moveTo(px - 14f, py - 4f)
+            tempPath.lineTo(px - 30f, py - 38f)
+            tempPath.lineTo(px - 8f, py - 18f)
+            tempPath.lineTo(px + 8f, py - 18f)
+            tempPath.lineTo(px + 30f, py - 38f)
+            tempPath.lineTo(px + 14f, py - 4f)
+            tempPath.lineTo(px, py + 26f)
+            tempPath.close()
+            canvas.drawPath(tempPath, scratchFillPaint)
+            // Slanted crimson eyes + vertical tear streaks
+            scratchFillPaint.color = 0xFFFF1744.toInt()
+            canvas.drawCircle(px - 8f, py + 2f, 4.5f, scratchFillPaint)
+            canvas.drawCircle(px + 8f, py + 2f, 4.5f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFB71C1C.toInt()
+            scratchStrokePaint.strokeWidth = 2.5f
+            canvas.drawLine(px - 8f, py + 5f, px - 6f, py + 18f, scratchStrokePaint)
+            canvas.drawLine(px + 8f, py + 5f, px + 6f, py + 18f, scratchStrokePaint)
+        } else if (isAurora) {
             // Miniature Seraphina: golden halo, radiant emerald-cyan wings & winged valkyrie helm
             scratchStrokePaint.color = 0xFFFFD54F.toInt()
             scratchStrokePaint.strokeWidth = 3.5f
@@ -6789,6 +6839,599 @@ class GameRenderer {
         phaseBadgePaint.textAlign = Paint.Align.RIGHT
         canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
         phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawNightmareSanctumBackground(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val groundY = state.groundY
+        val phase = state.boss.phase
+        val heartFreq = when (phase) {
+            3 -> 5.6f
+            2 -> 4.5f
+            else -> 3.4f
+        }
+        // Double-thump heartbeat envelope (lub-dub!)
+        val beatCycle = (t * heartFreq * 0.45f) % 1f
+        val heartPulse = when {
+            beatCycle < 0.14f -> sin(beatCycle / 0.14f * kotlin.math.PI.toFloat())
+            beatCycle in 0.22f..0.34f -> sin((beatCycle - 0.22f) / 0.12f * kotlin.math.PI.toFloat()) * 0.72f
+            else -> 0f
+        }
+
+        // 1. Deep Ink-Black to Blood-Crimson Gothic Nightmare Tent sky
+        skyGradientPaint.shader = LinearGradient(
+            0f, 0f, 0f, h,
+            intArrayOf(
+                0xFF050206.toInt(),
+                0xFF14030A.toInt(),
+                0xFF280510.toInt(),
+                0xFF100308.toInt()
+            ),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+        skyGradientPaint.shader = null
+
+        // 2. Pulsing atmospheric Nightmare Heart glow across the sanctum
+        val hx = w * 0.5f
+        val hy = 460f
+        val glowR = 460f + heartPulse * 95f
+        scratchFillPaint.color = Color.argb((38 + (heartPulse * 42).toInt()).coerceIn(20, 110), 210, 14, 48)
+        canvas.drawCircle(hx, hy, glowR, scratchFillPaint)
+        scratchFillPaint.color = Color.argb((26 + (heartPulse * 35).toInt()).coerceIn(15, 90), 255, 23, 68)
+        canvas.drawCircle(hx, hy, glowR * 0.62f, scratchFillPaint)
+
+        // 3. Vaulted Gothic Cathedral / Nightmare Tent Ribs & Draped Velvet Curtains
+        for (i in 0 until 7) {
+            val topX = w * (0.08f + i * 0.14f)
+            scratchStrokePaint.color = Color.argb(65, 95, 12, 28)
+            scratchStrokePaint.strokeWidth = 6f
+            canvas.drawLine(hx, 80f, topX, groundY, scratchStrokePaint)
+        }
+        // Left & right towering scarlet-black velvet tent drapes
+        for (side in intArrayOf(-1, 1)) {
+            val edgeX = if (side < 0) 0f else w
+            scratchFillPaint.color = 0xFF16040A.toInt()
+            tempPath.reset()
+            tempPath.moveTo(edgeX, 0f)
+            tempPath.lineTo(edgeX - side * 195f, 0f)
+            tempPath.lineTo(edgeX - side * 125f, 440f)
+            tempPath.lineTo(edgeX - side * 165f, 860f)
+            tempPath.lineTo(edgeX - side * 95f, groundY)
+            tempPath.lineTo(edgeX, groundY)
+            tempPath.close()
+            canvas.drawPath(tempPath, scratchFillPaint)
+
+            // Crisp crimson-gold curtain trim
+            scratchStrokePaint.color = Color.argb(125, 185, 24, 52)
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawLine(edgeX - side * 195f, 0f, edgeX - side * 125f, 440f, scratchStrokePaint)
+            canvas.drawLine(edgeX - side * 125f, 440f, edgeX - side * 165f, 860f, scratchStrokePaint)
+            canvas.drawLine(edgeX - side * 165f, 860f, edgeX - side * 95f, groundY, scratchStrokePaint)
+        }
+
+        // 4. Giant Chained Nightmare Heart (Suspended Centerpiece)
+        val heartScale = 1f + heartPulse * 0.11f
+        // Diagonal wrought-iron chains holding the heart
+        scratchStrokePaint.color = 0xFF2B1A22.toInt()
+        scratchStrokePaint.strokeWidth = 7f
+        canvas.drawLine(w * 0.16f, 0f, hx - 74f, hy - 55f, scratchStrokePaint)
+        canvas.drawLine(w * 0.84f, 0f, hx + 74f, hy - 55f, scratchStrokePaint)
+        canvas.drawLine(w * 0.24f, 0f, hx - 52f, hy + 48f, scratchStrokePaint)
+        canvas.drawLine(w * 0.76f, 0f, hx + 52f, hy + 48f, scratchStrokePaint)
+        // Chain link glints
+        scratchStrokePaint.color = Color.argb(140, 220, 180, 190)
+        scratchStrokePaint.strokeWidth = 2f
+        for (c in 1..6) {
+            val f = c / 7f
+            val lx1 = w * 0.16f + (hx - 74f - w * 0.16f) * f
+            val ly1 = (hy - 55f) * f
+            canvas.drawCircle(lx1, ly1, 7f, scratchStrokePaint)
+            val rx1 = w * 0.84f + (hx + 74f - w * 0.84f) * f
+            canvas.drawCircle(rx1, ly1, 7f, scratchStrokePaint)
+        }
+        // Expanding heartbeat shockwave ring
+        val rippleAlpha = ((1f - beatCycle) * 85f).toInt().coerceIn(0, 85)
+        scratchStrokePaint.color = Color.argb(rippleAlpha, 255, 23, 68)
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawCircle(hx, hy, 115f + beatCycle * 220f, scratchStrokePaint)
+
+        // Heart organ silhouette (dark crimson shell + blazing inner veins + bone ribs)
+        val hr = 112f * heartScale
+        scratchFillPaint.color = 0xFF3E0512.toInt()
+        tempPath.reset()
+        tempPath.moveTo(hx, hy - hr * 0.78f)
+        tempPath.lineTo(hx + hr * 0.76f, hy - hr * 0.42f)
+        tempPath.lineTo(hx + hr * 0.88f, hy + hr * 0.18f)
+        tempPath.lineTo(hx + hr * 0.34f, hy + hr * 0.88f)
+        tempPath.lineTo(hx, hy + hr * 1.12f)
+        tempPath.lineTo(hx - hr * 0.34f, hy + hr * 0.88f)
+        tempPath.lineTo(hx - hr * 0.88f, hy + hr * 0.18f)
+        tempPath.lineTo(hx - hr * 0.76f, hy - hr * 0.42f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+
+        // Glowing nightmare veins inside the heart
+        scratchFillPaint.color = Color.argb((170 + (heartPulse * 80).toInt()).coerceIn(140, 255), 255, 23, 68)
+        canvas.drawCircle(hx, hy + hr * 0.08f, hr * 0.44f, scratchFillPaint)
+        scratchFillPaint.color = Color.argb((160 + (heartPulse * 95).toInt()).coerceIn(140, 255), 255, 138, 128)
+        canvas.drawCircle(hx, hy + hr * 0.04f, hr * 0.20f, scratchFillPaint)
+
+        // Dark ink gothic cage/ribs embracing the heart
+        scratchStrokePaint.color = 0xFF090308.toInt()
+        scratchStrokePaint.strokeWidth = 8f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+        scratchStrokePaint.strokeWidth = 5f
+        canvas.drawLine(hx - hr * 0.65f, hy - hr * 0.15f, hx + hr * 0.65f, hy - hr * 0.15f, scratchStrokePaint)
+        canvas.drawLine(hx - hr * 0.56f, hy + hr * 0.34f, hx + hr * 0.56f, hy + hr * 0.34f, scratchStrokePaint)
+        canvas.drawLine(hx, hy - hr * 0.78f, hx, hy + hr * 1.10f, scratchStrokePaint)
+
+        // 5. Swaying Gothic Hanging Lanterns (Left & Right)
+        for (idx in 0 until 2) {
+            val baseX = if (idx == 0) w * 0.21f else w * 0.79f
+            val sway = sin(t * 1.45f + idx * 2.1f) * 16f
+            val lx = baseX + sway
+            val ly = 365f + (idx * 24f)
+            scratchStrokePaint.color = 0xFF1F1218.toInt()
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawLine(baseX, 0f, lx, ly - 32f, scratchStrokePaint)
+            // Soft scarlet lantern halo
+            scratchFillPaint.color = Color.argb(48, 255, 40, 75)
+            canvas.drawCircle(lx, ly, 76f, scratchFillPaint)
+            // Flame core
+            scratchFillPaint.color = 0xFFFF1744.toInt()
+            canvas.drawCircle(lx, ly + 2f, 16f, scratchFillPaint)
+            scratchFillPaint.color = 0xFFFFCDD2.toInt()
+            canvas.drawCircle(lx, ly, 7f, scratchFillPaint)
+            // Ornate wrought-iron cage
+            scratchStrokePaint.color = 0xFF0A040A.toInt()
+            scratchStrokePaint.strokeWidth = 4.5f
+            tempRect.set(lx - 20f, ly - 26f, lx + 20f, ly + 26f)
+            canvas.drawRoundRect(tempRect, 12f, 12f, scratchStrokePaint)
+            canvas.drawLine(lx, ly - 38f, lx, ly - 26f, scratchStrokePaint)
+            canvas.drawLine(lx, ly + 26f, lx, ly + 42f, scratchStrokePaint)
+        }
+
+        // 6. Distant Gothic Archway Silhouette & Audience Shadows (Grimm Troupe)
+        scratchFillPaint.color = 0xFF0C0309.toInt()
+        for (s in 0 until 9) {
+            val sx = w * (0.08f + s * 0.105f)
+            val sh = 74f + (s % 3) * 18f
+            canvas.drawCircle(sx, groundY - sh, 16f, scratchFillPaint)
+            canvas.drawRect(sx - 18f, groundY - sh, sx + 18f, groundY, scratchFillPaint)
+            // Faint glowing crimson spectator eyes in the shadows
+            scratchFillPaint.color = Color.argb(120, 255, 23, 68)
+            canvas.drawCircle(sx - 5f, groundY - sh - 2f, 2.2f, scratchFillPaint)
+            canvas.drawCircle(sx + 5f, groundY - sh - 2f, 2.2f, scratchFillPaint)
+            scratchFillPaint.color = 0xFF0C0309.toInt()
+        }
+
+        // 7. Rising Nightmare Embers & Ash Motes
+        for (e in 0 until 28) {
+            val seed = e * 73.17f
+            val ex = ((seed * 19.3f + sin(t * 0.9f + e) * 36f) % w + w) % w
+            val ey = groundY - (((t * (58f + (e % 5) * 18f) + seed * 11f) % (groundY - 120f)))
+            val alpha = (95 + ((sin(t * 4f + e) + 1f) * 65f).toInt()).coerceIn(40, 220)
+            scratchFillPaint.color = if (e % 3 == 0) Color.argb(alpha, 255, 210, 210) else Color.argb(alpha, 255, 23, 68)
+            canvas.drawCircle(ex, ey, if (e % 4 == 0) 4.2f else 2.6f, scratchFillPaint)
+        }
+
+        // 8. Carved Obsidian Cathedral Floor + Crimson Heart Reflection
+        scratchFillPaint.color = 0xFF0B040A.toInt()
+        canvas.drawRect(0f, groundY, w, h, scratchFillPaint)
+        // Crimson sheen reflecting the Nightmare Heart on the stone floor
+        scratchFillPaint.color = Color.argb((45 + (heartPulse * 35).toInt()).coerceIn(30, 95), 220, 18, 52)
+        tempRect.set(w * 0.18f, groundY + 4f, w * 0.82f, groundY + 48f)
+        canvas.drawOval(tempRect, scratchFillPaint)
+        // Carved stone slab lines
+        scratchStrokePaint.color = Color.argb(95, 90, 35, 50)
+        scratchStrokePaint.strokeWidth = 2.5f
+        for (tile in 0..10) {
+            val tx = w * tile / 10f
+            canvas.drawLine(tx, groundY, tx + (tx - hx) * 0.18f, h, scratchStrokePaint)
+        }
+        // Crisp bone-white / crimson beveled floor edge for razor-sharp gameplay readability
+        scratchStrokePaint.color = 0xFFD7CCC8.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawLine(0f, groundY, w, groundY, scratchStrokePaint)
+        scratchStrokePaint.color = Color.argb(170, 255, 23, 68)
+        scratchStrokePaint.strokeWidth = 2f
+        canvas.drawLine(0f, groundY + 4f, w, groundY + 4f, scratchStrokePaint)
+
+        // 9. Atmospheric Dark Ink Vignette (frames the stage like Hollow Knight)
+        scratchFillPaint.color = Color.argb(115, 3, 1, 5)
+        canvas.drawRect(0f, 0f, w, 52f, scratchFillPaint)
+        canvas.drawRect(0f, 0f, 34f, h, scratchFillPaint)
+        canvas.drawRect(w - 34f, 0f, w, h, scratchFillPaint)
+    }
+
+    private fun drawNightmareKingBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val internal = state.internal
+        val t = state.elapsedTime
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val nkgState = internal.nkgState
+        val facing = if (boss.facingDir >= 0) 1f else -1f
+
+        // 1. Translucent Crimson Dash Afterimages
+        val afters = internal.nkgAfterimages
+        var idx = 0
+        while (idx + 2 < afters.size) {
+            val ax = afters[idx]
+            val ay = afters[idx + 1]
+            val aAlpha = (afters[idx + 2] * 145f).toInt().coerceIn(0, 150)
+            if (aAlpha > 8) {
+                scratchFillPaint.color = Color.argb(aAlpha, 210, 16, 48)
+                tempPath.reset()
+                tempPath.moveTo(ax, ay - r * 1.15f)
+                tempPath.lineTo(ax + r * 0.62f, ay + r * 0.85f)
+                tempPath.lineTo(ax - r * 0.62f, ay + r * 0.85f)
+                tempPath.close()
+                canvas.drawPath(tempPath, scratchFillPaint)
+            }
+            idx += 3
+        }
+
+        // Vanished between choreographed attacks: show subtle crimson ember swirl
+        if (boss.vanishTimer > 0f && nkgState == 0) {
+            for (k in 0 until 6) {
+                val ang = t * 5f + k * (kotlin.math.PI.toFloat() * 2f / 6f)
+                val sx = x + cos(ang) * 26f
+                val sy = y + sin(ang) * 42f
+                scratchFillPaint.color = Color.argb(90, 255, 23, 68)
+                canvas.drawCircle(sx, sy, 4f, scratchFillPaint)
+            }
+            drawNightmarePhaseLabel(canvas, state)
+            return
+        }
+
+        // 2. State 12: STAGGER — Dissolved into fluttering crimson nightmare bats!
+        if (nkgState == 12 || boss.isStunned) {
+            for (b in 0 until 7) {
+                val ang = t * 4.4f + b * 0.92f
+                val bx = x + cos(ang) * (24f + (b % 3) * 22f)
+                val by = y + sin(ang * 1.3f) * (18f + (b % 2) * 18f)
+                val flap = sin(t * 22f + b * 1.7f) * 14f
+                scratchFillPaint.color = if (b == 0) 0xFFFF1744.toInt() else 0xFF1A050C.toInt()
+                tempPath.reset()
+                tempPath.moveTo(bx, by)
+                tempPath.lineTo(bx - 22f, by - 10f + flap)
+                tempPath.lineTo(bx - 12f, by + 8f)
+                tempPath.lineTo(bx, by + 4f)
+                tempPath.lineTo(bx + 12f, by + 8f)
+                tempPath.lineTo(bx + 22f, by - 10f + flap)
+                tempPath.close()
+                canvas.drawPath(tempPath, scratchFillPaint)
+                scratchStrokePaint.color = 0xFFFF1744.toInt()
+                scratchStrokePaint.strokeWidth = 2f
+                canvas.drawPath(tempPath, scratchStrokePaint)
+                scratchFillPaint.color = 0xFFFFCDD2.toInt()
+                canvas.drawCircle(bx - 3f, by - 1f, 2f, scratchFillPaint)
+                canvas.drawCircle(bx + 3f, by - 1f, 2f, scratchFillPaint)
+            }
+            drawCenteredBadge(canvas, "STORDITO! (x1.5)", x, y - r - 38f, 0xFFFF1744.toInt())
+            drawNightmarePhaseLabel(canvas, state)
+            return
+        }
+
+        // 3. State 11: PUFFERFISH — Iconic Spiky Pulsing Nightmare Sphere!
+        if (nkgState == 11) {
+            val pulse = 1f + sin(t * 18f) * 0.09f
+            val pr = r * 1.28f * pulse
+            // Expanding scarlet shockwave rings
+            val ringPhase = (t * 2.2f) % 1f
+            scratchStrokePaint.color = Color.argb(((1f - ringPhase) * 160).toInt(), 255, 23, 68)
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawCircle(x, y, pr + ringPhase * 120f, scratchStrokePaint)
+
+            // 12 Jagged nightmare spikes
+            scratchFillPaint.color = 0xFF14040A.toInt()
+            tempPath.reset()
+            val spikes = 12
+            for (i in 0 until spikes * 2) {
+                val ang = t * 1.8f + i * (kotlin.math.PI.toFloat() / spikes)
+                val rad = if (i % 2 == 0) pr * 1.48f else pr * 0.84f
+                val px = x + cos(ang) * rad
+                val py = y + sin(ang) * rad
+                if (i == 0) tempPath.moveTo(px, py) else tempPath.lineTo(px, py)
+            }
+            tempPath.close()
+            canvas.drawPath(tempPath, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFF1744.toInt()
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawPath(tempPath, scratchStrokePaint)
+
+            // Blazing scarlet nightmare core + Grimm's glaring eyes in the center
+            scratchFillPaint.color = 0xFFB71C1C.toInt()
+            canvas.drawCircle(x, y, pr * 0.72f, scratchFillPaint)
+            scratchFillPaint.color = 0xFFFF1744.toInt()
+            canvas.drawCircle(x, y, pr * 0.45f, scratchFillPaint)
+            scratchFillPaint.color = 0xFFF5EFE6.toInt()
+            canvas.drawCircle(x - 16f, y - 4f, 8f, scratchFillPaint)
+            canvas.drawCircle(x + 16f, y - 4f, 8f, scratchFillPaint)
+            scratchFillPaint.color = 0xFF0A0308.toInt()
+            canvas.drawCircle(x - 16f, y - 4f, 4f, scratchFillPaint)
+            canvas.drawCircle(x + 16f, y - 4f, 4f, scratchFillPaint)
+
+            drawCenteredBadge(canvas, "SCARICA DELL'INCUBO!", x, y - pr - 44f, 0xFFFF1744.toInt())
+            drawNightmarePhaseLabel(canvas, state)
+            return
+        }
+
+        // 4. Telegraph Indicators (Hollow Knight-grade Attack Readability!)
+        if (nkgState == 5) {
+            // DIVE_PREP: glowing 45-degree crimson aim line toward dive impact point
+            scratchStrokePaint.color = Color.argb(180, 255, 23, 68)
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawLine(x, y, internal.nkgTargetX, internal.nkgTargetY, scratchStrokePaint)
+            scratchStrokePaint.color = Color.argb(190, 255, 210, 210)
+            scratchStrokePaint.strokeWidth = 2f
+            canvas.drawCircle(internal.nkgTargetX, internal.nkgTargetY, 16f + sin(t * 28f) * 5f, scratchStrokePaint)
+        } else if (nkgState == 2) {
+            // UPPERCUT_PREP: sharp horizontal crimson glint across Grimm's claw
+            val glint = 55f + sin(t * 32f) * 18f
+            scratchStrokePaint.color = 0xFFFF1744.toInt()
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawLine(x + facing * 12f - glint, y + 6f, x + facing * 12f + glint, y + 6f, scratchStrokePaint)
+            scratchStrokePaint.color = 0xFFFFFFFF.toInt()
+            scratchStrokePaint.strokeWidth = 2f
+            canvas.drawLine(x + facing * 12f - glint * 0.55f, y + 6f, x + facing * 12f + glint * 0.55f, y + 6f, scratchStrokePaint)
+        } else if (nkgState == 8) {
+            // BATS_PREP: expanding scarlet aura ring from open cloak
+            scratchStrokePaint.color = Color.argb(150, 255, 23, 68)
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawCircle(x, y, r * 1.35f + sin(t * 24f) * 10f, scratchStrokePaint)
+        }
+
+        // 5. Nightmare King Grimm Tall Aristocratic Silhouette
+        val crouch = if (nkgState == 2 || nkgState == 7) 14f else 0f
+        val cloakSpread = when {
+            nkgState == 8 || nkgState == 9 || nkgState == 10 -> 1.48f
+            internal.nkgCloakOpen > 0.1f -> 1f + internal.nkgCloakOpen * 0.55f
+            nkgState == 3 || nkgState == 6 || nkgState == 7 -> 1.25f
+            else -> 1f
+        }
+        val sweepX = when (nkgState) {
+            3, 7 -> -facing * 38f
+            6 -> -facing * 26f
+            else -> sin(t * 3.8f) * 7f
+        }
+        val hitFlash = boss.hitFlashTimer > 0f
+
+        // 5a. Outer Tattered 6-Point Scarlet-Black Cloak
+        scratchFillPaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFF14050B.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - 24f, y - 34f + crouch)
+        tempPath.lineTo(x + 24f, y - 34f + crouch)
+        tempPath.lineTo(x + 62f * cloakSpread + sweepX, y + 48f)
+        tempPath.lineTo(x + 42f * cloakSpread + sweepX, y + 86f)
+        tempPath.lineTo(x + 18f * cloakSpread + sweepX * 0.7f, y + 68f)
+        tempPath.lineTo(x + sweepX * 0.5f, y + 92f)
+        tempPath.lineTo(x - 18f * cloakSpread + sweepX * 0.7f, y + 68f)
+        tempPath.lineTo(x - 42f * cloakSpread + sweepX, y + 86f)
+        tempPath.lineTo(x - 62f * cloakSpread + sweepX, y + 48f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+
+        // Inner Crimson Cloak Lining (flares bright scarlet when open!)
+        scratchFillPaint.color = if (hitFlash) 0xFFFFCDD2.toInt() else 0xFFB71C1C.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - 16f, y - 28f + crouch)
+        tempPath.lineTo(x + 16f, y - 28f + crouch)
+        tempPath.lineTo(x + 44f * cloakSpread + sweepX * 0.8f, y + 54f)
+        tempPath.lineTo(x + sweepX * 0.5f, y + 76f)
+        tempPath.lineTo(x - 44f * cloakSpread + sweepX * 0.8f, y + 54f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+
+        // Sharp Gothic High Collar
+        scratchFillPaint.color = 0xFF8E001C.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - 22f, y - 28f + crouch)
+        tempPath.lineTo(x - 44f, y - 64f + crouch)
+        tempPath.lineTo(x - 12f, y - 42f + crouch)
+        tempPath.lineTo(x + 12f, y - 42f + crouch)
+        tempPath.lineTo(x + 44f, y - 64f + crouch)
+        tempPath.lineTo(x + 22f, y - 28f + crouch)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = 0xFF060208.toInt()
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // Slender Obsidian-Crimson Ribcage Torso
+        scratchFillPaint.color = 0xFF1A060E.toInt()
+        tempRect.set(x - 14f, y - 26f + crouch, x + 14f, y + 46f)
+        canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFF1744.toInt()
+        scratchStrokePaint.strokeWidth = 2.5f
+        for (rib in 0 until 3) {
+            val ry = y - 10f + crouch + rib * 13f
+            canvas.drawLine(x - 10f, ry, x + 10f, ry, scratchStrokePaint)
+        }
+
+        // 5b. Iconic Bone-White Swept-Horn Mask (Nightmare King Grimm)
+        val headY = y - 52f + crouch
+        scratchFillPaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFFF5EFE6.toInt()
+        tempPath.reset()
+        // Swept-back twin curved horns + tapered aristocratic mask chin
+        tempPath.moveTo(x - 18f, headY - 6f)
+        tempPath.lineTo(x - 42f, headY - 54f)
+        tempPath.lineTo(x - 14f, headY - 26f)
+        tempPath.lineTo(x, headY - 30f)
+        tempPath.lineTo(x + 14f, headY - 26f)
+        tempPath.lineTo(x + 42f, headY - 54f)
+        tempPath.lineTo(x + 18f, headY - 6f)
+        tempPath.lineTo(x + 14f, headY + 14f)
+        tempPath.lineTo(x, headY + 28f)
+        tempPath.lineTo(x - 14f, headY + 14f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = 0xFF060208.toInt()
+        scratchStrokePaint.strokeWidth = 3.5f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // Slanted Glowing Crimson Eyes + Vertical Tear Streaks
+        scratchFillPaint.color = 0xFFFF1744.toInt()
+        // Left slanted eye
+        tempPath.reset()
+        tempPath.moveTo(x - 14f, headY - 3f)
+        tempPath.lineTo(x - 4f, headY + 2f)
+        tempPath.lineTo(x - 12f, headY + 8f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        // Right slanted eye
+        tempPath.reset()
+        tempPath.moveTo(x + 14f, headY - 3f)
+        tempPath.lineTo(x + 4f, headY + 2f)
+        tempPath.lineTo(x + 12f, headY + 8f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        // Vertical crimson markings beneath eyes
+        scratchStrokePaint.color = 0xFFB71C1C.toInt()
+        scratchStrokePaint.strokeWidth = 2.5f
+        canvas.drawLine(x - 10f, headY + 7f, x - 7f, headY + 20f, scratchStrokePaint)
+        canvas.drawLine(x + 10f, headY + 7f, x + 7f, headY + 20f, scratchStrokePaint)
+
+        // 6. Giant Crimson Crescent Slash Arc (During Dash / Uppercut / Dive / Slide!)
+        if (internal.nkgSlashArcTimer > 0f || nkgState == 3 || nkgState == 4 || nkgState == 6 || nkgState == 7) {
+            val slashAlpha = if (internal.nkgSlashArcTimer > 0f) {
+                (internal.nkgSlashArcTimer * 4.5f).coerceIn(0.35f, 1f)
+            } else 0.85f
+            val arcR = r * 1.75f
+            tempRect.set(x - arcR, y - arcR, x + arcR, y + arcR)
+            val startAng = when (nkgState) {
+                4 -> -135f
+                6 -> if (facing > 0f) 15f else 105f
+                else -> if (facing > 0f) -70f else 110f
+            }
+            // Outer blazing crimson crescent
+            scratchStrokePaint.color = Color.argb((slashAlpha * 235).toInt(), 255, 23, 68)
+            scratchStrokePaint.strokeWidth = 18f
+            canvas.drawArc(tempRect, startAng, 140f, false, scratchStrokePaint)
+            // Inner razor-white highlight core
+            scratchStrokePaint.color = Color.argb((slashAlpha * 245).toInt(), 255, 240, 240)
+            scratchStrokePaint.strokeWidth = 6f
+            canvas.drawArc(tempRect, startAng + 10f, 120f, false, scratchStrokePaint)
+        }
+
+        drawNightmarePhaseLabel(canvas, state)
+    }
+
+    private fun drawNightmarePhaseLabel(canvas: Canvas, state: GameState) {
+        val label = when (state.boss.phase) {
+            1 -> "FASE 1/3 • RITUALE SCARLATTO"
+            2 -> "FASE 2/3 • CUORE DELL'INCUBO"
+            else -> "FASE 3/3 • RE DELL'INCUBO"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(label, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawHollowKnightHero(canvas: Canvas, player: Player, t: Float) {
+        val x = player.x
+        val y = player.y
+        val dir = if (player.facingDir >= 0) 1f else -1f
+        // Brief invulnerability flicker
+        if (player.isInvulnerable && ((t * 24f).toInt() % 2 == 0)) {
+            scratchFillPaint.color = Color.argb(75, 224, 247, 250)
+            canvas.drawCircle(x, y, player.radius * 1.15f, scratchFillPaint)
+        }
+
+        // 1. Flowing Dark Mothwing Cloak (billows opposite velocity!)
+        val cloakTrail = (-player.vx * 0.04f).coerceIn(-22f, 22f) - dir * 8f
+        val cloakLift = (player.vy * 0.02f).coerceIn(-12f, 12f)
+        scratchFillPaint.color = 0xFF263248.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - 14f, y - 6f)
+        tempPath.lineTo(x + 14f, y - 6f)
+        tempPath.lineTo(x + 22f + cloakTrail, y + 32f + cloakLift)
+        tempPath.lineTo(x + 7f + cloakTrail * 0.6f, y + 25f + cloakLift)
+        tempPath.lineTo(x - 4f + cloakTrail * 0.6f, y + 34f + cloakLift)
+        tempPath.lineTo(x - 20f + cloakTrail, y + 28f + cloakLift)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = 0xFF07090F.toInt()
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // Small dark Void legs
+        scratchFillPaint.color = 0xFF080A10.toInt()
+        val stride = if (abs(player.vx) > 25f && player.onGround) sin(t * 22f) * 6f else 0f
+        canvas.drawCircle(x - 7f + stride, y + 32f, 5.5f, scratchFillPaint)
+        canvas.drawCircle(x + 7f - stride, y + 32f, 5.5f, scratchFillPaint)
+
+        // 2. Iconic Bone-White Horned Vessel Mask (The Little Knight!)
+        val headY = y - 16f
+        scratchFillPaint.color = 0xFFF5EFE6.toInt()
+        // Twin curved upward horns
+        tempPath.reset()
+        tempPath.moveTo(x - 18f, headY - 6f)
+        tempPath.lineTo(x - 24f, headY - 34f)
+        tempPath.lineTo(x - 12f, headY - 24f)
+        tempPath.lineTo(x - 8f, headY - 14f)
+        tempPath.lineTo(x + 8f, headY - 14f)
+        tempPath.lineTo(x + 12f, headY - 24f)
+        tempPath.lineTo(x + 24f, headY - 34f)
+        tempPath.lineTo(x + 18f, headY - 6f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        // Rounded Vessel face
+        tempRect.set(x - 21f, headY - 16f, x + 21f, headY + 18f)
+        canvas.drawRoundRect(tempRect, 16f, 16f, scratchFillPaint)
+        // Crisp ink-black outline
+        scratchStrokePaint.color = 0xFF06080E.toInt()
+        scratchStrokePaint.strokeWidth = 3.2f
+        canvas.drawRoundRect(tempRect, 16f, 16f, scratchStrokePaint)
+
+        // Two large Hollow Ink-Black Oval Eyes (shifted slightly toward facing direction)
+        val eyeShift = dir * 4f
+        scratchFillPaint.color = 0xFF05060A.toInt()
+        tempRect.set(x - 12f + eyeShift, headY - 4f, x - 3f + eyeShift, headY + 11f)
+        canvas.drawOval(tempRect, scratchFillPaint)
+        tempRect.set(x + 3f + eyeShift, headY - 4f, x + 12f + eyeShift, headY + 11f)
+        canvas.drawOval(tempRect, scratchFillPaint)
+
+        // 3. Pure Nail (Held at the ready or swept forward!)
+        val nailBaseX = x + dir * 14f
+        val nailBaseY = y + 4f
+        val nailTipX = if (player.isAttacking) x + dir * 82f else x + dir * 48f
+        val nailTipY = if (player.isAttacking) y - 10f else y + 12f
+        scratchStrokePaint.color = 0xFFCFD8DC.toInt()
+        scratchStrokePaint.strokeWidth = 5.5f
+        canvas.drawLine(nailBaseX, nailBaseY, nailTipX, nailTipY, scratchStrokePaint)
+        scratchStrokePaint.color = 0xFFFFFFFF.toInt()
+        scratchStrokePaint.strokeWidth = 2.2f
+        canvas.drawLine(nailBaseX, nailBaseY, nailTipX, nailTipY, scratchStrokePaint)
+
+        // 4. Iconic Hollow Knight Sweeping White-Cyan Nail Crescent Slash!
+        if (player.isAttacking) {
+            val slashCx = x + dir * 34f
+            val slashCy = y - 4f
+            val arcR = 76f
+            tempRect.set(slashCx - arcR, slashCy - arcR * 0.78f, slashCx + arcR, slashCy + arcR * 0.78f)
+            val startAngle = if (dir > 0f) -78f else 102f
+            // Outer cold cyan glow
+            scratchStrokePaint.color = Color.argb(150, 128, 222, 234)
+            scratchStrokePaint.strokeWidth = 22f
+            canvas.drawArc(tempRect, startAngle, 156f, false, scratchStrokePaint)
+            // Razor-sharp bone-white Hollow Knight crescent core
+            scratchStrokePaint.color = 0xFFFFFFFF.toInt()
+            scratchStrokePaint.strokeWidth = 10f
+            canvas.drawArc(tempRect, startAngle + 8f, 140f, false, scratchStrokePaint)
+        }
+
+        // 5. Void Shield Aura when blocking
+        if (player.isBlocking) {
+            scratchStrokePaint.color = Color.argb(190, 224, 247, 250)
+            scratchStrokePaint.strokeWidth = 4.5f
+            canvas.drawCircle(x, y, player.radius + 14f, scratchStrokePaint)
+        }
     }
 
     private fun drawOperaChamberBackground(canvas: Canvas, state: GameState) {

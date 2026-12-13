@@ -99,6 +99,7 @@ object BossSoundtracks {
             32 -> 320 + effectivePhase
             39 -> 390 + effectivePhase
             40 -> 400 + effectivePhase
+            41 -> 410 + effectivePhase
             else -> id
         }
 
@@ -198,6 +199,19 @@ object BossSoundtracks {
                     }
                     else -> { // Movement III: Celestial Apotheosis (epic final tempo!)
                         rootMidi = 66; scaleIdx = 1; stepMs = 108; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                }
+            }
+            41 -> { // Nightmare King — Gothic 6/8 Cathedral Organ & Harpsichord Waltz!
+                when (effectivePhase) {
+                    1 -> {
+                        rootMidi = 62; scaleIdx = 5; stepMs = 126; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                    2 -> {
+                        rootMidi = 62; scaleIdx = 5; stepMs = 116; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
+                    }
+                    else -> {
+                        rootMidi = 64; scaleIdx = 5; stepMs = 108; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
                     }
                 }
             }

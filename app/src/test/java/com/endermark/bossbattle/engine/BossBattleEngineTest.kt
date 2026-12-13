@@ -20,7 +20,7 @@ class BossBattleEngineTest {
 
     @Test
     fun levelCatalogContainsAllThirtyFiveLevels() {
-        assertEquals(40, LevelCatalog.levels.size)
+        assertEquals(41, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -1312,4 +1312,37 @@ class BossBattleEngineTest {
         engine.update(0.016f)
         assertEquals(3, engine.state.boss.phase)
     }
+
+    @Test
+    fun nightmareKingLevel41ChoreographyAndHitstopWork() {
+        val engine = BossBattleEngine(level = LevelCatalog.LEVEL_41)
+        engine.startGame()
+        engine.state.introDialogTimer = 0f
+        assertTrue(LevelCatalog.LEVEL_41.enableNightmareKing)
+        assertEquals(ArenaTheme.NIGHTMARE_SANCTUM, LevelCatalog.LEVEL_41.arenaTheme)
+        assertEquals(1, engine.state.boss.phase)
+        assertEquals(0, engine.state.platforms.size)
+
+        // Step past initial bow so Grimm is active and ready
+        repeat(6) { engine.update(0.05f) }
+        val hpBefore = engine.state.boss.hp
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.vy = 0f
+        engine.state.player.facingDir = 1
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertTrue("Grimm should take damage from Nail slash", engine.state.boss.hp < hpBefore)
+        assertTrue("Hitstop freeze-frame should trigger on hit", engine.state.internal.hitstopTimer > 0f)
+        assertTrue("Screen shake should trigger on hit", engine.state.internal.screenShakeTimer > 0f)
+
+        // Advance through hitstop and trigger Pufferfish at 75% HP
+        engine.state.internal.hitstopTimer = 0f
+        engine.state.boss.hp = (engine.state.boss.maxHp * 0.72f).toInt()
+        engine.state.internal.nkgState = 0
+        engine.state.internal.nkgStateTimer = 0f
+        engine.update(0.05f)
+        assertEquals(11, engine.state.internal.nkgState) // PUFFERFISH!
+    }
 }
+

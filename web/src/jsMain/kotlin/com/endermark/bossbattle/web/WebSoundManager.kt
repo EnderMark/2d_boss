@@ -106,6 +106,10 @@ class WebSoundManager {
             startAuroraSymphony(phase)
             return
         }
+        if (levelId == 41) {
+            startNightmareKingSymphony(phase)
+            return
+        }
         val track = currentTrack
         val leadType = waveName(track.leadWave)
         val bassType = waveName(track.bassWave)
@@ -211,6 +215,104 @@ class WebSoundManager {
         }, stepMs)
     }
 
+    private fun startNightmareKingSymphony(phase: Int) {
+        // Composed 6/8 Gothic Waltz in D Harmonic Minor (Nightmare King Grimm / Christopher Larkin inspired!)
+        // 48-step score (8 measures of 6 eighth-notes): Dm -> Dm/C# -> Bbmaj7 -> A7 -> Gm -> Dm/F -> E°7 -> A7
+        val stepMs = when (phase) {
+            1 -> 132
+            2 -> 118
+            else -> 108
+        }
+        val dur = (stepMs / 1000.0) * 0.96
+        val melody = doubleArrayOf(
+            // M1 (Dm): D5 - F5 - A5 - G5 - F5 - E5
+            587.33, 698.46, 880.00, 783.99, 698.46, 659.25,
+            // M2 (A7/C#): C#5 - E5 - A5 - G5 - E5 - C#5
+            554.37, 659.25, 880.00, 783.99, 659.25, 554.37,
+            // M3 (Bb): D5 - F5 - Bb5 - A5 - G5 - F5
+            587.33, 698.46, 932.33, 880.00, 783.99, 698.46,
+            // M4 (A7): E5 - - - A5 - G5 - F5 - E5
+            659.25, 0.0, 880.00, 783.99, 698.46, 659.25,
+            // M5 (Gm): G5 - Bb5 - D6 - C#6 - Bb5 - A5
+            783.99, 932.33, 1174.66, 1108.73, 932.33, 880.00,
+            // M6 (Dm/F): A5 - F5 - D5 - E5 - F5 - A5
+            880.00, 698.46, 587.33, 659.25, 698.46, 880.00,
+            // M7 (Edim): Bb5 - G5 - E5 - G5 - Bb5 - G5
+            932.33, 783.99, 659.25, 783.99, 932.33, 783.99,
+            // M8 (A7): A5 - - - G5 - F5 - E5 - C#5
+            880.00, 0.0, 783.99, 698.46, 659.25, 554.37
+        )
+        val bassRoots = doubleArrayOf(
+            146.83, // D3
+            138.59, // C#3
+            116.54, // Bb2
+            110.00, // A2
+            98.00,  // G2
+            87.31,  // F2
+            82.41,  // E2
+            110.00  // A2
+        )
+        val organChords = arrayOf(
+            doubleArrayOf(293.66, 349.23, 440.00), // Dm
+            doubleArrayOf(277.18, 329.63, 440.00), // A/C#
+            doubleArrayOf(233.08, 293.66, 349.23), // Bb
+            doubleArrayOf(220.00, 277.18, 329.63), // A7
+            doubleArrayOf(196.00, 233.08, 293.66), // Gm
+            doubleArrayOf(174.61, 220.00, 293.66), // Dm/F
+            doubleArrayOf(164.81, 196.00, 233.08), // Edim
+            doubleArrayOf(220.00, 277.18, 329.63)  // A7
+        )
+
+        musicTimerId = window.setInterval({
+            if (!musicEnabled || volume <= 0.01) return@setInterval
+            val step = musicStep
+            val idx = step % 48
+            val measure = idx / 6
+            val beatInBar = idx % 6
+            musicStep += 1
+
+            val root = bassRoots[measure]
+            val chord = organChords[measure]
+            val lead = melody[idx]
+
+            // 1. Gothic Cathedral Pipe Organ (3 stops: 8' + 4' + dark sub) on downbeat & beat 4!
+            if (beatInBar == 0) {
+                val chordDur = dur * 5.8
+                for (hz in chord) {
+                    playRichTone(hz, chordDur, "sawtooth", 0.024 * volume, filterHz = 1250.0, detuneCents = -5.0, sendReverb = true, attackSec = 0.03)
+                    playRichTone(hz * 2.0, chordDur * 0.85, "triangle", 0.014 * volume, filterHz = 2100.0, detuneCents = 5.0, sendReverb = true, attackSec = 0.03)
+                }
+                // Deep Pedal Pipe + Orchestral Timpani Boom on 1!
+                playRichTone(root, dur * 3.0, "sawtooth", 0.095 * volume, filterHz = 480.0, sendReverb = true)
+                playSweep(115.0, 42.0, 0.16, "sine", 0.14 * volume)
+            } else if (beatInBar == 3) {
+                // Waltz accent on beat 4 (6/8 pulse!)
+                playRichTone(root * 1.5, dur * 1.6, "triangle", 0.070 * volume, filterHz = 720.0, sendReverb = false)
+                playNoiseBurst(0.08, 1650.0, "bandpass", 0.065 * volume, sendReverb = true)
+            }
+
+            // 2. Sharp Baroque Harpsichord arpeggios on every eighth note!
+            val harpHz = chord[beatInBar % 3] * (if (beatInBar >= 3) 2.0 else 1.0)
+            playRichTone(harpHz, dur * 0.65, "sawtooth", 0.032 * volume, filterHz = 3600.0, sendReverb = true, attackSec = 0.003)
+
+            // 3. Dramatic Violin / Organ Lead Melody!
+            if (lead > 0.0) {
+                playRichTone(lead, dur * 1.25, "sawtooth", 0.060 * volume, filterHz = if (phase == 3) 3400.0 else 2500.0, detuneCents = 4.0, sendReverb = true, attackSec = 0.012)
+                if (phase >= 2) {
+                    playRichTone(lead * 0.5, dur * 1.15, "triangle", 0.035 * volume, filterHz = 1800.0, detuneCents = -4.0, sendReverb = true)
+                }
+            }
+
+            // 4. Driving Battle Percussion in Phase 2 & 3
+            if (phase >= 2 && (beatInBar == 2 || beatInBar == 5)) {
+                playNoiseBurst(0.035, 6800.0, "highpass", 0.030 * volume, sendReverb = false)
+            }
+            if (phase == 3 && beatInBar == 4) {
+                playSweep(140.0, 46.0, 0.09, "sine", 0.10 * volume)
+            }
+        }, stepMs)
+    }
+
     fun stopMusic() {
         isPlayingLevel = false
         val id = musicTimerId
@@ -224,7 +326,7 @@ class WebSoundManager {
         if (!sfxEnabled || volume <= 0.01) return
         unlock()
         val gain = 0.22 * volume
-        val deluxe = (currentLevelId == 40)
+        val deluxe = (currentLevelId >= 40)
         when (event) {
             GameSoundEvent.PLAYER_SHOT -> {
                 playSweep(780.0, 320.0, 0.08, "square", gain)

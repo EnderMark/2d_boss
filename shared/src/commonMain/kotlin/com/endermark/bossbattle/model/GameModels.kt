@@ -484,7 +484,22 @@ class EngineInternalState(
     var amidarPowerTimer: Float = 0f,
     var amidarCornersClaimed: Boolean = false,
     var amidarBoxesFilled: Int = 0,
-    var amidarBossInvuln: Float = 0f
+    var amidarBossInvuln: Float = 0f,
+    // NIGHTMARE KING (Level 41) + Cinematic Hitstop & Screen Shake
+    var hitstopTimer: Float = 0f,
+    var screenShakeTimer: Float = 0f,
+    var screenShakeIntensity: Float = 0f,
+    var nkgState: Int = 0,
+    var nkgStateTimer: Float = 0f,
+    var nkgSubStep: Int = 0,
+    var nkgAttackCount: Int = 0,
+    var nkgHitsToStagger: Int = 0,
+    var nkgPufferThreshold: Int = 3,
+    var nkgTargetX: Float = 500f,
+    var nkgTargetY: Float = 1100f,
+    var nkgCloakOpen: Float = 0f,
+    var nkgSlashArcTimer: Float = 0f,
+    val nkgAfterimages: MutableList<Float> = mutableListOf()
 )
 
 class BomberBomb(
