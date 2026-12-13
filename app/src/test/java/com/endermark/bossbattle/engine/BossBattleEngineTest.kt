@@ -20,7 +20,7 @@ class BossBattleEngineTest {
 
     @Test
     fun levelCatalogContainsAllThirtyFiveLevels() {
-        assertEquals(41, LevelCatalog.levels.size)
+        assertEquals(43, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -1344,5 +1344,65 @@ class BossBattleEngineTest {
         engine.update(0.05f)
         assertEquals(11, engine.state.internal.nkgState) // PUFFERFISH!
     }
+
+    @Test
+    fun samuraiDuelLevel42NoShieldAndPostureWork() {
+        val engine = BossBattleEngine(level = LevelCatalog.LEVEL_42)
+        engine.startGame()
+        engine.state.introDialogTimer = 0f
+        assertTrue(LevelCatalog.LEVEL_42.enableSamuraiDuel)
+        assertFalse("Level 42 must NOT have shield", LevelCatalog.LEVEL_42.hasShield)
+        assertEquals(ArenaTheme.CRIMSON_TORII, LevelCatalog.LEVEL_42.arenaTheme)
+
+        // Trying to block must have no effect!
+        engine.setBlocking(true)
+        assertFalse(engine.state.player.isBlocking)
+
+        // Hit Kurohane and verify hitstop + screen shake
+        repeat(6) { engine.update(0.05f) }
+        val hpBefore = engine.state.boss.hp
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.vy = 0f
+        engine.state.player.facingDir = 1
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertTrue(engine.state.boss.hp < hpBefore)
+        assertTrue(engine.state.internal.hitstopTimer > 0f)
+        assertTrue(engine.state.internal.screenShakeTimer > 0f)
+    }
+
+    @Test
+    fun eventHorizonLevel43SpaceshipPhasesWork() {
+        val engine = BossBattleEngine(level = LevelCatalog.LEVEL_43)
+        engine.startGame()
+        engine.state.introDialogTimer = 0f
+        assertTrue(LevelCatalog.LEVEL_43.enableEventHorizon)
+        assertEquals(BattleMode.FREE_FLIGHT_SHOOTER, LevelCatalog.LEVEL_43.mode)
+        assertEquals(ArenaTheme.EVENT_HORIZON, LevelCatalog.LEVEL_43.arenaTheme)
+
+        // Twin wing plasma cannons fire 2 bolts!
+        engine.setFiring(true)
+        engine.update(0.016f)
+        assertEquals(2, engine.state.projectiles.count { it.fromPlayer })
+
+        // Transition to Phase 2 at <= 66% HP spawns 2 Singularity Satellites
+        engine.state.boss.hp = (engine.state.boss.maxHp * 0.65f).toInt()
+        engine.state.projectiles.add(
+            Projectile(
+                x = engine.state.boss.x,
+                y = engine.state.boss.y,
+                vx = 0f,
+                vy = 0f,
+                radius = 12f,
+                fromPlayer = true,
+                damage = 10
+            )
+        )
+        engine.update(0.016f)
+        assertEquals(2, engine.state.boss.phase)
+        assertEquals(2, engine.state.turrets.size)
+    }
 }
+
 

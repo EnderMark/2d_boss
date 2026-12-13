@@ -172,6 +172,8 @@ private fun initApp() {
         val card = document.createElement("button") as HTMLButtonElement
         card.className = "level-card"
         val badge = when {
+            level.enableEventHorizon -> "🚀 SPAZIO • BUCO NERO 🚀"
+            level.enableSamuraiDuel -> "⚔ SAMURAI • NO SCUDO ⚔"
             level.enableNightmareKing -> "⚔ HOLLOW • INCUBO ⚔"
             level.enableAuroraValkyrie -> "★ DELUXE • AURORA ★"
             level.enableSigridMuse -> "MUSE LIVE • 4 FASI"
@@ -333,7 +335,7 @@ private fun initApp() {
             applyInputs()
             eng.update(dt)
             fireTapPending = false
-            if (eng.level.enableSigrid || eng.level.enableNevan || eng.level.enableSigridMuse || eng.level.enableAuroraValkyrie || eng.level.enableNightmareKing) {
+            if (eng.level.enableSigrid || eng.level.enableNevan || eng.level.enableSigridMuse || eng.level.enableAuroraValkyrie || eng.level.enableNightmareKing || eng.level.enableSamuraiDuel || eng.level.enableEventHorizon) {
                 sound.setPhase(eng.state.boss.phase)
             }
             for (evt in eng.drainSoundEvents()) {

@@ -34,7 +34,9 @@ enum class ArenaTheme {
     AMIDAR_CIRCUIT,
     SIGRID_MUSE_CONCERT,
     AURORA_CATHEDRAL,
-    NIGHTMARE_SANCTUM
+    NIGHTMARE_SANCTUM,
+    CRIMSON_TORII,
+    EVENT_HORIZON
 }
 
 class BossLevel(
@@ -77,6 +79,8 @@ class BossLevel(
     val enableSigridMuse: Boolean = false,
     val enableAuroraValkyrie: Boolean = false,
     val enableNightmareKing: Boolean = false,
+    val enableSamuraiDuel: Boolean = false,
+    val enableEventHorizon: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -881,6 +885,47 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_42 = BossLevel(
+        id = 42,
+        title = "LIVELLO 42 • DUELLO LUNARE",
+        bossName = "KURO",
+        subtitle = "Duello Samurai (NO SCUDO!) • Iaijutsu fulmineo, petali di Sakura, Taiko & Shamisen in 3 fasi e Hitstop cinematografico!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.CRIMSON_TORII,
+        hasShield = false,
+        bossMaxHp = 400,
+        multiPhase = true,
+        enablePlatforms = false,
+        enableLasers = true,
+        enableSamuraiDuel = true,
+        bossBaseSpeed = 320f,
+        bossAttackInterval = 1.15f,
+        bossEnragedAttackInterval = 0.82f,
+        bossProjectileSpeed = 540f,
+        bossEnragedProjectileSpeed = 680f,
+        isUnlocked = true
+    )
+
+    val LEVEL_43 = BossLevel(
+        id = 43,
+        title = "LIVELLO 43 • ORIZZONTE EVENTI",
+        bossName = "NOVA",
+        subtitle = "Navicella • Buco Nero Gargantua, Anelli Astrolabio, Lente Gravitazionale, Laser Relativistici e Sinfonia Synthwave Cosmica!",
+        mode = BattleMode.FREE_FLIGHT_SHOOTER,
+        arenaTheme = ArenaTheme.EVENT_HORIZON,
+        hasShield = false,
+        bossMaxHp = 480,
+        multiPhase = true,
+        enableLasers = true,
+        enableEventHorizon = true,
+        bossBaseSpeed = 240f,
+        bossAttackInterval = 1.10f,
+        bossEnragedAttackInterval = 0.80f,
+        bossProjectileSpeed = 480f,
+        bossEnragedProjectileSpeed = 600f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -922,7 +967,9 @@ object LevelCatalog {
         LEVEL_38,
         LEVEL_39,
         LEVEL_40,
-        LEVEL_41
+        LEVEL_41,
+        LEVEL_42,
+        LEVEL_43
     )
 
     fun findById(id: Int): BossLevel {

@@ -215,6 +215,32 @@ object BossSoundtracks {
                     }
                 }
             }
+            42 -> { // Kurohane — Moonlit Samurai Duel (Hirajoshi pentatonic Taiko & Shamisen!)
+                when (effectivePhase) {
+                    1 -> {
+                        rootMidi = 62; scaleIdx = 3; stepMs = 132; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE
+                    }
+                    2 -> {
+                        rootMidi = 62; scaleIdx = 3; stepMs = 120; leadWave = WaveKind.SAW; bassWave = WaveKind.TRIANGLE
+                    }
+                    else -> {
+                        rootMidi = 64; scaleIdx = 4; stepMs = 110; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                }
+            }
+            43 -> { // Astrion — Event Horizon Space Opera (C Minor Synthwave!)
+                when (effectivePhase) {
+                    1 -> {
+                        rootMidi = 60; scaleIdx = 0; stepMs = 128; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                    2 -> {
+                        rootMidi = 60; scaleIdx = 5; stepMs = 118; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
+                    }
+                    else -> {
+                        rootMidi = 63; scaleIdx = 5; stepMs = 108; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                }
+            }
             3, 14 -> { // Hanoi / Spa (pentatonic Eastern)
                 rootMidi = 64 - (id % 3); scaleIdx = 3; stepMs = 165; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE
             }

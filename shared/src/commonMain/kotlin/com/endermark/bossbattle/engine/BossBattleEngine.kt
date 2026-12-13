@@ -320,7 +320,7 @@ class BossBattleEngine(
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
-        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing)) 4.8f else 0f
+        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon)) 4.8f else 0f
         state.cameraX = 0f
         state.cameraY = 0f
         pendingSoundEvents.clear()
@@ -491,6 +491,9 @@ class BossBattleEngine(
             if (level.enableNightmareKing) {
                 enterNightmareKing()
             }
+            if (level.enableSamuraiDuel) {
+                enterSamuraiDuel()
+            }
             if (level.enableNevan) {
                 enterNevanPhase1()
             }
@@ -574,6 +577,8 @@ class BossBattleEngine(
                 initMrDoArena()
             } else if (level.enableAmidar) {
                 initAmidarArena()
+            } else if (level.enableEventHorizon) {
+                enterEventHorizon()
             }
             if (level.enableBoardOfDirectors) {
                 state.secondaryBoss = Boss(
@@ -623,7 +628,7 @@ class BossBattleEngine(
             return
         }
 
-        if (level.enableNightmareKing) {
+        if (level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon) {
             if (state.internal.screenShakeTimer > 0f) {
                 state.internal.screenShakeTimer = max(0f, state.internal.screenShakeTimer - dt)
             }
@@ -743,18 +748,38 @@ class BossBattleEngine(
             emitSound(GameSoundEvent.PLAYER_SHOT)
             val cosA = cos(player.angle.toDouble()).toFloat()
             val sinA = sin(player.angle.toDouble()).toFloat()
-            state.projectiles.add(
-                Projectile(
-                    x = player.x + cosA * (player.radius + 10f),
-                    y = player.y + sinA * (player.radius + 10f),
-                    vx = cosA * FREE_FLIGHT_BOLT_SPEED,
-                    vy = sinA * FREE_FLIGHT_BOLT_SPEED,
-                    radius = 12f,
-                    fromPlayer = true,
-                    damage = 8,
-                    kind = ProjectileKind.PLAYER_BOLT
+            if (level.enableEventHorizon) {
+                // Twin wing-mounted plasma cannons for the Starfighter!
+                val perpX = -sinA * 14f
+                val perpY = cosA * 14f
+                for (side in floatArrayOf(-1f, 1f)) {
+                    state.projectiles.add(
+                        Projectile(
+                            x = player.x + cosA * (player.radius + 8f) + perpX * side,
+                            y = player.y + sinA * (player.radius + 8f) + perpY * side,
+                            vx = cosA * (FREE_FLIGHT_BOLT_SPEED * 1.15f),
+                            vy = sinA * (FREE_FLIGHT_BOLT_SPEED * 1.15f),
+                            radius = 10f,
+                            fromPlayer = true,
+                            damage = 5,
+                            kind = ProjectileKind.PLAYER_BOLT
+                        )
+                    )
+                }
+            } else {
+                state.projectiles.add(
+                    Projectile(
+                        x = player.x + cosA * (player.radius + 10f),
+                        y = player.y + sinA * (player.radius + 10f),
+                        vx = cosA * FREE_FLIGHT_BOLT_SPEED,
+                        vy = sinA * FREE_FLIGHT_BOLT_SPEED,
+                        radius = 12f,
+                        fromPlayer = true,
+                        damage = 8,
+                        kind = ProjectileKind.PLAYER_BOLT
+                    )
                 )
-            )
+            }
             player.fireCooldown = FREE_FLIGHT_FIRE_INTERVAL
         }
     }
@@ -771,6 +796,11 @@ class BossBattleEngine(
         }
         if (boss.stunTimer > 0f) {
             boss.stunTimer = max(0f, boss.stunTimer - dt)
+            return
+        }
+
+        if (level.enableEventHorizon) {
+            updateEventHorizonBoss(dt)
             return
         }
 
@@ -1946,6 +1976,10 @@ class BossBattleEngine(
             updateNightmareKingBoss(dt)
             return
         }
+        if (level.enableSamuraiDuel) {
+            updateSamuraiDuelBoss(dt)
+            return
+        }
         if (level.enableNevan) {
             updateNevanBoss(dt)
             return
@@ -2304,7 +2338,7 @@ class BossBattleEngine(
             }
 
             // Boss body contact vs Player (skip if boss is stunned, Selene, Efesto, Sigrid, Nevan, Seraphina, or Nightmare King!)
-            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableAuroraValkyrie && !level.enableNightmareKing && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
+            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableAuroraValkyrie && !level.enableNightmareKing && !level.enableSamuraiDuel && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
                     player.x, player.y, player.radius * 0.9f,
                     boss.x, boss.y, boss.radius * 0.85f
                 )
@@ -4592,6 +4626,70 @@ class BossBattleEngine(
                     emitSound(GameSoundEvent.ARMOR_BREAK)
                     spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 28)
                 }
+            }
+        } else if (level.enableSamuraiDuel) {
+            // Sekiro / Samurai Duel impact weight: crisp Hitstop + golden katana sparks + Posture Break!
+            val internal = state.internal
+            boss.hitFlashTimer = 0.15f
+            internal.hitstopTimer = 0.050f
+            internal.screenShakeTimer = 0.14f
+            internal.screenShakeIntensity = 11f
+            spawnHitParticles(hitX, hitY, color = 0xFFFFD54F.toInt(), count = 16)
+            spawnHitParticles(hitX, hitY, color = 0xFFFF5252.toInt(), count = 8)
+
+            if (boss.phase == 1 && boss.hpRatio <= 0.66f) {
+                boss.phase = 2
+                state.phaseFlashTimer = 0.55f
+                internal.screenShakeTimer = 0.28f
+                internal.screenShakeIntensity = 16f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+            } else if (boss.phase == 2 && boss.hpRatio <= 0.33f) {
+                boss.phase = 3
+                state.phaseFlashTimer = 0.65f
+                internal.screenShakeTimer = 0.34f
+                internal.screenShakeIntensity = 20f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+            }
+
+            // Posture Break every 10 hits!
+            if (!boss.isStunned) {
+                internal.nkgHitsToStagger += 1
+                if (internal.nkgHitsToStagger >= 10) {
+                    internal.nkgHitsToStagger = 0
+                    boss.stunTimer = 2.60f
+                    internal.nkgState = 12
+                    internal.nkgStateTimer = 2.60f
+                    state.lasers.clear()
+                    boss.y = state.groundY - boss.radius
+                    internal.screenShakeTimer = 0.25f
+                    internal.screenShakeIntensity = 16f
+                    emitSound(GameSoundEvent.ARMOR_BREAK)
+                    spawnHitParticles(boss.x, boss.y, color = 0xFFFFD54F.toInt(), count = 30)
+                }
+            }
+        } else if (level.enableEventHorizon) {
+            // Space Opera plasma impact: crisp micro-shake + amber-violet singularity sparks!
+            val internal = state.internal
+            boss.hitFlashTimer = 0.10f
+            internal.screenShakeTimer = 0.07f
+            internal.screenShakeIntensity = 5f
+            spawnHitParticles(hitX, hitY, color = 0xFFFFAB40.toInt(), count = 8)
+            spawnHitParticles(hitX, hitY, color = 0xFFE040FB.toInt(), count = 5)
+
+            if (boss.phase == 1 && boss.hpRatio <= 0.66f) {
+                boss.phase = 2
+                state.phaseFlashTimer = 0.60f
+                internal.screenShakeTimer = 0.30f
+                internal.screenShakeIntensity = 16f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+                spawnEventHorizonSatellites()
+            } else if (boss.phase == 2 && boss.hpRatio <= 0.33f) {
+                boss.phase = 3
+                state.phaseFlashTimer = 0.70f
+                internal.screenShakeTimer = 0.38f
+                internal.screenShakeIntensity = 20f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+                spawnEventHorizonSatellites()
             }
         } else if (level.enableNevan) {
             boss.hitFlashTimer = 0.22f
@@ -9918,9 +10016,514 @@ class BossBattleEngine(
         }
     }
 
+    // =========================================================================
+    // LEVEL 42: KUROHANE — MOONLIT SAMURAI DUEL (NO SHIELD!)
+    // Pure timing, spacing & double-jump choreography with Hitstop & Screen Shake
+    // =========================================================================
+    private fun enterSamuraiDuel() {
+        val boss = state.boss
+        val internal = state.internal
+        boss.phase = 1
+        boss.x = state.worldWidth * 0.74f
+        boss.y = state.groundY - boss.radius
+        boss.facingDir = -1
+        boss.vanishTimer = 0f
+        boss.stunTimer = 0f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.platforms.clear()
+
+        internal.hitstopTimer = 0f
+        internal.screenShakeTimer = 0f
+        internal.screenShakeIntensity = 0f
+        internal.nkgState = 1 // Opening Katana Salute
+        internal.nkgStateTimer = 0.70f
+        internal.nkgSubStep = 0
+        internal.nkgAttackCount = 0
+        internal.nkgHitsToStagger = 0
+        internal.nkgCloakOpen = 0f
+        internal.nkgSlashArcTimer = 0f
+        internal.nkgAfterimages.clear()
+    }
+
+    private fun updateSamuraiDuelBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val internal = state.internal
+        val w = state.worldWidth
+        val floorY = state.groundY - boss.radius
+        val phase = boss.phase
+        val speedMult = when (phase) {
+            3 -> 1.24f
+            2 -> 1.12f
+            else -> 1.0f
+        }
+
+        // Fade golden blade afterimages
+        var i = 0
+        while (i + 2 < internal.nkgAfterimages.size) {
+            internal.nkgAfterimages[i + 2] -= dt * 3.8f
+            if (internal.nkgAfterimages[i + 2] <= 0f) {
+                internal.nkgAfterimages.removeAt(i)
+                internal.nkgAfterimages.removeAt(i)
+                internal.nkgAfterimages.removeAt(i)
+            } else {
+                i += 3
+            }
+        }
+        if (internal.nkgSlashArcTimer > 0f) {
+            internal.nkgSlashArcTimer = max(0f, internal.nkgSlashArcTimer - dt)
+        }
+
+        fun checkBladeHit(radiusScale: Float = 0.86f): Boolean {
+            if (!player.isInvulnerable && circlesCollide(player.x, player.y, player.radius * 0.84f, boss.x, boss.y, boss.radius * radiusScale)) {
+                applyDamageToPlayer(1)
+                if (state.status == GameStatus.PLAYING) {
+                    player.invulnerableTimer = 1.25f
+                    internal.hitstopTimer = 0.058f
+                    internal.screenShakeTimer = 0.22f
+                    internal.screenShakeIntensity = 15f
+                }
+                return true
+            }
+            return false
+        }
+
+        fun returnToStance(delay: Float = 0.55f) {
+            internal.nkgState = 0
+            internal.nkgStateTimer = delay / speedMult
+            internal.nkgSubStep = 0
+            boss.y = floorY
+        }
+
+        internal.nkgStateTimer -= dt
+
+        when (internal.nkgState) {
+            0 -> {
+                // DUELING STANCE: agile footwork facing the player, then picks next move!
+                boss.y = floorY
+                boss.facingDir = if (player.x < boss.x) -1 else 1
+                val desiredDist = 290f
+                val dx = player.x - boss.x
+                if (abs(dx) < 180f) {
+                    boss.x = (boss.x - sign(dx) * 260f * dt).coerceIn(100f, w - 100f)
+                } else if (abs(dx) > desiredDist + 90f) {
+                    boss.x = (boss.x + sign(dx) * 230f * dt).coerceIn(100f, w - 100f)
+                }
+                if (internal.nkgStateTimer <= 0f) {
+                    val moveCount = if (phase >= 2) 4 else 3
+                    val pick = internal.nkgAttackCount % moveCount
+                    internal.nkgAttackCount += 1
+                    internal.nkgSubStep = 0
+                    when (pick) {
+                        0 -> {
+                            // IAIJUTSU FLASH-DRAW
+                            boss.facingDir = if (player.x < boss.x) -1 else 1
+                            internal.nkgState = 2
+                            internal.nkgStateTimer = 0.48f / speedMult
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                        1 -> {
+                            // MOON CRESCENT WAVES
+                            boss.facingDir = if (player.x < boss.x) -1 else 1
+                            internal.nkgState = 4
+                            internal.nkgStateTimer = 0.36f / speedMult
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                        2 -> {
+                            // SAKURA GALE LEAP & SLAM
+                            internal.nkgState = 6
+                            internal.nkgStateTimer = 0.52f / speedMult
+                            internal.nkgTargetX = player.x.coerceIn(140f, w - 140f)
+                            internal.nkgTargetY = floorY
+                            emitSound(GameSoundEvent.JUMP)
+                        }
+                        else -> {
+                            // PHASE 2/3: SKY BLADE RAIN (3 vertical sword beams!)
+                            internal.nkgState = 8
+                            internal.nkgStateTimer = 0.30f
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                    }
+                }
+            }
+            1 -> {
+                // Opening Katana Salute
+                boss.y = floorY
+                boss.facingDir = if (player.x < boss.x) -1 else 1
+                if (internal.nkgStateTimer <= 0f) {
+                    returnToStance(0.30f)
+                }
+            }
+            2 -> {
+                // IAIJUTSU_PREP: crouching with blazing golden sheath glint!
+                boss.y = floorY
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 3
+                    internal.nkgStateTimer = 0.28f
+                    internal.nkgSlashArcTimer = 0.32f
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                }
+            }
+            3 -> {
+                // IAIJUTSU_DASH: blazing horizontal katana flash across the bridge!
+                nkgPushAfterimage(boss.x, boss.y)
+                boss.x = (boss.x + boss.facingDir * 1420f * speedMult * dt).coerceIn(90f, w - 90f)
+                boss.y = floorY
+                checkBladeHit(0.92f)
+                if (internal.nkgStateTimer <= 0f) {
+                    // Phase 2+: follow-up reverse Iaijutsu draw!
+                    if (phase >= 2 && internal.nkgSubStep == 0) {
+                        internal.nkgSubStep = 1
+                        boss.facingDir = if (player.x < boss.x) -1 else 1
+                        internal.nkgState = 2
+                        internal.nkgStateTimer = 0.34f / speedMult
+                        emitSound(GameSoundEvent.BOSS_CHARGE)
+                    } else {
+                        returnToStance(0.55f)
+                    }
+                }
+            }
+            4 -> {
+                // MOON_WAVES_PREP
+                boss.y = floorY
+                boss.facingDir = if (player.x < boss.x) -1 else 1
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 5
+                    internal.nkgStateTimer = 0.05f
+                    internal.nkgSubStep = 0
+                }
+            }
+            5 -> {
+                // MOON_WAVES_CAST: 3 alternating low/mid crescent energy waves!
+                boss.y = floorY
+                if (internal.nkgStateTimer <= 0f) {
+                    val dir = if (boss.facingDir >= 0) 1f else -1f
+                    val isHigh = (internal.nkgSubStep % 2 == 1)
+                    val waveY = if (isHigh) state.groundY - 125f else state.groundY - 40f
+                    state.projectiles.add(
+                        Projectile(
+                            x = boss.x + dir * 48f,
+                            y = waveY,
+                            vx = dir * (560f * speedMult),
+                            vy = 0f,
+                            radius = 19f,
+                            fromPlayer = false,
+                            damage = 1,
+                            kind = ProjectileKind.BOSS_ORB
+                        )
+                    )
+                    internal.nkgSlashArcTimer = 0.22f
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    internal.nkgSubStep += 1
+                    if (internal.nkgSubStep >= (if (phase == 3) 4 else 3)) {
+                        returnToStance(0.58f)
+                    } else {
+                        internal.nkgStateTimer = 0.30f / speedMult
+                    }
+                }
+            }
+            6 -> {
+                // SAKURA_LEAP_PREP: leaps high above the bridge, aiming down at player!
+                val targetY = 740f
+                boss.x += (internal.nkgTargetX - boss.x) * min(1f, dt * 6f)
+                boss.y += (targetY - boss.y) * min(1f, dt * 7f)
+                internal.nkgTargetX = player.x.coerceIn(130f, w - 130f)
+                internal.nkgTargetY = floorY
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 7
+                    internal.nkgStateTimer = 0.32f
+                    internal.nkgSlashArcTimer = 0.34f
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                }
+            }
+            7 -> {
+                // SAKURA_SLAM: plummets straight down & unleashes twin bridge shockwaves!
+                nkgPushAfterimage(boss.x, boss.y)
+                boss.y = min(floorY, boss.y + 1850f * speedMult * dt)
+                checkBladeHit(0.95f)
+                if (boss.y >= floorY - 2f || internal.nkgStateTimer <= 0f) {
+                    boss.y = floorY
+                    internal.screenShakeTimer = 0.24f
+                    internal.screenShakeIntensity = 15f
+                    emitSound(GameSoundEvent.LASER_FIRE)
+                    spawnHitParticles(boss.x, state.groundY - 8f, color = 0xFFFFD54F.toInt(), count = 24)
+                    // Twin ground shockwaves traveling left and right — jump over them!
+                    for (dir in floatArrayOf(-1f, 1f)) {
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + dir * 42f,
+                                y = state.groundY - 32f,
+                                vx = dir * (510f * speedMult),
+                                vy = 0f,
+                                radius = 20f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.BOSS_ORB
+                            )
+                        )
+                    }
+                    returnToStance(0.62f)
+                }
+            }
+            8 -> {
+                // SKY_BLADE_RAIN (Phase 2 & 3): summons 3 vertical glowing moon-blade lasers!
+                boss.y = floorY
+                if (internal.nkgStateTimer <= 0f) {
+                    val beamX = player.x.coerceIn(110f, w - 110f)
+                    state.lasers.add(
+                        LaserBeam(
+                            isHorizontal = false,
+                            position = beamX,
+                            thickness = 58f,
+                            telegraphTimer = 0.56f / speedMult,
+                            activeTimer = 0.34f
+                        )
+                    )
+                    emitSound(GameSoundEvent.LASER_FIRE)
+                    internal.nkgSubStep += 1
+                    if (internal.nkgSubStep >= (if (phase == 3) 4 else 3)) {
+                        returnToStance(0.65f)
+                    } else {
+                        internal.nkgStateTimer = 0.48f / speedMult
+                    }
+                }
+            }
+            12 -> {
+                // POSTURE BROKEN! Kneels vulnerable for 2.60s (x1.5 damage)
+                boss.y = floorY
+                boss.stunTimer = max(0f, internal.nkgStateTimer)
+                if (internal.nkgStateTimer <= 0f) {
+                    boss.stunTimer = 0f
+                    returnToStance(0.35f)
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // LEVEL 43: ASTRION — EVENT HORIZON LEVIATHAN (SPACESHIP / FREE FLIGHT!)
+    // Gargantua Black Hole, Astrolabe Spirals, Relativistic Beams & Gravity Pulse
+    // =========================================================================
+    private fun enterEventHorizon() {
+        val boss = state.boss
+        val internal = state.internal
+        boss.phase = 1
+        boss.x = state.worldWidth * 0.5f
+        boss.y = 430f
+        boss.vanishTimer = 0f
+        boss.stunTimer = 0f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.turrets.clear()
+        state.minions.clear()
+
+        internal.hitstopTimer = 0f
+        internal.screenShakeTimer = 0f
+        internal.screenShakeIntensity = 0f
+        internal.nkgState = 0
+        internal.nkgStateTimer = 0.85f
+        internal.nkgSubStep = 0
+        internal.nkgAttackCount = 0
+        internal.nkgCloakOpen = 0f
+        internal.nkgAfterimages.clear()
+    }
+
+    private fun spawnEventHorizonSatellites() {
+        if (state.turrets.count { !it.isDestroyed } >= 2) return
+        state.turrets.clear()
+        val w = state.worldWidth
+        state.turrets.add(ArenaTurret(id = 1, x = w * 0.16f, y = 480f, hp = 36, maxHp = 36, fireCooldown = 1.6f))
+        state.turrets.add(ArenaTurret(id = 2, x = w * 0.84f, y = 480f, hp = 36, maxHp = 36, fireCooldown = 2.0f))
+    }
+
+    private fun updateEventHorizonBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val internal = state.internal
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val phase = boss.phase
+        val speedMult = when (phase) {
+            3 -> 1.25f
+            2 -> 1.12f
+            else -> 1.0f
+        }
+
+        // Smooth celestial figure-8 orbital glide around the upper Black Hole horizon
+        val orbitX = w * 0.5f + sin(t * 0.85f * speedMult) * (w * 0.28f)
+        val orbitY = 420f + sin(t * 1.70f * speedMult) * 95f
+        boss.x += (orbitX - boss.x) * min(1f, dt * 3.5f)
+        boss.y += (orbitY - boss.y) * min(1f, dt * 3.5f)
+
+        internal.nkgStateTimer -= dt
+
+        when (internal.nkgState) {
+            0 -> {
+                // ORBITAL DRIFT -> select next choreographed space-opera pattern!
+                internal.nkgCloakOpen = max(0f, internal.nkgCloakOpen - dt * 2f)
+                if (internal.nkgStateTimer <= 0f) {
+                    val pick = internal.nkgAttackCount % 4
+                    internal.nkgAttackCount += 1
+                    internal.nkgSubStep = 0
+                    when (pick) {
+                        0 -> {
+                            // ASTROLABE SPIRAL
+                            internal.nkgState = 1
+                            internal.nkgStateTimer = 0.05f
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                        1 -> {
+                            // RELATIVISTIC LASER BEAMS
+                            internal.nkgState = 2
+                            internal.nkgStateTimer = 0.10f
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                        2 -> {
+                            // GRAVITATIONAL LENSING PULSE + RADIAL RINGS
+                            internal.nkgState = 3
+                            internal.nkgStateTimer = 1.65f
+                            internal.nkgCloakOpen = 1f
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                        else -> {
+                            // AIMED STARLIGHT VOLLEY
+                            internal.nkgState = 4
+                            internal.nkgStateTimer = 0.05f
+                            emitSound(GameSoundEvent.BOSS_ATTACK)
+                        }
+                    }
+                }
+            }
+            1 -> {
+                // ASTROLABE SPIRAL: clean geometric rotating golden-violet plasma spiral!
+                if (internal.nkgStateTimer <= 0f) {
+                    val arms = if (phase == 3) 4 else 3
+                    val baseAngle = internal.nkgSubStep * 0.34f
+                    val spd = 340f * speedMult
+                    for (a in 0 until arms) {
+                        val ang = baseAngle + a * (2f * kotlin.math.PI.toFloat() / arms)
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + cos(ang) * 56f,
+                                y = boss.y + sin(ang) * 56f,
+                                vx = cos(ang) * spd,
+                                vy = sin(ang) * spd,
+                                radius = 14f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.BOSS_ORB
+                            )
+                        )
+                    }
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    internal.nkgSubStep += 1
+                    if (internal.nkgSubStep >= 10) {
+                        internal.nkgState = 0
+                        internal.nkgStateTimer = 0.95f / speedMult
+                    } else {
+                        internal.nkgStateTimer = 0.18f / speedMult
+                    }
+                }
+            }
+            2 -> {
+                // RELATIVISTIC BEAMS: telegraphed cross-grid lasers!
+                if (internal.nkgStateTimer <= 0f) {
+                    val isHoriz = (internal.nkgSubStep % 2 == 1)
+                    val pos = if (isHoriz) player.y.coerceIn(320f, h - 180f) else player.x.coerceIn(120f, w - 120f)
+                    state.lasers.add(
+                        LaserBeam(
+                            isHorizontal = isHoriz,
+                            position = pos,
+                            thickness = 54f,
+                            telegraphTimer = 0.72f / speedMult,
+                            activeTimer = 0.42f
+                        )
+                    )
+                    emitSound(GameSoundEvent.LASER_FIRE)
+                    internal.nkgSubStep += 1
+                    val beamCount = if (phase >= 2) 3 else 2
+                    if (internal.nkgSubStep >= beamCount) {
+                        internal.nkgState = 0
+                        internal.nkgStateTimer = 1.15f / speedMult
+                    } else {
+                        internal.nkgStateTimer = 0.55f / speedMult
+                    }
+                }
+            }
+            3 -> {
+                // GRAVITATIONAL LENSING PULSE: gentle pull toward Black Hole + expanding ring!
+                val pullDx = boss.x - player.x
+                val pullDy = boss.y - player.y
+                val dist = max(60f, hypot(pullDx, pullDy))
+                val pullStrength = if (phase == 3) 145f else 110f
+                player.x = (player.x + (pullDx / dist) * pullStrength * dt).coerceIn(player.radius + ARENA_PADDING, w - player.radius - ARENA_PADDING)
+                player.y = (player.y + (pullDy / dist) * pullStrength * dt).coerceIn(220f, h - player.radius - ARENA_PADDING)
+
+                if (internal.nkgSubStep == 0 && internal.nkgStateTimer <= 1.25f) {
+                    internal.nkgSubStep = 1
+                    val count = if (phase == 3) 12 else 9
+                    for (k in 0 until count) {
+                        val ang = k * (2f * kotlin.math.PI.toFloat() / count) + t
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + cos(ang) * 60f,
+                                y = boss.y + sin(ang) * 60f,
+                                vx = cos(ang) * (310f * speedMult),
+                                vy = sin(ang) * (310f * speedMult),
+                                radius = 15f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.BOSS_ORB
+                            )
+                        )
+                    }
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                }
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgCloakOpen = 0f
+                    internal.nkgState = 0
+                    internal.nkgStateTimer = 0.85f / speedMult
+                }
+            }
+            4 -> {
+                // AIMED STARLIGHT VOLLEY: 3 aimed 5-way fans!
+                if (internal.nkgStateTimer <= 0f) {
+                    val aim = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble()).toFloat()
+                    val spread = if (phase >= 2) 2 else 1
+                    for (s in -spread..spread) {
+                        val ang = aim + s * 0.22f
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + cos(ang) * 58f,
+                                y = boss.y + sin(ang) * 58f,
+                                vx = cos(ang) * (460f * speedMult),
+                                vy = sin(ang) * (460f * speedMult),
+                                radius = 14f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.BOSS_ORB
+                            )
+                        )
+                    }
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    internal.nkgSubStep += 1
+                    if (internal.nkgSubStep >= 3) {
+                        internal.nkgState = 0
+                        internal.nkgStateTimer = 0.90f / speedMult
+                    } else {
+                        internal.nkgStateTimer = 0.36f / speedMult
+                    }
+                }
+            }
+        }
+    }
+
     private fun populateInitialPlatforms() {
         state.platforms.clear()
-        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableNevan) {
+        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableNevan) {
             // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase/enterSigridPhase/enterSigridMusePhase/enterAuroraPhase/enterNevanPhase!
             return
         }

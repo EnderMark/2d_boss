@@ -536,7 +536,7 @@ class GameRenderer {
             canvas.save()
             canvas.translate(-state.cameraX, -state.cameraY)
         }
-        val useShake = state.level.enableNightmareKing && state.internal.screenShakeTimer > 0f
+        val useShake = (state.level.enableNightmareKing || state.level.enableSamuraiDuel || state.level.enableEventHorizon) && state.internal.screenShakeTimer > 0f
         if (useShake) {
             val mag = state.internal.screenShakeIntensity * (state.internal.screenShakeTimer / 0.18f).coerceIn(0f, 1.4f)
             canvas.save()
@@ -556,6 +556,8 @@ class GameRenderer {
             ArenaTheme.SIGRID_MUSE_CONCERT -> drawSigridMuseConcertBackground(canvas, state)
             ArenaTheme.AURORA_CATHEDRAL -> drawAuroraCathedralBackground(canvas, state)
             ArenaTheme.NIGHTMARE_SANCTUM -> drawNightmareSanctumBackground(canvas, state)
+            ArenaTheme.CRIMSON_TORII -> drawCrimsonToriiBackground(canvas, state)
+            ArenaTheme.EVENT_HORIZON -> drawEventHorizonBackground(canvas, state)
             ArenaTheme.OPERA_CHAMBER -> drawOperaChamberBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
@@ -563,7 +565,7 @@ class GameRenderer {
             ArenaTheme.GOOGLE_ZURICH -> drawGoogleCampusBackground(canvas, state)
             else -> drawArenaGrid(canvas, state.worldWidth, if (isMelee) state.groundY else state.worldHeight)
         }
-        if (!state.level.enableGiantStatue && !state.level.enableNightmareKing && (isMelee || (state.level.arenaTheme != ArenaTheme.SPACE && state.level.arenaTheme != ArenaTheme.DEEP_SPACE))) {
+        if (!state.level.enableGiantStatue && !state.level.enableNightmareKing && !state.level.enableSamuraiDuel && !state.level.enableEventHorizon && (isMelee || (state.level.arenaTheme != ArenaTheme.SPACE && state.level.arenaTheme != ArenaTheme.DEEP_SPACE))) {
             drawGroundArena(canvas, state)
         }
 
@@ -606,6 +608,8 @@ class GameRenderer {
                 ArenaTheme.SIGRID_STAGE, ArenaTheme.SIGRID_MUSE_CONCERT -> drawSigridBoss(canvas, state)
                 ArenaTheme.AURORA_CATHEDRAL -> drawAuroraValkyrieBoss(canvas, state)
                 ArenaTheme.NIGHTMARE_SANCTUM -> drawNightmareKingBoss(canvas, state)
+                ArenaTheme.CRIMSON_TORII -> drawKurohaneBoss(canvas, state)
+                ArenaTheme.EVENT_HORIZON -> drawSingularityBoss(canvas, state)
                 ArenaTheme.OPERA_CHAMBER -> drawNevanBoss(canvas, state)
                 ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
                     drawAshenWardenBoss(canvas, state)
@@ -655,6 +659,8 @@ class GameRenderer {
 
         when {
             state.level.enableNightmareKing -> drawHollowKnightHero(canvas, state.player, state.elapsedTime)
+            state.level.enableSamuraiDuel -> drawSamuraiHero(canvas, state.player, state.elapsedTime)
+            state.level.enableEventHorizon -> drawStarfighterHero(canvas, state.player, state.elapsedTime)
             isMelee -> drawMeleeCharacter(canvas, state.player, state.elapsedTime, state.level.hasShield, state.level.enablePistol || state.player.statueAmmo > 0)
             isFreeFlight -> drawRotatedPlayerShip(canvas, state.player, state.elapsedTime)
             else -> drawPlayerShip(canvas, state.player, state.elapsedTime)
@@ -4556,6 +4562,8 @@ class GameRenderer {
         val isSigridMuse = state.level.enableSigridMuse
         val isAurora = state.level.enableAuroraValkyrie
         val isNightmare = state.level.enableNightmareKing
+        val isSamurai = state.level.enableSamuraiDuel
+        val isEventHorizon = state.level.enableEventHorizon
         val isNevan = state.level.enableNevan
         val total = 4.8f
         val elapsed = (total - state.introDialogTimer).coerceIn(0f, total)
@@ -4565,6 +4573,16 @@ class GameRenderer {
             else -> 2
         }
         val line1 = when {
+            isEventHorizon -> when (page) {
+                0 -> "\"Oltre l'Orizzonte degli Eventi,"
+                1 -> "\"Sfida la mia Lente Gravitazionale"
+                else -> "\"Spingi i propulsori al limite:"
+            }
+            isSamurai -> when (page) {
+                0 -> "\"Sotto questa luna piena,"
+                1 -> "\"Solo acciaio, salto e riflessi:"
+                else -> "\"Estrai la katana, ronin!"
+            }
             isNightmare -> when (page) {
                 0 -> "\"Brucia il padre, nutri il figlio..."
                 1 -> "\"Osserva i miei passi, piccolo spettro:"
@@ -4617,6 +4635,16 @@ class GameRenderer {
             }
         }
         val line2 = when {
+            isEventHorizon -> when (page) {
+                0 -> "neppure la luce può fuggire.\""
+                1 -> "e schiva i raggi relativistici!\""
+                else -> "la Singolarità ti attende!\""
+            }
+            isSamurai -> when (page) {
+                0 -> "nessuno scudo ti salverà.\""
+                1 -> "leggi il bagliore del mio Iaijutsu!\""
+                else -> "che il duello abbia inizio!\""
+            }
             isNightmare -> when (page) {
                 0 -> "il Cuore dell'Incubo si risveglia.\""
                 1 -> "ogni colpo ha un ritmo, ogni fiamma un varco.\""
@@ -4669,6 +4697,8 @@ class GameRenderer {
             }
         }
         val accent = when {
+            isEventHorizon -> 0xFFFFAB40.toInt()
+            isSamurai -> 0xFFFFD54F.toInt()
             isNightmare -> 0xFFFF1744.toInt()
             isAurora -> 0xFF69F0AE.toInt()
             isSigridMuse -> 0xFF00E5FF.toInt()
@@ -4681,6 +4711,8 @@ class GameRenderer {
             else -> 0xFF80DEEA.toInt()
         }
         val speaker = when {
+            isEventHorizon -> "ASTRION • LEVIATANO COSMICO"
+            isSamurai -> "KUROHANE • SHOGUN DELL'ECLISSI"
             isNightmare -> "GRIMM • RE SCARLATTO"
             isAurora -> "SERAPHINA • VALCHIRIA DELL'AURORA"
             isSigridMuse -> "SIGRID • CONCERTO DEI MUSE"
@@ -4703,10 +4735,17 @@ class GameRenderer {
         val boxBottom = 505f
 
         // Outer gothic card + subtle inner trim
-        scratchFillPaint.color = if (isNightmare) Color.argb(244, 10, 4, 12) else Color.argb(238, 12, 16, 32)
+        scratchFillPaint.color = when {
+            isEventHorizon -> Color.argb(244, 6, 8, 22)
+            isSamurai -> Color.argb(244, 16, 8, 12)
+            isNightmare -> Color.argb(244, 10, 4, 12)
+            else -> Color.argb(238, 12, 16, 32)
+        }
         tempRect.set(boxLeft, boxTop, boxRight, boxBottom)
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchFillPaint)
         scratchStrokePaint.color = when {
+            isEventHorizon -> 0xFFFFAB40.toInt()
+            isSamurai -> 0xFFFFD54F.toInt()
             isNightmare -> 0xFFFF1744.toInt()
             isAurora -> 0xFFA7FFEB.toInt()
             isSelene -> 0xFFFCE4EC.toInt()
@@ -4716,7 +4755,7 @@ class GameRenderer {
         }
         scratchStrokePaint.strokeWidth = 4f
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchStrokePaint)
-        scratchStrokePaint.color = Color.argb(90, if (isNightmare) 255 else if (isSelene) 244 else if (isAshen) 255 else if (isEclipse) 224 else 128, if (isNightmare) 23 else if (isSelene) 143 else if (isAshen) 171 else if (isEclipse) 64 else 222, if (isNightmare) 68 else if (isSelene) 177 else if (isAshen) 64 else if (isEclipse) 251 else 234)
+        scratchStrokePaint.color = Color.argb(90, if (isNightmare || isSamurai || isEventHorizon) 255 else if (isSelene) 244 else if (isAshen) 255 else if (isEclipse) 224 else 128, if (isSamurai) 213 else if (isEventHorizon) 171 else if (isNightmare) 23 else if (isSelene) 143 else if (isAshen) 171 else if (isEclipse) 64 else 222, if (isSamurai) 79 else if (isEventHorizon) 64 else if (isNightmare) 68 else if (isSelene) 177 else if (isAshen) 64 else if (isEclipse) 251 else 234)
         scratchStrokePaint.strokeWidth = 2f
         tempRect.set(boxLeft + 10f, boxTop + 10f, boxRight - 10f, boxBottom - 10f)
         canvas.drawRoundRect(tempRect, 16f, 16f, scratchStrokePaint)
@@ -4724,12 +4763,34 @@ class GameRenderer {
         // Left portrait medallion
         val px = boxLeft + 88f
         val py = (boxTop + boxBottom) * 0.5f - 6f
-        scratchFillPaint.color = if (isNightmare) 0xFF14050B.toInt() else 0xFF1A223B.toInt()
+        scratchFillPaint.color = if (isNightmare || isSamurai) 0xFF14050B.toInt() else if (isEventHorizon) 0xFF070818.toInt() else 0xFF1A223B.toInt()
         canvas.drawCircle(px, py, 56f, scratchFillPaint)
         scratchStrokePaint.color = accent
         scratchStrokePaint.strokeWidth = 3f
         canvas.drawCircle(px, py, 56f, scratchStrokePaint)
-        if (isNightmare) {
+        if (isEventHorizon) {
+            // Miniature Gargantua Black Hole + Golden Astrolabe Ring
+            scratchStrokePaint.color = 0xFFFFAB40.toInt()
+            scratchStrokePaint.strokeWidth = 4f
+            tempRect.set(px - 38f, py - 14f, px + 38f, py + 14f)
+            canvas.drawOval(tempRect, scratchStrokePaint)
+            scratchFillPaint.color = 0xFF030208.toInt()
+            canvas.drawCircle(px, py, 20f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFE040FB.toInt()
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawCircle(px, py, 22f, scratchStrokePaint)
+        } else if (isSamurai) {
+            // Miniature Kurohane: black Kabuto helmet, golden crescent horns, glowing amber eyes
+            scratchFillPaint.color = 0xFF1A1418.toInt()
+            canvas.drawCircle(px, py + 4f, 26f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFFD54F.toInt()
+            scratchStrokePaint.strokeWidth = 4f
+            tempRect.set(px - 28f, py - 38f, px + 28f, py + 6f)
+            canvas.drawArc(tempRect, 18f, 144f, false, scratchStrokePaint)
+            scratchFillPaint.color = 0xFFFFAB00.toInt()
+            canvas.drawCircle(px - 9f, py + 6f, 4f, scratchFillPaint)
+            canvas.drawCircle(px + 9f, py + 6f, 4f, scratchFillPaint)
+        } else if (isNightmare) {
             // Miniature Nightmare King Grimm: tall crimson-black cloak, bone-white horned mask, glowing crimson eyes
             scratchFillPaint.color = 0xFF8E001C.toInt()
             canvas.drawCircle(px, py + 24f, 28f, scratchFillPaint)
@@ -7432,6 +7493,615 @@ class GameRenderer {
             scratchStrokePaint.strokeWidth = 4.5f
             canvas.drawCircle(x, y, player.radius + 14f, scratchStrokePaint)
         }
+    }
+
+    private fun drawCrimsonToriiBackground(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val groundY = state.groundY
+        val isEclipse = state.boss.phase >= 3
+
+        // 1. Midnight Indigo-to-Crimson Japanese Moonlit Sky
+        skyGradientPaint.shader = LinearGradient(
+            0f, 0f, 0f, h,
+            if (isEclipse) {
+                intArrayOf(0xFF0A0208.toInt(), 0xFF280612.toInt(), 0xFF440B1A.toInt(), 0xFF12040A.toInt())
+            } else {
+                intArrayOf(0xFF06091A.toInt(), 0xFF121833.toInt(), 0xFF261830.toInt(), 0xFF110D1B.toInt())
+            },
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+        skyGradientPaint.shader = null
+
+        // 2. Enormous Luminous Full Moon (turns Blood-Crimson Eclipse in Phase 3!)
+        val mx = w * 0.5f
+        val my = 490f
+        val moonR = 215f
+        // Atmospheric moon halos
+        scratchFillPaint.color = if (isEclipse) Color.argb(38, 255, 40, 60) else Color.argb(32, 255, 240, 210)
+        canvas.drawCircle(mx, my, moonR * 1.65f, scratchFillPaint)
+        scratchFillPaint.color = if (isEclipse) Color.argb(56, 255, 65, 80) else Color.argb(48, 255, 246, 224)
+        canvas.drawCircle(mx, my, moonR * 1.24f, scratchFillPaint)
+        // Moon disc
+        scratchFillPaint.color = if (isEclipse) 0xFFD5002A.toInt() else 0xFFFFF6E0.toInt()
+        canvas.drawCircle(mx, my, moonR, scratchFillPaint)
+        if (isEclipse) {
+            // Dark eclipse umbra leaving a blazing crimson ring
+            scratchFillPaint.color = 0xFF12030A.toInt()
+            canvas.drawCircle(mx, my, moonR * 0.84f, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFFAB40.toInt()
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawCircle(mx, my, moonR * 0.86f, scratchStrokePaint)
+        } else {
+            // Subtle misty lunar craters
+            scratchFillPaint.color = Color.argb(24, 180, 165, 145)
+            canvas.drawCircle(mx - 62f, my - 45f, 44f, scratchFillPaint)
+            canvas.drawCircle(mx + 58f, my + 32f, 56f, scratchFillPaint)
+            canvas.drawCircle(mx + 22f, my - 78f, 28f, scratchFillPaint)
+        }
+
+        // 3. Drifting Silvery Night Clouds across the Moon
+        for (c in 0 until 4) {
+            val cx = ((t * (16f + c * 6f) + c * 280f) % (w + 360f)) - 180f
+            val cy = 360f + c * 78f
+            scratchFillPaint.color = Color.argb(42, 18, 12, 26)
+            tempRect.set(cx - 170f, cy - 22f, cx + 170f, cy + 22f)
+            canvas.drawRoundRect(tempRect, 22f, 22f, scratchFillPaint)
+        }
+
+        // 4. Towering Ancient Silhouetted Torii Gate centered against the Moon!
+        val gateW = 340f
+        val pillarW = 30f
+        val topBarY = 585f
+        val midBarY = 665f
+        // Pillars (deep vermilion-black)
+        scratchFillPaint.color = 0xFF1A070C.toInt()
+        canvas.drawRect(mx - gateW * 0.5f, topBarY, mx - gateW * 0.5f + pillarW, groundY, scratchFillPaint)
+        canvas.drawRect(mx + gateW * 0.5f - pillarW, topBarY, mx + gateW * 0.5f, groundY, scratchFillPaint)
+        // Curved top Kasagi lintel (swept upturned eaves!)
+        tempPath.reset()
+        tempPath.moveTo(mx - gateW * 0.72f, topBarY - 26f)
+        tempPath.lineTo(mx + gateW * 0.72f, topBarY - 26f)
+        tempPath.lineTo(mx + gateW * 0.64f, topBarY + 18f)
+        tempPath.lineTo(mx - gateW * 0.64f, topBarY + 18f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        // Lower Nuki tie-beam + central plaque
+        canvas.drawRect(mx - gateW * 0.58f, midBarY, mx + gateW * 0.58f, midBarY + 24f, scratchFillPaint)
+        canvas.drawRect(mx - 18f, topBarY + 16f, mx + 18f, midBarY + 4f, scratchFillPaint)
+        // Crisp crimson-gold rim highlight along the Torii gate
+        scratchStrokePaint.color = Color.argb(150, 229, 57, 53)
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawLine(mx - gateW * 0.70f, topBarY - 24f, mx + gateW * 0.70f, topBarY - 24f, scratchStrokePaint)
+        canvas.drawLine(mx - gateW * 0.5f, topBarY + 18f, mx - gateW * 0.5f, groundY, scratchStrokePaint)
+        canvas.drawLine(mx + gateW * 0.5f, topBarY + 18f, mx + gateW * 0.5f, groundY, scratchStrokePaint)
+
+        // 5. Swaying Bamboo Stalks in Depth Parallax on Left & Right
+        for (b in 0 until 8) {
+            val isLeft = b < 4
+            val baseX = if (isLeft) 34f + b * 44f else w - 34f - (b - 4) * 44f
+            val sway = sin(t * 1.3f + b * 0.9f) * 18f
+            scratchStrokePaint.color = Color.argb(if (b % 2 == 0) 210 else 130, 12, 16, 24)
+            scratchStrokePaint.strokeWidth = if (b % 2 == 0) 11f else 7f
+            canvas.drawLine(baseX, groundY, baseX + sway, 220f + (b % 3) * 90f, scratchStrokePaint)
+        }
+
+        // 6. Drifting Glowing Sakura (Cherry Blossom) Petals blowing across the wind!
+        for (p in 0 until 26) {
+            val seed = p * 53.7f
+            val px = ((w - ((t * (78f + (p % 4) * 24f) + seed * 17f) % (w + 80f))) + 40f)
+            val py = ((t * (38f + (p % 3) * 18f) + seed * 23f) % (groundY - 120f)) + 100f
+            val flutter = sin(t * 5.2f + p) * 5f
+            scratchFillPaint.color = if (p % 3 == 0) Color.argb(200, 255, 210, 225) else Color.argb(175, 255, 128, 171)
+            tempRect.set(px - 6f, py - 3.5f + flutter, px + 6f, py + 3.5f + flutter)
+            canvas.drawOval(tempRect, scratchFillPaint)
+        }
+
+        // 7. Moonlit Wooden Temple Bridge Floor + Shimmering Water Reflection
+        scratchFillPaint.color = 0xFF0A0B14.toInt()
+        canvas.drawRect(0f, groundY, w, h, scratchFillPaint)
+        // Shimmering moon reflection on dark river below the bridge
+        scratchFillPaint.color = if (isEclipse) Color.argb(55, 220, 30, 55) else Color.argb(48, 255, 240, 200)
+        tempRect.set(w * 0.24f, groundY + 12f, w * 0.76f, groundY + 56f)
+        canvas.drawOval(tempRect, scratchFillPaint)
+        // Wooden bridge planks
+        scratchStrokePaint.color = Color.argb(90, 120, 75, 65)
+        scratchStrokePaint.strokeWidth = 2.5f
+        for (k in 0..12) {
+            val bx = w * k / 12f
+            canvas.drawLine(bx, groundY, bx, groundY + 26f, scratchStrokePaint)
+        }
+        // Crisp ivory-gold moonlit floor edge
+        scratchStrokePaint.color = 0xFFFFE0B2.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawLine(0f, groundY, w, groundY, scratchStrokePaint)
+        scratchStrokePaint.color = Color.argb(160, 229, 57, 53)
+        scratchStrokePaint.strokeWidth = 2.5f
+        canvas.drawLine(0f, groundY + 5f, w, groundY + 5f, scratchStrokePaint)
+
+        // 8. Dark Ink Vignette
+        scratchFillPaint.color = Color.argb(95, 4, 5, 12)
+        canvas.drawRect(0f, 0f, w, 46f, scratchFillPaint)
+        canvas.drawRect(0f, 0f, 26f, h, scratchFillPaint)
+        canvas.drawRect(w - 26f, 0f, w, h, scratchFillPaint)
+    }
+
+    private fun drawKurohaneBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val internal = state.internal
+        val t = state.elapsedTime
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val st = internal.nkgState
+        val facing = if (boss.facingDir >= 0) 1f else -1f
+        val hitFlash = boss.hitFlashTimer > 0f
+
+        // 1. Golden Blade Afterimages during Iaijutsu Dash / Slam
+        val afters = internal.nkgAfterimages
+        var idx = 0
+        while (idx + 2 < afters.size) {
+            val ax = afters[idx]
+            val ay = afters[idx + 1]
+            val aAlpha = (afters[idx + 2] * 145f).toInt().coerceIn(0, 150)
+            if (aAlpha > 8) {
+                scratchFillPaint.color = Color.argb(aAlpha, 255, 200, 65)
+                tempPath.reset()
+                tempPath.moveTo(ax, ay - r * 1.15f)
+                tempPath.lineTo(ax + r * 0.60f, ay + r * 0.85f)
+                tempPath.lineTo(ax - r * 0.60f, ay + r * 0.85f)
+                tempPath.close()
+                canvas.drawPath(tempPath, scratchFillPaint)
+            }
+            idx += 3
+        }
+
+        // 2. Telegraphs (Blazing White-Gold Iaijutsu Cross-Glint / Leap Target Line!)
+        if (st == 2) {
+            // IAIJUTSU SHEATH CROSS-GLINT!
+            val gx = x + facing * 22f
+            val gy = y + 12f
+            val star = 44f + sin(t * 36f) * 16f
+            scratchStrokePaint.color = 0xFFFFD54F.toInt()
+            scratchStrokePaint.strokeWidth = 5f
+            canvas.drawLine(gx - star * 1.6f, gy, gx + star * 1.6f, gy, scratchStrokePaint)
+            canvas.drawLine(gx, gy - star, gx, gy + star, scratchStrokePaint)
+            scratchFillPaint.color = 0xFFFFFFFF.toInt()
+            canvas.drawCircle(gx, gy, 10f, scratchFillPaint)
+        } else if (st == 6) {
+            // SAKURA LEAP DOWNWARD TARGET LINE
+            scratchStrokePaint.color = Color.argb(170, 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawLine(x, y, internal.nkgTargetX, internal.nkgTargetY + r, scratchStrokePaint)
+            canvas.drawCircle(internal.nkgTargetX, internal.nkgTargetY + r - 6f, 18f + sin(t * 24f) * 5f, scratchStrokePaint)
+        }
+
+        val crouch = if (st == 2 || st == 12 || boss.isStunned) 18f else 0f
+        val capeSweep = when (st) {
+            3 -> -facing * 44f
+            7 -> 0f
+            else -> sin(t * 3.4f) * 10f - facing * 14f
+        }
+
+        // 3. Flowing Crimson-Gold Jinbaori Warlord Cape
+        scratchFillPaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFF7B1018.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - 28f, y - 30f + crouch)
+        tempPath.lineTo(x + 28f, y - 30f + crouch)
+        tempPath.lineTo(x + 56f + capeSweep, y + 66f)
+        tempPath.lineTo(x + capeSweep * 0.5f, y + 80f)
+        tempPath.lineTo(x - 56f + capeSweep, y + 66f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // 4. Black-and-Gold O-Yoroi Samurai Armor Torso & Shoulder Plates (Sode)
+        scratchFillPaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFF17131A.toInt()
+        tempRect.set(x - 26f, y - 28f + crouch, x + 26f, y + 52f)
+        canvas.drawRoundRect(tempRect, 12f, 12f, scratchFillPaint)
+        // Gold armor lamellar bands
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 3f
+        for (band in 0 until 4) {
+            val by = y - 10f + crouch + band * 14f
+            canvas.drawLine(x - 22f, by, x + 22f, by, scratchStrokePaint)
+        }
+        // Layered Shoulder Guards (Sode)
+        scratchFillPaint.color = 0xFF211A24.toInt()
+        tempRect.set(x - 46f, y - 28f + crouch, x - 20f, y + 10f + crouch)
+        canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+        canvas.drawRoundRect(tempRect, 8f, 8f, scratchStrokePaint)
+        tempRect.set(x + 20f, y - 28f + crouch, x + 46f, y + 10f + crouch)
+        canvas.drawRoundRect(tempRect, 8f, 8f, scratchFillPaint)
+        canvas.drawRoundRect(tempRect, 8f, 8f, scratchStrokePaint)
+
+        // 5. Iconic Horned Kabuto Helmet + Golden Crescent Crest (Maedate) + Menpo Mask
+        val headY = y - 48f + crouch
+        scratchFillPaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFF141118.toInt()
+        // Helmet bowl + neck guard (Shikoro)
+        tempPath.reset()
+        tempPath.moveTo(x - 32f, headY + 12f)
+        tempPath.lineTo(x - 24f, headY - 20f)
+        tempPath.lineTo(x, headY - 28f)
+        tempPath.lineTo(x + 24f, headY - 20f)
+        tempPath.lineTo(x + 32f, headY + 12f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // Sweeping Golden Crescent Horns (Maedate)
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 6f
+        tempRect.set(x - 38f, headY - 62f, x + 38f, headY - 6f)
+        canvas.drawArc(tempRect, 18f, 144f, false, scratchStrokePaint)
+
+        // Fierce Glowing Amber Samurai Eyes
+        scratchFillPaint.color = 0xFFFFAB00.toInt()
+        canvas.drawCircle(x - 9f + facing * 3f, headY - 2f, 4.5f, scratchFillPaint)
+        canvas.drawCircle(x + 9f + facing * 3f, headY - 2f, 4.5f, scratchFillPaint)
+
+        // 6. Massive Curved Odachi Blade
+        val bladeBaseX = x + facing * 14f
+        val bladeBaseY = y + 8f + crouch
+        val bladeTipX = if (st == 2) x - facing * 64f else x + facing * 108f
+        val bladeTipY = if (st == 2) y + 20f + crouch else y - 28f + crouch
+        scratchStrokePaint.color = 0xFFECEFF1.toInt()
+        scratchStrokePaint.strokeWidth = 6f
+        canvas.drawLine(bladeBaseX, bladeBaseY, bladeTipX, bladeTipY, scratchStrokePaint)
+        scratchStrokePaint.color = 0xFFFFFFFF.toInt()
+        scratchStrokePaint.strokeWidth = 2.5f
+        canvas.drawLine(bladeBaseX, bladeBaseY, bladeTipX, bladeTipY, scratchStrokePaint)
+
+        // 7. Sweeping Moon-Gold Iaijutsu Crescent Slash Arc!
+        if (internal.nkgSlashArcTimer > 0f || st == 3 || st == 7) {
+            val slashAlpha = if (internal.nkgSlashArcTimer > 0f) (internal.nkgSlashArcTimer * 4f).coerceIn(0.4f, 1f) else 0.9f
+            val arcR = r * 1.85f
+            tempRect.set(x - arcR, y - arcR, x + arcR, y + arcR)
+            val startAng = if (facing > 0f) -72f else 108f
+            scratchStrokePaint.color = Color.argb((slashAlpha * 235).toInt(), 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 18f
+            canvas.drawArc(tempRect, startAng, 144f, false, scratchStrokePaint)
+            scratchStrokePaint.color = Color.argb((slashAlpha * 250).toInt(), 255, 255, 255)
+            scratchStrokePaint.strokeWidth = 6f
+            canvas.drawArc(tempRect, startAng + 10f, 124f, false, scratchStrokePaint)
+        }
+
+        if (st == 12 || boss.isStunned) {
+            drawCenteredBadge(canvas, "POSTURA SPEZZATA! (x1.5)", x, y - r - 44f, 0xFFFFD54F.toInt())
+        }
+
+        val label = when (boss.phase) {
+            1 -> "FASE 1/3 • VIA DELLA LAMA"
+            2 -> "FASE 2/3 • TEMPESTA DI SAKURA"
+            else -> "FASE 3/3 • ECLISSI DEL RONIN"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(label, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawSamuraiHero(canvas: Canvas, player: Player, t: Float) {
+        val x = player.x
+        val y = player.y
+        val dir = if (player.facingDir >= 0) 1f else -1f
+        if (player.isInvulnerable && ((t * 24f).toInt() % 2 == 0)) {
+            scratchFillPaint.color = Color.argb(80, 255, 240, 200)
+            canvas.drawCircle(x, y, player.radius * 1.15f, scratchFillPaint)
+        }
+
+        // 1. Billowing Indigo Ronin Scarf & Haori Coat
+        val trail = (-player.vx * 0.045f).coerceIn(-26f, 26f) - dir * 12f
+        val lift = (player.vy * 0.02f).coerceIn(-12f, 12f)
+        // Flowing crimson-indigo scarf ribbon
+        scratchStrokePaint.color = 0xFFE53935.toInt()
+        scratchStrokePaint.strokeWidth = 7f
+        canvas.drawLine(x - dir * 6f, y - 6f, x + trail * 1.45f, y + 6f + sin(t * 14f) * 5f + lift, scratchStrokePaint)
+
+        // Indigo Haori + Dark Hakama
+        scratchFillPaint.color = 0xFF1E2D4A.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - 15f, y - 8f)
+        tempPath.lineTo(x + 15f, y - 8f)
+        tempPath.lineTo(x + 22f + trail * 0.5f, y + 32f)
+        tempPath.lineTo(x - 22f + trail * 0.5f, y + 32f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = 0xFF090D16.toInt()
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // 2. Iconic Conical Straw Kasa Hat (Ronin Silhouette!)
+        val headY = y - 18f
+        scratchFillPaint.color = 0xFF141824.toInt()
+        canvas.drawCircle(x, headY + 4f, 12f, scratchFillPaint)
+        // Wide conical bamboo Kasa hat
+        scratchFillPaint.color = 0xFFE6C88A.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x, headY - 22f)
+        tempPath.lineTo(x + 34f, headY + 3f)
+        tempPath.lineTo(x - 34f, headY + 3f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = 0xFF4E342E.toInt()
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // 3. Gleaming Curved Katana (No Shield — Pure Blade!)
+        val katBaseX = x + dir * 12f
+        val katBaseY = y + 6f
+        val katTipX = if (player.isAttacking) x + dir * 86f else x + dir * 52f
+        val katTipY = if (player.isAttacking) y - 14f else y + 14f
+        scratchStrokePaint.color = 0xFFECEFF1.toInt()
+        scratchStrokePaint.strokeWidth = 5f
+        canvas.drawLine(katBaseX, katBaseY, katTipX, katTipY, scratchStrokePaint)
+        scratchStrokePaint.color = 0xFFFFFFFF.toInt()
+        scratchStrokePaint.strokeWidth = 2f
+        canvas.drawLine(katBaseX, katBaseY, katTipX, katTipY, scratchStrokePaint)
+
+        // 4. Sweeping White-Gold Iaijutsu Crescent Slash Arc!
+        if (player.isAttacking) {
+            val slashCx = x + dir * 34f
+            val slashCy = y - 4f
+            val arcR = 78f
+            tempRect.set(slashCx - arcR, slashCy - arcR * 0.78f, slashCx + arcR, slashCy + arcR * 0.78f)
+            val startAngle = if (dir > 0f) -78f else 102f
+            scratchStrokePaint.color = Color.argb(175, 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 20f
+            canvas.drawArc(tempRect, startAngle, 156f, false, scratchStrokePaint)
+            scratchStrokePaint.color = 0xFFFFFFFF.toInt()
+            scratchStrokePaint.strokeWidth = 9f
+            canvas.drawArc(tempRect, startAngle + 8f, 140f, false, scratchStrokePaint)
+        }
+    }
+
+    private fun drawEventHorizonBackground(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val phase = state.boss.phase
+
+        // 1. Deep Obsidian Space Opera Gradient
+        skyGradientPaint.shader = LinearGradient(
+            0f, 0f, 0f, h,
+            intArrayOf(
+                0xFF020208.toInt(),
+                0xFF09061A.toInt(),
+                0xFF140826.toInt(),
+                0xFF04030D.toInt()
+            ),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+        skyGradientPaint.shader = null
+
+        // 2. Multi-Layer Parallax Starfield (64 twinkling stars)
+        for (s in 0 until 64) {
+            val seed = s * 91.37f
+            val sx = ((seed * 31.7f) % w + w) % w
+            val sy = ((seed * 17.3f + t * (14f + (s % 4) * 14f)) % h + h) % h
+            val twinkle = (110 + ((sin(t * 3.5f + s) + 1f) * 70f).toInt()).coerceIn(60, 255)
+            scratchFillPaint.color = when (s % 5) {
+                0 -> Color.argb(twinkle, 255, 224, 178)
+                1 -> Color.argb(twinkle, 180, 235, 255)
+                2 -> Color.argb(twinkle, 230, 175, 255)
+                else -> Color.argb(twinkle, 255, 255, 255)
+            }
+            canvas.drawCircle(sx, sy, if (s % 7 == 0) 3.2f else 1.8f, scratchFillPaint)
+        }
+
+        // 3. Giant Gargantua Black Hole Centerpiece (Interstellar Gravitational Lensing!)
+        val bx = w * 0.5f
+        val by = h * 0.44f
+        val bhR = 138f + if (phase == 3) sin(t * 6f) * 10f else 0f
+
+        // Relativistic Polar Light Jets (vertical cosmic shafts)
+        scratchFillPaint.color = Color.argb(if (phase == 3) 48 else 28, 170, 80, 255)
+        canvas.drawRect(bx - 28f, 0f, bx + 28f, h, scratchFillPaint)
+        scratchFillPaint.color = Color.argb(if (phase == 3) 56 else 32, 255, 190, 100)
+        canvas.drawRect(bx - 10f, 0f, bx + 10f, h, scratchFillPaint)
+
+        // Outer Cosmic Accretion Glow
+        scratchFillPaint.color = Color.argb(38, 255, 145, 0)
+        canvas.drawCircle(bx, by, bhR * 2.55f, scratchFillPaint)
+        scratchFillPaint.color = Color.argb(46, 180, 40, 255)
+        canvas.drawCircle(bx, by, bhR * 1.90f, scratchFillPaint)
+
+        // Back-half Gravitational Lensing Halo (light bent over & under the black hole!)
+        scratchStrokePaint.color = Color.argb(175, 255, 171, 64)
+        scratchStrokePaint.strokeWidth = 14f
+        canvas.drawCircle(bx, by, bhR * 1.14f, scratchStrokePaint)
+        scratchStrokePaint.color = Color.argb(210, 255, 243, 224)
+        scratchStrokePaint.strokeWidth = 5f
+        canvas.drawCircle(bx, by, bhR * 1.07f, scratchStrokePaint)
+
+        // Event Horizon Void Core (Pure Pitch-Black Singularity)
+        scratchFillPaint.color = 0xFF020105.toInt()
+        canvas.drawCircle(bx, by, bhR, scratchFillPaint)
+
+        // Sweeping Tilted Accretion Disk Rings in Front of the Black Hole!
+        val diskW = bhR * 2.95f
+        val diskH = bhR * 0.48f
+        scratchStrokePaint.color = Color.argb(135, 224, 64, 251)
+        scratchStrokePaint.strokeWidth = 18f
+        tempRect.set(bx - diskW, by - diskH, bx + diskW, by + diskH)
+        canvas.drawOval(tempRect, scratchStrokePaint)
+
+        scratchStrokePaint.color = Color.argb(220, 255, 171, 64)
+        scratchStrokePaint.strokeWidth = 10f
+        tempRect.set(bx - diskW * 0.88f, by - diskH * 0.78f, bx + diskW * 0.88f, by + diskH * 0.78f)
+        canvas.drawOval(tempRect, scratchStrokePaint)
+
+        scratchStrokePaint.color = Color.argb(230, 255, 248, 225)
+        scratchStrokePaint.strokeWidth = 3.5f
+        tempRect.set(bx - diskW * 0.78f, by - diskH * 0.62f, bx + diskW * 0.78f, by + diskH * 0.62f)
+        canvas.drawOval(tempRect, scratchStrokePaint)
+
+        // Orbiting incandescent matter streaks along the accretion ellipse
+        for (m in 0 until 14) {
+            val ang = t * (1.2f + (m % 3) * 0.45f) + m * 0.48f
+            val ox = bx + cos(ang) * (diskW * (0.68f + (m % 3) * 0.14f))
+            val oy = by + sin(ang) * (diskH * (0.68f + (m % 3) * 0.14f))
+            scratchFillPaint.color = if (m % 2 == 0) 0xFFFFE082.toInt() else 0xFFE040FB.toInt()
+            canvas.drawCircle(ox, oy, 3.8f, scratchFillPaint)
+        }
+    }
+
+    private fun drawSingularityBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val internal = state.internal
+        val t = state.elapsedTime
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val hitFlash = boss.hitFlashTimer > 0f
+
+        // 1. Expanding Gravitational Lensing Pulse Rings (when pulling player!)
+        if (internal.nkgState == 3 || internal.nkgCloakOpen > 0.1f) {
+            for (k in 0 until 3) {
+                val p = ((t * 1.4f + k * 0.33f) % 1f)
+                val ringR = r * 1.2f + (1f - p) * 240f // inward pulling rings!
+                scratchStrokePaint.color = Color.argb((p * 175).toInt(), 224, 64, 251)
+                scratchStrokePaint.strokeWidth = 4f
+                canvas.drawCircle(x, y, ringR, scratchStrokePaint)
+            }
+        }
+
+        // 2. Counter-Rotating Golden Astrolabe / Dyson Rings
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.rotate((t * 48f) % 360f)
+        scratchStrokePaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFFFFAB40.toInt()
+        scratchStrokePaint.strokeWidth = 5f
+        tempRect.set(-r * 1.45f, -r * 0.52f, r * 1.45f, r * 0.52f)
+        canvas.drawOval(tempRect, scratchStrokePaint)
+        canvas.rotate(-((t * 96f) % 360f))
+        scratchStrokePaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFFE040FB.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        tempRect.set(-r * 1.32f, -r * 0.46f, r * 1.32f, r * 0.46f)
+        canvas.drawOval(tempRect, scratchStrokePaint)
+        canvas.restore()
+
+        // 3. Crystalline Biomechanical Wing-Pylons (Left & Right)
+        for (side in floatArrayOf(-1f, 1f)) {
+            scratchFillPaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFF151026.toInt()
+            tempPath.reset()
+            tempPath.moveTo(x + side * 34f, y - 22f)
+            tempPath.lineTo(x + side * 124f, y - 54f + sin(t * 4f) * 8f)
+            tempPath.lineTo(x + side * 102f, y + 18f)
+            tempPath.lineTo(x + side * 42f, y + 36f)
+            tempPath.close()
+            canvas.drawPath(tempPath, scratchFillPaint)
+            scratchStrokePaint.color = 0xFFFFAB40.toInt()
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawPath(tempPath, scratchStrokePaint)
+            // Glowing violet plasma vein on each wing
+            scratchStrokePaint.color = 0xFFE040FB.toInt()
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawLine(x + side * 48f, y - 8f, x + side * 108f, y - 34f + sin(t * 4f) * 6f, scratchStrokePaint)
+        }
+
+        // 4. Celestial Crown Shell & Pulsing Event Horizon Core
+        scratchFillPaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFF1C1433.toInt()
+        canvas.drawCircle(x, y, r * 0.84f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawCircle(x, y, r * 0.84f, scratchStrokePaint)
+
+        // Incandescent amber photon corona + pitch-black singularity eye
+        val corePulse = 1f + sin(t * 9f) * 0.08f
+        scratchFillPaint.color = 0xFFFFAB40.toInt()
+        canvas.drawCircle(x, y, r * 0.56f * corePulse, scratchFillPaint)
+        scratchFillPaint.color = 0xFF04020A.toInt()
+        canvas.drawCircle(x, y, r * 0.40f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFFFFFF.toInt()
+        scratchStrokePaint.strokeWidth = 2.5f
+        canvas.drawCircle(x, y, r * 0.42f, scratchStrokePaint)
+
+        val label = when (boss.phase) {
+            1 -> "FASE 1/3 • ORBITA DI ACCRESCIMENTO"
+            2 -> "FASE 2/3 • LENTE GRAVITAZIONALE"
+            else -> "FASE 3/3 • COLLASSO SUPERNOVA"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(label, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawStarfighterHero(canvas: Canvas, player: Player, t: Float) {
+        val x = player.x
+        val y = player.y
+        if (player.isInvulnerable && ((t * 24f).toInt() % 2 == 0)) {
+            scratchFillPaint.color = Color.argb(80, 0, 229, 255)
+            canvas.drawCircle(x, y, player.radius * 1.25f, scratchFillPaint)
+        }
+
+        val angleDeg = (player.angle * 180f / kotlin.math.PI.toFloat()) + 90f
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.rotate(angleDeg)
+
+        // 1. Twin Cyan Plasma Engine Thruster Plumes (flickering!)
+        val thrustLen = 22f + sin(t * 48f) * 8f + (kotlin.math.hypot(player.vx, player.vy) * 0.03f)
+        for (side in floatArrayOf(-11f, 11f)) {
+            scratchFillPaint.color = Color.argb(180, 0, 229, 255)
+            tempPath.reset()
+            tempPath.moveTo(side - 6f, 22f)
+            tempPath.lineTo(side + 6f, 22f)
+            tempPath.lineTo(side, 22f + thrustLen)
+            tempPath.close()
+            canvas.drawPath(tempPath, scratchFillPaint)
+            scratchFillPaint.color = 0xFFFFFFFF.toInt()
+            canvas.drawCircle(side, 24f, 3.8f, scratchFillPaint)
+        }
+
+        // 2. Swept-Forward Metallic Cobalt & White Interceptor Wings
+        scratchFillPaint.color = 0xFF1565C0.toInt()
+        tempPath.reset()
+        tempPath.moveTo(0f, -14f)
+        tempPath.lineTo(38f, 14f)
+        tempPath.lineTo(32f, 26f)
+        tempPath.lineTo(12f, 18f)
+        tempPath.lineTo(-12f, 18f)
+        tempPath.lineTo(-32f, 26f)
+        tempPath.lineTo(-38f, 14f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = 0xFF80DEEA.toInt()
+        scratchStrokePaint.strokeWidth = 2.5f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // Twin Wing Plasma Cannon Tips
+        scratchFillPaint.color = 0xFF00E5FF.toInt()
+        canvas.drawRect(-35f, 4f, -29f, 16f, scratchFillPaint)
+        canvas.drawRect(29f, 4f, 35f, 16f, scratchFillPaint)
+
+        // 3. Sleek White-Silver Fuselage Nose
+        scratchFillPaint.color = 0xFFF5F7FA.toInt()
+        tempPath.reset()
+        tempPath.moveTo(0f, -40f)
+        tempPath.lineTo(15f, 22f)
+        tempPath.lineTo(0f, 14f)
+        tempPath.lineTo(-15f, 22f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = 0xFF0D1B2A.toInt()
+        scratchStrokePaint.strokeWidth = 2.8f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // 4. Glowing Cyan-Gold Glass Cockpit Canopy
+        scratchFillPaint.color = 0xFF00E5FF.toInt()
+        tempRect.set(-6f, -18f, 6f, 2f)
+        canvas.drawOval(tempRect, scratchFillPaint)
+        scratchFillPaint.color = 0xFFFFFFFF.toInt()
+        canvas.drawCircle(-2f, -11f, 2.2f, scratchFillPaint)
+
+        canvas.restore()
     }
 
     private fun drawOperaChamberBackground(canvas: Canvas, state: GameState) {

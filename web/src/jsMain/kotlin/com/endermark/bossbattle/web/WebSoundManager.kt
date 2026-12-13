@@ -110,6 +110,14 @@ class WebSoundManager {
             startNightmareKingSymphony(phase)
             return
         }
+        if (levelId == 42) {
+            startSamuraiDuelSymphony(phase)
+            return
+        }
+        if (levelId == 43) {
+            startEventHorizonSymphony(phase)
+            return
+        }
         val track = currentTrack
         val leadType = waveName(track.leadWave)
         val bassType = waveName(track.bassWave)
@@ -135,6 +143,150 @@ class WebSoundManager {
                 playSweep(135.0, 42.0, 0.07, "sine", 0.08 * volume)
             }
         }, track.stepMs)
+    }
+
+    private fun startSamuraiDuelSymphony(phase: Int) {
+        val stepMs = when (phase) {
+            1 -> 132
+            2 -> 118
+            else -> 106
+        }
+        val durSec = (stepMs / 1000.0) * 0.96
+        // Hirajoshi Japanese Pentatonic Scale in D (D, Eb, G, A, Bb)
+        val D3 = 146.83; val Eb3 = 155.56; val G3 = 196.00; val A3 = 220.00; val Bb3 = 233.08
+        val D4 = 293.66; val Eb4 = 311.13; val G4 = 392.00; val A4 = 440.00; val Bb4 = 466.16
+        val D5 = 587.33; val Eb5 = 622.25; val G5 = 783.99; val A5 = 880.00
+
+        // 32-step Shamisen ostinato (crisp driving Japanese duel pluck)
+        val shamisen = doubleArrayOf(
+            D4, 0.0, D4, Eb4, G4, 0.0, A4, G4,
+            Bb4, 0.0, A4, G4, Eb4, 0.0, D4, A3,
+            D4, 0.0, G4, A4, Bb4, 0.0, D5, Bb4,
+            A4, G4, Eb4, D4, A3, 0.0, D4, 0.0
+        )
+        // Haunting Shakuhachi bamboo flute melody (soaring Hirajoshi phrases)
+        val flute = doubleArrayOf(
+            D5, 0.0, 0.0, 0.0, Eb5, 0.0, D5, 0.0,
+            A4, 0.0, 0.0, 0.0, G4, 0.0, A4, Bb4,
+            D5, 0.0, 0.0, 0.0, G5, 0.0, Eb5, D5,
+            A4, 0.0, Bb4, 0.0, A4, 0.0, 0.0, 0.0
+        )
+        val droneRoots = doubleArrayOf(D3, D3, Bb3 * 0.5, A3 * 0.5)
+
+        musicTimerId = window.setInterval({
+            if (!musicEnabled || volume <= 0.01) return@setInterval
+            val step = musicStep
+            val idx = step % 32
+            musicStep += 1
+
+            // 1. Deep Atmospheric Koto/Shakuhachi Drone every 8 steps
+            if (step % 8 == 0) {
+                val root = droneRoots[(step / 8) % droneRoots.size]
+                val padDur = durSec * 7.8
+                playRichTone(root, padDur, "triangle", 0.048 * volume, filterHz = 720.0, sendReverb = true, attackSec = 0.06)
+                playRichTone(root * 1.5, padDur, "sine", 0.032 * volume, filterHz = 1100.0, sendReverb = true, attackSec = 0.08)
+            }
+
+            // 2. Crisp Shamisen Pluck (fast percussive attack)
+            val sHz = shamisen[idx]
+            if (sHz > 0.0) {
+                val shift = if (phase == 3) 1.05946 else 1.0
+                playRichTone(sHz * shift, durSec * 0.72, "sawtooth", 0.048 * volume, filterHz = 2900.0, sendReverb = true, attackSec = 0.003)
+                playRichTone(sHz * shift * 2.0, durSec * 0.30, "triangle", 0.018 * volume, filterHz = 4200.0, sendReverb = false, attackSec = 0.002)
+            }
+
+            // 3. Haunting Shakuhachi Bamboo Flute Lead
+            val fHz = flute[idx]
+            if (fHz > 0.0) {
+                val shift = if (phase == 3) 1.05946 else 1.0
+                playRichTone(fHz * shift, durSec * 2.8, "triangle", 0.064 * volume, filterHz = 2100.0, detuneCents = 4.0, sendReverb = true, attackSec = 0.035)
+                playRichTone(fHz * shift, durSec * 2.6, "sine", 0.044 * volume, filterHz = 1800.0, detuneCents = -4.0, sendReverb = true, attackSec = 0.04)
+                playNoiseBurst(0.06, 2600.0, "bandpass", 0.014 * volume, sendReverb = true)
+            }
+
+            // 4. Booming Taiko War Drums + Hyoshigi Wood Clacks!
+            val beat = idx % 8
+            if (beat == 0 || beat == 3 || (phase >= 2 && beat == 6)) {
+                playSweep(150.0, 46.0, 0.16, "sine", 0.145 * volume)
+                playNoiseBurst(0.04, 480.0, "lowpass", 0.045 * volume, sendReverb = true)
+            }
+            if (beat == 2 || beat == 5 || (phase == 3 && beat == 7)) {
+                // Sharp wooden Hyoshigi / Taiko rim clack
+                playNoiseBurst(0.028, 2400.0, "bandpass", 0.055 * volume, sendReverb = true)
+            }
+        }, stepMs)
+    }
+
+    private fun startEventHorizonSymphony(phase: Int) {
+        val stepMs = when (phase) {
+            1 -> 126
+            2 -> 116
+            else -> 105
+        }
+        val durSec = (stepMs / 1000.0) * 0.95
+        // Interstellar / Cosmic Space-Opera Synthwave in C Minor (Cm -> Ab -> Fm -> G)
+        val chords: Array<DoubleArray> = arrayOf(
+            doubleArrayOf(261.63, 311.13, 392.00), // Cm
+            doubleArrayOf(207.65, 261.63, 311.13), // Ab
+            doubleArrayOf(174.61, 207.65, 261.63), // Fm
+            doubleArrayOf(196.00, 246.94, 293.66)  // G
+        )
+        val bassRoots = doubleArrayOf(65.41, 51.91, 43.65, 49.00) // C2, Ab1, F1, G1
+        val leadMelody = doubleArrayOf(
+            523.25, 0.0, 622.25, 0.0, 783.99, 0.0, 622.25, 587.33,
+            523.25, 0.0, 415.30, 0.0, 622.25, 0.0, 523.25, 0.0,
+            698.46, 0.0, 622.25, 0.0, 523.25, 0.0, 415.30, 392.00,
+            493.88, 0.0, 587.33, 0.0, 783.99, 0.0, 698.46, 0.0
+        )
+
+        musicTimerId = window.setInterval({
+            if (!musicEnabled || volume <= 0.01) return@setInterval
+            val step = musicStep
+            val idx = step % 32
+            val bar = (idx / 8) % 4
+            musicStep += 1
+
+            // 1. Lush Interstellar Brass/String Cosmic Pad every 8 steps
+            if (step % 8 == 0) {
+                val chord = chords[bar]
+                val padDur = durSec * 7.9
+                for (hz in chord) {
+                    playRichTone(hz, padDur, "sawtooth", 0.026 * volume, filterHz = if (phase == 3) 2200.0 else 1500.0, detuneCents = -7.0, sendReverb = true, attackSec = 0.07)
+                    playRichTone(hz, padDur, "sawtooth", 0.024 * volume, filterHz = if (phase == 3) 2200.0 else 1500.0, detuneCents = 7.0, sendReverb = true, attackSec = 0.07)
+                }
+            }
+
+            // 2. Driving 16th-Note Analog Synthwave Bass Arpeggio
+            val bRoot = bassRoots[bar]
+            val bHz = if (idx % 2 == 0) bRoot else bRoot * 2.0
+            playRichTone(bHz, durSec * 0.85, "sawtooth", 0.088 * volume, filterHz = if (phase >= 2) 1150.0 else 820.0, sendReverb = false, attackSec = 0.004)
+            if (idx % 4 == 0) {
+                playTone(bRoot, durSec * 1.4, "sine", 0.085 * volume)
+            }
+
+            // 3. Shimmering Cosmic Bell Arpeggio
+            val arpNote = chords[bar][idx % 3] * 2.0
+            if (idx % 2 == 1 || phase >= 2) {
+                playRichTone(arpNote, durSec * 0.65, "triangle", 0.026 * volume, filterHz = 4400.0, sendReverb = true, attackSec = 0.005)
+            }
+
+            // 4. Soaring Sci-Fi Synth Lead
+            val lHz = leadMelody[idx]
+            if (lHz > 0.0) {
+                val mult = if (phase == 3) 1.1892 else 1.0 // modulates up minor 3rd in Phase 3!
+                playRichTone(lHz * mult, durSec * 1.75, "sawtooth", 0.056 * volume, filterHz = 3200.0, detuneCents = 5.0, sendReverb = true, attackSec = 0.012)
+                playRichTone(lHz * mult, durSec * 1.75, "triangle", 0.040 * volume, filterHz = 2800.0, detuneCents = -5.0, sendReverb = true, attackSec = 0.012)
+            }
+
+            // 5. Punchy Synthwave Kick & Gated Reverb Snare
+            val beat = idx % 8
+            if (beat == 0 || beat == 4) {
+                playSweep(155.0, 42.0, 0.11, "sine", 0.135 * volume)
+            }
+            if (beat == 2 || beat == 6) {
+                playNoiseBurst(0.085, 2200.0, "highpass", 0.060 * volume, sendReverb = true)
+            }
+        }, stepMs)
     }
 
     private fun startAuroraSymphony(phase: Int) {
