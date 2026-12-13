@@ -20,7 +20,7 @@ class BossBattleEngineTest {
 
     @Test
     fun levelCatalogContainsAllThirtyFiveLevels() {
-        assertEquals(44, LevelCatalog.levels.size)
+        assertEquals(45, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -1430,7 +1430,46 @@ class BossBattleEngineTest {
         assertTrue("Hitstop should trigger on bat cloak hit", engine.state.internal.hitstopTimer > 0f)
         assertTrue("Style rank points should increase", engine.state.internal.nkgHitsToStagger > 0)
     }
+
+    @Test
+    fun nTropyLevel45BridgeAndExhaustionWork() {
+        val engine = BossBattleEngine(level = LevelCatalog.LEVEL_45)
+        engine.startGame()
+        engine.state.introDialogTimer = 0f
+        assertTrue(LevelCatalog.LEVEL_45.enableNTropy)
+        assertFalse(LevelCatalog.LEVEL_45.hasShield)
+        assertEquals(ArenaTheme.TIME_TWISTER, LevelCatalog.LEVEL_45.arenaTheme)
+        assertEquals("Bridge must start absent", 0, engine.state.platforms.size)
+
+        // While N. Tropy is NOT exhausted, his Chrono-Shield blocks damage!
+        val hpBefore = engine.state.boss.hp
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.vy = 0f
+        engine.state.player.facingDir = 1
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals("N. Tropy must take 0 damage while Chrono-Shield is active", hpBefore, engine.state.boss.hp)
+
+        // Trigger exhaustion -> 3 golden stepping stones materialize across the chasm & he takes Spin damage!
+        engine.state.internal.nkgState = 0
+        engine.state.internal.nkgAttackCount = 3
+        engine.state.internal.nkgStateTimer = 0f
+        engine.update(0.016f)
+        assertEquals(12, engine.state.internal.nkgState)
+        assertEquals(3, engine.state.platforms.size)
+
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.vy = 0f
+        engine.state.player.meleeCooldown = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertTrue("Exhausted N. Tropy should take Spin Attack damage", engine.state.boss.hp < hpBefore)
+        assertTrue("Hitstop should trigger on Spin Attack hit", engine.state.internal.hitstopTimer > 0f)
+    }
 }
+
 
 
 

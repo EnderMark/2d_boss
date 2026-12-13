@@ -37,7 +37,8 @@ enum class ArenaTheme {
     NIGHTMARE_SANCTUM,
     CRIMSON_TORII,
     EVENT_HORIZON,
-    DMC3_OPERA
+    DMC3_OPERA,
+    TIME_TWISTER
 }
 
 class BossLevel(
@@ -83,6 +84,7 @@ class BossLevel(
     val enableSamuraiDuel: Boolean = false,
     val enableEventHorizon: Boolean = false,
     val enableNevanDmc3: Boolean = false,
+    val enableNTropy: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -949,6 +951,27 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_45 = BossLevel(
+        id = 45,
+        title = "LIVELLO 45 • N. TROPY (CRASH 3)",
+        bossName = "TROPY",
+        subtitle = "Crash Bandicoot 3: Warped • Vortice Temporale, schiva sfere e raggi laser, salta sulle piattaforme mobili quando si stanca e colpiscilo con la Giravolta!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.TIME_TWISTER,
+        hasShield = false,
+        bossMaxHp = 300,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableLasers = true,
+        enableNTropy = true,
+        bossBaseSpeed = 240f,
+        bossAttackInterval = 1.15f,
+        bossEnragedAttackInterval = 0.85f,
+        bossProjectileSpeed = 460f,
+        bossEnragedProjectileSpeed = 580f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -993,7 +1016,8 @@ object LevelCatalog {
         LEVEL_41,
         LEVEL_42,
         LEVEL_43,
-        LEVEL_44
+        LEVEL_44,
+        LEVEL_45
     )
 
     fun findById(id: Int): BossLevel {

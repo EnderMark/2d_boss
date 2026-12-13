@@ -122,6 +122,10 @@ class WebSoundManager {
             startNevanDmc3Symphony(phase)
             return
         }
+        if (levelId == 45) {
+            startNTropySymphony(phase)
+            return
+        }
         val track = currentTrack
         val leadType = waveName(track.leadWave)
         val bassType = waveName(track.bassWave)
@@ -147,6 +151,85 @@ class WebSoundManager {
                 playSweep(135.0, 42.0, 0.07, "sine", 0.08 * volume)
             }
         }, track.stepMs)
+    }
+
+    private fun startNTropySymphony(phase: Int) {
+        val stepMs = when (phase) {
+            1 -> 130
+            2 -> 118
+            else -> 106
+        }
+        val durSec = (stepMs / 1000.0) * 0.92
+        // Crash Bandicoot 3: Warped — Dr. N. Tropy Clockwork Marimba & Chromatic Brass Groove!
+        val C2 = 65.41; val Eb2 = 77.78; val Fs2 = 92.50; val G2 = 98.00; val Ab2 = 103.83; val B2 = 123.47
+        val C4 = 261.63; val Eb4 = 311.13; val F4 = 349.23; val Fs4 = 369.99; val G4 = 392.00; val Ab4 = 415.30; val B4 = 493.88; val C5 = 523.25; val Eb5 = 622.25
+
+        // Bouncy sinister Crash Bandicoot marimba/xylophone melody (chromatic tritone swagger!)
+        val marimba = doubleArrayOf(
+            C4, 0.0, Eb4, Fs4, G4, 0.0, Fs4, Eb4,
+            C4, 0.0, G4, Ab4, G4, Fs4, F4, Eb4,
+            C4, 0.0, Eb4, G4, C5, 0.0, B4, Ab4,
+            G4, Fs4, F4, Eb4, B4 * 0.5, 0.0, C4, 0.0
+        )
+        // Bouncy tuba/synth-bass line
+        val bass = doubleArrayOf(
+            C2, 0.0, C2 * 2.0, 0.0, G2, 0.0, Fs2, 0.0,
+            C2, 0.0, Eb2, 0.0, G2, 0.0, Ab2, G2,
+            C2, 0.0, C2 * 2.0, 0.0, Ab2, 0.0, G2, 0.0,
+            Fs2, 0.0, G2, 0.0, B2 * 0.5, 0.0, C2, 0.0
+        )
+        // Brass stabs on dramatic accents
+        val brassStab = doubleArrayOf(
+            C5, 0.0, 0.0, 0.0, 0.0, 0.0, Eb5, 0.0,
+            0.0, 0.0, G4, 0.0, Ab4, 0.0, G4, 0.0,
+            C5, 0.0, 0.0, 0.0, Eb5, 0.0, 0.0, 0.0,
+            B4, 0.0, 0.0, 0.0, C5, 0.0, 0.0, 0.0
+        )
+
+        musicTimerId = window.setInterval({
+            if (!musicEnabled || volume <= 0.01) return@setInterval
+            val step = musicStep
+            val idx = step % 32
+            musicStep += 1
+
+            val shift = if (phase == 3) 1.05946 else 1.0
+
+            // 1. Iconic Clockwork Tick-Tock Percussion on every beat!
+            val tickFreq = if (idx % 2 == 0) 3200.0 else 2350.0
+            playNoiseBurst(0.018, tickFreq, "bandpass", 0.042 * volume, sendReverb = true)
+
+            // 2. Bouncy Wooden Marimba / Xylophone Lead (fast woody transient!)
+            val mHz = marimba[idx]
+            if (mHz > 0.0) {
+                playRichTone(mHz * shift, durSec * 0.65, "triangle", 0.075 * volume, filterHz = 3400.0, sendReverb = true, attackSec = 0.002)
+                playRichTone(mHz * shift * 2.0, durSec * 0.25, "sine", 0.028 * volume, filterHz = 4800.0, sendReverb = false, attackSec = 0.001)
+            }
+
+            // 3. Bouncy Crash Tuba / Synth Bass
+            val bHz = bass[idx]
+            if (bHz > 0.0) {
+                playRichTone(bHz * shift, durSec * 0.95, "sawtooth", 0.085 * volume, filterHz = 780.0, sendReverb = false, attackSec = 0.005)
+                playTone(bHz * shift, durSec * 0.95, "sine", 0.075 * volume)
+            }
+
+            // 4. Sinister Clockwork Brass Stabs (Phases 1-3, harmonized in Phase 2+)
+            val brHz = brassStab[idx]
+            if (brHz > 0.0) {
+                playRichTone(brHz * shift, durSec * 1.4, "sawtooth", 0.048 * volume, filterHz = 2600.0, detuneCents = 5.0, sendReverb = true, attackSec = 0.012)
+                if (phase >= 2) {
+                    playRichTone(brHz * shift * 0.75, durSec * 1.4, "square", 0.026 * volume, filterHz = 2000.0, detuneCents = -5.0, sendReverb = true, attackSec = 0.012)
+                }
+            }
+
+            // 5. Punchy Tribal Crash Kick & Snare
+            val beat = idx % 8
+            if (beat == 0 || beat == 3 || (phase >= 2 && beat == 6)) {
+                playSweep(155.0, 46.0, 0.11, "sine", 0.130 * volume)
+            }
+            if (beat == 2 || beat == 6) {
+                playNoiseBurst(0.065, 1950.0, "highpass", 0.055 * volume, sendReverb = true)
+            }
+        }, stepMs)
     }
 
     private fun startNevanDmc3Symphony(phase: Int) {

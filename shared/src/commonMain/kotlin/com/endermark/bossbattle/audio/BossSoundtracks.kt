@@ -254,6 +254,19 @@ object BossSoundtracks {
                     }
                 }
             }
+            45 -> { // Dr. N. Tropy (Crash 3: Warped) — Clockwork Marimba & Brass Groove!
+                when (effectivePhase) {
+                    1 -> {
+                        rootMidi = 60; scaleIdx = 5; stepMs = 130; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SAW
+                    }
+                    2 -> {
+                        rootMidi = 60; scaleIdx = 5; stepMs = 118; leadWave = WaveKind.SQUARE; bassWave = WaveKind.SAW
+                    }
+                    else -> {
+                        rootMidi = 62; scaleIdx = 4; stepMs = 106; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                }
+            }
             3, 14 -> { // Hanoi / Spa (pentatonic Eastern)
                 rootMidi = 64 - (id % 3); scaleIdx = 3; stepMs = 165; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE
             }

@@ -267,7 +267,7 @@ class GameSurfaceView(
                 try {
                     synchronized(stateLock) {
                         engine.update(dt)
-                        if (level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon || level.enableNevanDmc3) {
+                        if (level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon || level.enableNevanDmc3 || level.enableNTropy) {
                             soundManager.setPhase(engine.state.boss.phase)
                         }
                         soundEvents = engine.drainSoundEvents()

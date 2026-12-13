@@ -536,7 +536,7 @@ class GameRenderer {
             canvas.save()
             canvas.translate(-state.cameraX, -state.cameraY)
         }
-        val useShake = (state.level.enableNightmareKing || state.level.enableSamuraiDuel || state.level.enableEventHorizon || state.level.enableNevanDmc3) && state.internal.screenShakeTimer > 0f
+        val useShake = (state.level.enableNightmareKing || state.level.enableSamuraiDuel || state.level.enableEventHorizon || state.level.enableNevanDmc3 || state.level.enableNTropy) && state.internal.screenShakeTimer > 0f
         if (useShake) {
             val mag = state.internal.screenShakeIntensity * (state.internal.screenShakeTimer / 0.18f).coerceIn(0f, 1.4f)
             canvas.save()
@@ -559,6 +559,7 @@ class GameRenderer {
             ArenaTheme.CRIMSON_TORII -> drawCrimsonToriiBackground(canvas, state)
             ArenaTheme.EVENT_HORIZON -> drawEventHorizonBackground(canvas, state)
             ArenaTheme.DMC3_OPERA -> drawDmc3OperaBackground(canvas, state)
+            ArenaTheme.TIME_TWISTER -> drawTimeTwisterBackground(canvas, state)
             ArenaTheme.OPERA_CHAMBER -> drawOperaChamberBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
@@ -566,7 +567,7 @@ class GameRenderer {
             ArenaTheme.GOOGLE_ZURICH -> drawGoogleCampusBackground(canvas, state)
             else -> drawArenaGrid(canvas, state.worldWidth, if (isMelee) state.groundY else state.worldHeight)
         }
-        if (!state.level.enableGiantStatue && !state.level.enableNightmareKing && !state.level.enableSamuraiDuel && !state.level.enableEventHorizon && !state.level.enableNevanDmc3 && (isMelee || (state.level.arenaTheme != ArenaTheme.SPACE && state.level.arenaTheme != ArenaTheme.DEEP_SPACE))) {
+        if (!state.level.enableGiantStatue && !state.level.enableNightmareKing && !state.level.enableSamuraiDuel && !state.level.enableEventHorizon && !state.level.enableNevanDmc3 && !state.level.enableNTropy && (isMelee || (state.level.arenaTheme != ArenaTheme.SPACE && state.level.arenaTheme != ArenaTheme.DEEP_SPACE))) {
             drawGroundArena(canvas, state)
         }
 
@@ -612,6 +613,7 @@ class GameRenderer {
                 ArenaTheme.CRIMSON_TORII -> drawKurohaneBoss(canvas, state)
                 ArenaTheme.EVENT_HORIZON -> drawSingularityBoss(canvas, state)
                 ArenaTheme.DMC3_OPERA -> drawNevanDmc3Boss(canvas, state)
+                ArenaTheme.TIME_TWISTER -> drawNTropyBoss(canvas, state)
                 ArenaTheme.OPERA_CHAMBER -> drawNevanBoss(canvas, state)
                 ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
                     drawAshenWardenBoss(canvas, state)
@@ -664,6 +666,7 @@ class GameRenderer {
             state.level.enableSamuraiDuel -> drawSamuraiHero(canvas, state.player, state.elapsedTime)
             state.level.enableEventHorizon -> drawStarfighterHero(canvas, state.player, state.elapsedTime)
             state.level.enableNevanDmc3 -> drawDanteHero(canvas, state.player, state.elapsedTime)
+            state.level.enableNTropy -> drawCrashHero(canvas, state.player, state.elapsedTime)
             isMelee -> drawMeleeCharacter(canvas, state.player, state.elapsedTime, state.level.hasShield, state.level.enablePistol || state.player.statueAmmo > 0)
             isFreeFlight -> drawRotatedPlayerShip(canvas, state.player, state.elapsedTime)
             else -> drawPlayerShip(canvas, state.player, state.elapsedTime)
@@ -4568,6 +4571,7 @@ class GameRenderer {
         val isSamurai = state.level.enableSamuraiDuel
         val isEventHorizon = state.level.enableEventHorizon
         val isNevanDmc3 = state.level.enableNevanDmc3
+        val isNTropy = state.level.enableNTropy
         val isNevan = state.level.enableNevan
         val total = 4.8f
         val elapsed = (total - state.introDialogTimer).coerceIn(0f, total)
@@ -4577,6 +4581,11 @@ class GameRenderer {
             else -> 2
         }
         val line1 = when {
+            isNTropy -> when (page) {
+                0 -> "\"Così hai osato sfidare"
+                1 -> "\"Schiva le mie sfere e i miei laser:"
+                else -> "\"Il tuo tempo è scaduto, Bandicoot!"
+            }
             isNevanDmc3 -> when (page) {
                 0 -> "\"Oh, guarda chi è venuto"
                 1 -> "\"Spezza il mio mantello di pipistrelli"
@@ -4644,6 +4653,11 @@ class GameRenderer {
             }
         }
         val line2 = when {
+            isNTropy -> when (page) {
+                0 -> "il Maestro del Tempo in persona?\""
+                1 -> "quando mi stanco, salta sulle pietre e colpisci!\""
+                else -> "NOW YOU'RE ON MY TIME!!\""
+            }
             isNevanDmc3 -> when (page) {
                 0 -> "sul palco dell'Opera di Temen-ni-gru...\""
                 1 -> "e salta sui lampadari quando elettrifico il palco!\""
@@ -4711,6 +4725,7 @@ class GameRenderer {
             }
         }
         val accent = when {
+            isNTropy -> 0xFF00E5FF.toInt()
             isNevanDmc3 -> 0xFFE040FB.toInt()
             isEventHorizon -> 0xFFFFAB40.toInt()
             isSamurai -> 0xFFFFD54F.toInt()
@@ -4726,6 +4741,7 @@ class GameRenderer {
             else -> 0xFF80DEEA.toInt()
         }
         val speaker = when {
+            isNTropy -> "DR. N. TROPY • MAESTRO DEL TEMPO"
             isNevanDmc3 -> "NEVAN • DEVIL MAY CRY 3"
             isEventHorizon -> "ASTRION • LEVIATANO COSMICO"
             isSamurai -> "KUROHANE • SHOGUN DELL'ECLISSI"
@@ -4752,6 +4768,7 @@ class GameRenderer {
 
         // Outer gothic card + subtle inner trim
         scratchFillPaint.color = when {
+            isNTropy -> Color.argb(244, 6, 14, 34)
             isNevanDmc3 -> Color.argb(244, 18, 5, 26)
             isEventHorizon -> Color.argb(244, 6, 8, 22)
             isSamurai -> Color.argb(244, 16, 8, 12)
@@ -4761,6 +4778,7 @@ class GameRenderer {
         tempRect.set(boxLeft, boxTop, boxRight, boxBottom)
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchFillPaint)
         scratchStrokePaint.color = when {
+            isNTropy -> 0xFFFFD54F.toInt()
             isNevanDmc3 -> 0xFFE040FB.toInt()
             isEventHorizon -> 0xFFFFAB40.toInt()
             isSamurai -> 0xFFFFD54F.toInt()
@@ -4773,7 +4791,7 @@ class GameRenderer {
         }
         scratchStrokePaint.strokeWidth = 4f
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchStrokePaint)
-        scratchStrokePaint.color = Color.argb(90, if (isNightmare || isSamurai || isEventHorizon) 255 else if (isNevanDmc3 || isEclipse) 224 else if (isSelene) 244 else if (isAshen) 255 else 128, if (isSamurai) 213 else if (isEventHorizon) 171 else if (isNightmare) 23 else if (isSelene) 143 else if (isAshen) 171 else if (isNevanDmc3 || isEclipse) 64 else 222, if (isNevanDmc3 || isEclipse) 251 else if (isSamurai) 79 else if (isEventHorizon) 64 else if (isNightmare) 68 else if (isSelene) 177 else if (isAshen) 64 else 234)
+        scratchStrokePaint.color = Color.argb(90, if (isNightmare || isSamurai || isEventHorizon) 255 else if (isNevanDmc3 || isEclipse) 224 else if (isSelene) 244 else if (isAshen) 255 else if (isNTropy) 0 else 128, if (isNTropy) 229 else if (isSamurai) 213 else if (isEventHorizon) 171 else if (isNightmare) 23 else if (isSelene) 143 else if (isAshen) 171 else if (isNevanDmc3 || isEclipse) 64 else 222, if (isNTropy) 255 else if (isNevanDmc3 || isEclipse) 251 else if (isSamurai) 79 else if (isEventHorizon) 64 else if (isNightmare) 68 else if (isSelene) 177 else if (isAshen) 64 else 234)
         scratchStrokePaint.strokeWidth = 2f
         tempRect.set(boxLeft + 10f, boxTop + 10f, boxRight - 10f, boxBottom - 10f)
         canvas.drawRoundRect(tempRect, 16f, 16f, scratchStrokePaint)
@@ -4781,12 +4799,24 @@ class GameRenderer {
         // Left portrait medallion
         val px = boxLeft + 88f
         val py = (boxTop + boxBottom) * 0.5f - 6f
-        scratchFillPaint.color = if (isNevanDmc3) 0xFF1F082E.toInt() else if (isNightmare || isSamurai) 0xFF14050B.toInt() else if (isEventHorizon) 0xFF070818.toInt() else 0xFF1A223B.toInt()
+        scratchFillPaint.color = if (isNTropy) 0xFF0A1636.toInt() else if (isNevanDmc3) 0xFF1F082E.toInt() else if (isNightmare || isSamurai) 0xFF14050B.toInt() else if (isEventHorizon) 0xFF070818.toInt() else 0xFF1A223B.toInt()
         canvas.drawCircle(px, py, 56f, scratchFillPaint)
         scratchStrokePaint.color = accent
         scratchStrokePaint.strokeWidth = 3f
         canvas.drawCircle(px, py, 56f, scratchStrokePaint)
-        if (isNevanDmc3) {
+        if (isNTropy) {
+            // Miniature Dr. N. Tropy: turquoise-blue face, twin brass tuning-fork pistons & glowing clock eyes!
+            scratchFillPaint.color = 0xFFFFB300.toInt()
+            canvas.drawRect(px - 30f, py - 38f, px - 18f, py + 4f, scratchFillPaint)
+            canvas.drawRect(px + 18f, py - 38f, px + 30f, py + 4f, scratchFillPaint)
+            scratchFillPaint.color = 0xFF26C6DA.toInt()
+            canvas.drawCircle(px, py + 4f, 22f, scratchFillPaint)
+            scratchFillPaint.color = 0xFF0D1420.toInt()
+            canvas.drawCircle(px, py + 22f, 10f, scratchFillPaint)
+            scratchFillPaint.color = 0xFFFFD54F.toInt()
+            canvas.drawCircle(px - 7f, py + 1f, 4f, scratchFillPaint)
+            canvas.drawCircle(px + 7f, py + 1f, 4f, scratchFillPaint)
+        } else if (isNevanDmc3) {
             // Miniature DMC3 Nevan: flowing fiery crimson hair, pale gothic face, violet lightning eyes & bat wings
             scratchFillPaint.color = 0xFFD50032.toInt()
             canvas.drawCircle(px, py - 2f, 34f, scratchFillPaint)
@@ -8508,6 +8538,310 @@ class GameRenderer {
             scratchStrokePaint.strokeWidth = 9f
             canvas.drawArc(tempRect, startAngle + 8f, 140f, false, scratchStrokePaint)
         }
+    }
+
+    private fun drawTimeTwisterBackground(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val groundY = state.groundY
+        val phase = state.boss.phase
+        val clockSpeed = when (phase) {
+            3 -> 2.4f
+            2 -> 1.6f
+            else -> 1.0f
+        }
+
+        // 1. Deep Cosmic Time-Twister Vortex Gradient (Royal Blue -> Indigo -> Bronze Glow)
+        skyGradientPaint.shader = LinearGradient(
+            0f, 0f, 0f, h,
+            intArrayOf(
+                0xFF050A22.toInt(),
+                0xFF0E1D4A.toInt(),
+                0xFF1A2866.toInt(),
+                0xFF070C26.toInt()
+            ),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+        skyGradientPaint.shader = null
+
+        val cx = w * 0.5f
+        val cy = 530f
+
+        // 2. Swirling Time-Twister Portal Rings
+        for (ring in 0 until 4) {
+            val p = ((t * 0.35f * clockSpeed + ring * 0.25f) % 1f)
+            val rad = 110f + p * 380f
+            val alpha = ((1f - p) * 110f).toInt().coerceIn(0, 110)
+            scratchStrokePaint.color = if (ring % 2 == 0) Color.argb(alpha, 0, 229, 255) else Color.argb(alpha, 255, 213, 79)
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawCircle(cx, cy, rad, scratchStrokePaint)
+        }
+
+        // 3. Interlocking Bronze Clockwork Gears on Left & Right Flanks
+        for (side in intArrayOf(-1, 1)) {
+            val gx = cx + side * 310f
+            val gy = 480f + side * 40f
+            val gr = 115f
+            val dir = if (side < 0) 1f else -1f
+            scratchStrokePaint.color = Color.argb(95, 255, 179, 0)
+            scratchStrokePaint.strokeWidth = 8f
+            canvas.drawCircle(gx, gy, gr, scratchStrokePaint)
+            canvas.drawCircle(gx, gy, gr * 0.45f, scratchStrokePaint)
+            for (tooth in 0 until 12) {
+                val ang = t * 0.65f * clockSpeed * dir + tooth * (2f * kotlin.math.PI.toFloat() / 12f)
+                canvas.drawLine(
+                    gx + cos(ang) * (gr - 8f),
+                    gy + sin(ang) * (gr - 8f),
+                    gx + cos(ang) * (gr + 18f),
+                    gy + sin(ang) * (gr + 18f),
+                    scratchStrokePaint
+                )
+            }
+        }
+
+        // 4. Colossal Roman-Numeral Time-Twister Clock Face in the Center!
+        val clockR = 205f
+        scratchFillPaint.color = Color.argb(145, 12, 22, 54)
+        canvas.drawCircle(cx, cy, clockR, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFFB300.toInt()
+        scratchStrokePaint.strokeWidth = 8f
+        canvas.drawCircle(cx, cy, clockR, scratchStrokePaint)
+        scratchStrokePaint.color = Color.argb(140, 0, 229, 255)
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawCircle(cx, cy, clockR - 18f, scratchStrokePaint)
+        // 12 Clock Hour Ticks
+        for (hTick in 0 until 12) {
+            val ang = hTick * (2f * kotlin.math.PI.toFloat() / 12f)
+            val inner = if (hTick % 3 == 0) clockR - 36f else clockR - 22f
+            scratchStrokePaint.color = 0xFFFFD54F.toInt()
+            scratchStrokePaint.strokeWidth = if (hTick % 3 == 0) 5f else 2.5f
+            canvas.drawLine(cx + cos(ang) * inner, cy + sin(ang) * inner, cx + cos(ang) * (clockR - 8f), cy + sin(ang) * (clockR - 8f), scratchStrokePaint)
+        }
+        // Moving Clock Hands!
+        val minAng = t * 0.85f * clockSpeed - kotlin.math.PI.toFloat() * 0.5f
+        val hourAng = t * 0.18f * clockSpeed - kotlin.math.PI.toFloat() * 0.5f
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 7f
+        canvas.drawLine(cx, cy, cx + cos(hourAng) * (clockR * 0.54f), cy + sin(hourAng) * (clockR * 0.54f), scratchStrokePaint)
+        scratchStrokePaint.color = 0xFF00E5FF.toInt()
+        scratchStrokePaint.strokeWidth = 4.5f
+        canvas.drawLine(cx, cy, cx + cos(minAng) * (clockR * 0.78f), cy + sin(minAng) * (clockR * 0.78f), scratchStrokePaint)
+        scratchFillPaint.color = 0xFFFFD54F.toInt()
+        canvas.drawCircle(cx, cy, 11f, scratchFillPaint)
+
+        // 5. Separated Left & Right Chrono-Platforms + Swirling Time-Vortex Chasm!
+        val leftEnd = w * 0.34f
+        val rightStart = w * 0.66f
+
+        // Swirling Cyan-Violet Chasm Abyss in the Center (x: leftEnd..rightStart)
+        scratchFillPaint.color = 0xFF040718.toInt()
+        canvas.drawRect(leftEnd, groundY, rightStart, h, scratchFillPaint)
+        for (v in 0 until 5) {
+            val vy = groundY + 18f + ((t * 65f + v * 48f) % 210f)
+            val alpha = (135 - ((vy - groundY) * 0.5f).toInt()).coerceIn(20, 140)
+            scratchStrokePaint.color = if (v % 2 == 0) Color.argb(alpha, 0, 229, 255) else Color.argb(alpha, 224, 64, 251)
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawLine(leftEnd + 8f, vy, rightStart - 8f, vy, scratchStrokePaint)
+        }
+        // Warning label over the chasm when bridge is NOT materialized
+        if (state.internal.nkgState != 12) {
+            drawCenteredBadge(canvas, "⏳ ABISSO TEMPORALE ⏳", cx, groundY + 34f, 0xFF00E5FF.toInt())
+        } else {
+            drawCenteredBadge(canvas, "★ PONTE ATTIVO! SALTA! ★", cx, groundY + 34f, 0xFFFFD54F.toInt())
+        }
+
+        // Solid Gilded-Stone Left Platform (Crash) & Right Platform (N. Tropy)
+        for ((x1, x2) in arrayOf(0f to leftEnd, rightStart to w)) {
+            scratchFillPaint.color = 0xFF1A2242.toInt()
+            canvas.drawRect(x1, groundY, x2, h, scratchFillPaint)
+            // Gold-bronze bevel trim
+            scratchStrokePaint.color = 0xFFFFD54F.toInt()
+            scratchStrokePaint.strokeWidth = 5f
+            canvas.drawLine(x1, groundY, x2, groundY, scratchStrokePaint)
+            scratchStrokePaint.color = 0xFF00E5FF.toInt()
+            scratchStrokePaint.strokeWidth = 2.5f
+            canvas.drawLine(x1, groundY + 6f, x2, groundY + 6f, scratchStrokePaint)
+        }
+    }
+
+    private fun drawNTropyBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val internal = state.internal
+        val t = state.elapsedTime
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val isExhausted = (internal.nkgState == 12 || boss.isStunned)
+        val hitFlash = boss.hitFlashTimer > 0f
+        val lean = if (isExhausted) 16f else 0f
+
+        // 1. Twin Brass Shoulder Exhaust Pistons (Iconic Dr. N. Tropy!) + Animated Steam Puffs!
+        for (side in floatArrayOf(-1f, 1f)) {
+            val px = x + side * 34f
+            val pyTop = y - 82f + lean + sin(t * 9f + side) * 4f
+            scratchFillPaint.color = 0xFFFFB300.toInt()
+            canvas.drawRect(px - 8f, pyTop, px + 8f, y - 24f + lean, scratchFillPaint)
+            scratchStrokePaint.color = 0xFF3E2723.toInt()
+            scratchStrokePaint.strokeWidth = 2.5f
+            canvas.drawRect(px - 8f, pyTop, px + 8f, y - 24f + lean, scratchStrokePaint)
+            // Steam puff rising from pistons!
+            val puffY = pyTop - 10f - ((t * 40f + (if (side < 0f) 0f else 18f)) % 36f)
+            scratchFillPaint.color = Color.argb(120, 224, 247, 250)
+            canvas.drawCircle(px, puffY, 7f, scratchFillPaint)
+        }
+
+        // 2. Golden-Bronze Time Armor Torso + Roman Chest Clock!
+        scratchFillPaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFF37474F.toInt()
+        tempRect.set(x - 28f, y - 34f + lean, x + 28f, y + 54f)
+        canvas.drawRoundRect(tempRect, 12f, 12f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFFB300.toInt()
+        scratchStrokePaint.strokeWidth = 3.5f
+        canvas.drawRoundRect(tempRect, 12f, 12f, scratchStrokePaint)
+        // Glowing Chest Clock Dial
+        scratchFillPaint.color = 0xFFFFF8E1.toInt()
+        canvas.drawCircle(x, y + 4f + lean, 16f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFF0D47A1.toInt()
+        scratchStrokePaint.strokeWidth = 2.5f
+        canvas.drawCircle(x, y + 4f + lean, 16f, scratchStrokePaint)
+        canvas.drawLine(x, y + 4f + lean, x + cos(t * 4f) * 11f, y + 4f + lean + sin(t * 4f) * 11f, scratchStrokePaint)
+
+        // 3. Turquoise-Blue Time Master Head + Sleek Black Goatee + Golden Crown Crest!
+        val headY = y - 54f + lean
+        scratchFillPaint.color = if (hitFlash) 0xFFFFFFFF.toInt() else 0xFF26C6DA.toInt()
+        canvas.drawCircle(x, headY, 21f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFF004D40.toInt()
+        scratchStrokePaint.strokeWidth = 2.5f
+        canvas.drawCircle(x, headY, 21f, scratchStrokePaint)
+        // Black beard / mustache
+        scratchFillPaint.color = 0xFF101820.toInt()
+        tempPath.reset()
+        tempPath.moveTo(x - 12f, headY + 10f)
+        tempPath.lineTo(x + 12f, headY + 10f)
+        tempPath.lineTo(x, headY + 26f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        // Glowing yellow eyes
+        scratchFillPaint.color = 0xFFFFD54F.toInt()
+        canvas.drawCircle(x - 8f, headY - 2f, 4f, scratchFillPaint)
+        canvas.drawCircle(x + 6f, headY - 2f, 4f, scratchFillPaint)
+
+        // 4. Giant Golden Tuning Fork (held forward toward Crash!)
+        val fx = x - 48f
+        val fyTop = y - 54f + lean
+        val fyBot = y + 58f
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 7f
+        canvas.drawLine(fx, fyBot, fx, fyTop + 26f, scratchStrokePaint)
+        // Twin U-prongs of the Tuning Fork!
+        canvas.drawLine(fx - 14f, fyTop + 26f, fx + 14f, fyTop + 26f, scratchStrokePaint)
+        canvas.drawLine(fx - 14f, fyTop + 26f, fx - 14f, fyTop - 16f, scratchStrokePaint)
+        canvas.drawLine(fx + 14f, fyTop + 26f, fx + 14f, fyTop - 16f, scratchStrokePaint)
+        // Crackling energy between prongs when attacking!
+        if (!isExhausted) {
+            scratchStrokePaint.color = 0xFF00E5FF.toInt()
+            scratchStrokePaint.strokeWidth = 3f
+            canvas.drawLine(fx - 12f, fyTop - 8f, fx + 12f, fyTop + 4f, scratchStrokePaint)
+        }
+
+        // 5. Chrono-Shield Dome (when NOT exhausted) OR Exhaustion Sweat Drops!
+        if (!isExhausted) {
+            scratchStrokePaint.color = Color.argb(145, 0, 229, 255)
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawCircle(x, y, r * 1.18f, scratchStrokePaint)
+            scratchFillPaint.color = Color.argb(28, 0, 229, 255)
+            canvas.drawCircle(x, y, r * 1.18f, scratchFillPaint)
+        } else {
+            // Panting sweat drops!
+            scratchFillPaint.color = 0xFF80DEEA.toInt()
+            canvas.drawCircle(x - 24f, headY - 6f + (t * 24f % 14f), 4f, scratchFillPaint)
+            canvas.drawCircle(x + 24f, headY - 10f + ((t * 24f + 7f) % 14f), 4f, scratchFillPaint)
+        }
+
+        // 6. Callouts & Status Badges
+        if (internal.sigridShoutTimer > 0f && internal.sigridShoutText.isNotEmpty()) {
+            drawCenteredBadge(canvas, "\"${internal.sigridShoutText}\"", x - 40f, y - r - 66f, 0xFFFFD54F.toInt())
+        }
+        if (isExhausted) {
+            drawCenteredBadge(canvas, "STANCO! ATTACCALO ORA!", x - 30f, y - r - 30f, 0xFFFFD54F.toInt())
+        }
+
+        val statusLabel = when (boss.phase) {
+            1 -> "FASE 1/3 • VORTICE TEMPORALE"
+            2 -> "FASE 2/3 • ACCELERAZIONE"
+            else -> "FASE 3/3 • PARADOSSO FINALE"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawCrashHero(canvas: Canvas, player: Player, t: Float) {
+        val x = player.x
+        val y = player.y
+        val dir = if (player.facingDir >= 0) 1f else -1f
+        if (player.isInvulnerable && ((t * 24f).toInt() % 2 == 0)) {
+            scratchFillPaint.color = Color.argb(80, 255, 213, 79)
+            canvas.drawCircle(x, y, player.radius * 1.15f, scratchFillPaint)
+        }
+
+        // 1. ICONIC CRASH BANDICOOT SPIN TORNADO ATTACK!
+        if (player.isAttacking) {
+            // Whirling golden-orange funnel cloud around Crash!
+            for (ring in 0 until 4) {
+                val ry = y - 24f + ring * 16f
+                val rw = 52f - ring * 7f + sin(t * 50f + ring) * 6f
+                scratchFillPaint.color = if (ring % 2 == 0) Color.argb(175, 255, 145, 0) else Color.argb(165, 255, 238, 88)
+                tempRect.set(x - rw, ry - 9f, x + rw, ry + 9f)
+                canvas.drawOval(tempRect, scratchFillPaint)
+            }
+            scratchStrokePaint.color = 0xFFFFFFFF.toInt()
+            scratchStrokePaint.strokeWidth = 4f
+            canvas.drawCircle(x, y, 54f, scratchStrokePaint)
+            return
+        }
+
+        // 2. Red Sneakers & Blue Denim Shorts
+        val stride = if (abs(player.vx) > 25f && player.onGround) sin(t * 22f) * 7f else 0f
+        scratchFillPaint.color = 0xFFD50000.toInt()
+        canvas.drawCircle(x - 9f + stride, y + 32f, 7f, scratchFillPaint)
+        canvas.drawCircle(x + 9f - stride, y + 32f, 7f, scratchFillPaint)
+
+        scratchFillPaint.color = 0xFF1565C0.toInt()
+        tempRect.set(x - 16f, y + 10f, x + 16f, y + 29f)
+        canvas.drawRoundRect(tempRect, 6f, 6f, scratchFillPaint)
+
+        // 3. Vibrant Orange Fur Torso & Cream Belly
+        scratchFillPaint.color = 0xFFFF6D00.toInt()
+        tempRect.set(x - 17f, y - 10f, x + 17f, y + 14f)
+        canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
+        scratchFillPaint.color = 0xFFFFE082.toInt()
+        canvas.drawCircle(x + dir * 3f, y + 2f, 9f, scratchFillPaint)
+
+        // 4. Crash Bandicoot Head + Cream Muzzle + Spiky Mohawk + Big Cartoon Eyes!
+        val headY = y - 20f
+        scratchFillPaint.color = 0xFFFF6D00.toInt()
+        canvas.drawCircle(x, headY, 18f, scratchFillPaint)
+        // Spiky auburn-orange hair tuft
+        tempPath.reset()
+        tempPath.moveTo(x - 10f, headY - 14f)
+        tempPath.lineTo(x - 4f, headY - 30f)
+        tempPath.lineTo(x + 2f, headY - 18f)
+        tempPath.lineTo(x + 8f, headY - 28f)
+        tempPath.lineTo(x + 12f, headY - 12f)
+        tempPath.close()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        // Cream muzzle & big expressive eyes
+        scratchFillPaint.color = 0xFFFFE082.toInt()
+        canvas.drawCircle(x + dir * 9f, headY + 5f, 10f, scratchFillPaint)
+        scratchFillPaint.color = 0xFFFFFFFF.toInt()
+        canvas.drawCircle(x + dir * 4f, headY - 4f, 6f, scratchFillPaint)
+        scratchFillPaint.color = 0xFF1B5E20.toInt()
+        canvas.drawCircle(x + dir * 6f, headY - 4f, 2.8f, scratchFillPaint)
+        // Black nose tip
+        scratchFillPaint.color = 0xFF111111.toInt()
+        canvas.drawCircle(x + dir * 16f, headY + 3f, 3.2f, scratchFillPaint)
     }
 
     private fun drawOperaChamberBackground(canvas: Canvas, state: GameState) {

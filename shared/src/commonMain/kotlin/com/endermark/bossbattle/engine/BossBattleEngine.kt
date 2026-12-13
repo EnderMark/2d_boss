@@ -320,7 +320,7 @@ class BossBattleEngine(
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
-        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon || level.enableNevanDmc3)) 4.8f else 0f
+        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon || level.enableNevanDmc3 || level.enableNTropy)) 4.8f else 0f
         state.cameraX = 0f
         state.cameraY = 0f
         pendingSoundEvents.clear()
@@ -497,6 +497,9 @@ class BossBattleEngine(
             if (level.enableNevanDmc3) {
                 enterNevanDmc3()
             }
+            if (level.enableNTropy) {
+                enterNTropy()
+            }
             if (level.enableNevan) {
                 enterNevanPhase1()
             }
@@ -631,7 +634,7 @@ class BossBattleEngine(
             return
         }
 
-        if (level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon || level.enableNevanDmc3) {
+        if (level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon || level.enableNevanDmc3 || level.enableNTropy) {
             if (state.internal.screenShakeTimer > 0f) {
                 state.internal.screenShakeTimer = max(0f, state.internal.screenShakeTimer - dt)
             }
@@ -1987,6 +1990,10 @@ class BossBattleEngine(
             updateNevanDmc3Boss(dt)
             return
         }
+        if (level.enableNTropy) {
+            updateNTropyBoss(dt)
+            return
+        }
         if (level.enableNevan) {
             updateNevanBoss(dt)
             return
@@ -2345,7 +2352,7 @@ class BossBattleEngine(
             }
 
             // Boss body contact vs Player (skip if boss is stunned, Selene, Efesto, Sigrid, Nevan, Seraphina, or Nightmare King!)
-            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableAuroraValkyrie && !level.enableNightmareKing && !level.enableSamuraiDuel && !level.enableNevanDmc3 && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
+            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableAuroraValkyrie && !level.enableNightmareKing && !level.enableSamuraiDuel && !level.enableNevanDmc3 && !level.enableNTropy && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
                     player.x, player.y, player.radius * 0.9f,
                     boss.x, boss.y, boss.radius * 0.85f
                 )
@@ -4356,6 +4363,13 @@ class BossBattleEngine(
             return
         }
 
+        // Level 45 N. Tropy (Crash 3): Tuning Fork Shield blocks all damage until he is EXHAUSTED!
+        if (level.enableNTropy && state.internal.nkgState != 12) {
+            emitSound(GameSoundEvent.SHIELD_BLOCK)
+            spawnHitParticles(hitX, hitY, color = 0xFF00E5FF.toInt(), count = 14)
+            return
+        }
+
         // Level 27 Selene Phase 3: cannot be damaged by melee until exhausted (5 reflected orbs)!
         if (level.enableGlassCannon && boss.phase == 3 && !state.internal.sniperExhausted) {
             emitSound(GameSoundEvent.BOSS_VANISH)
@@ -4742,6 +4756,47 @@ class BossBattleEngine(
                 internal.screenShakeIntensity = 20f
                 emitSound(GameSoundEvent.BOSS_CHARGE)
                 nevanShout("LET'S ROCK, BABY!!", 1.9f)
+            }
+        } else if (level.enableNTropy) {
+            val internal = state.internal
+            boss.hitFlashTimer = 0.16f
+            internal.hitstopTimer = 0.055f
+            internal.screenShakeTimer = 0.16f
+            internal.screenShakeIntensity = 13f
+            spawnHitParticles(hitX, hitY, color = 0xFFFFD54F.toInt(), count = 18)
+            spawnHitParticles(hitX, hitY, color = 0xFF00E5FF.toInt(), count = 10)
+            internal.nkgHitsToStagger += 1
+
+            // Phase transitions at 66% and 33% HP!
+            if (boss.phase == 1 && boss.hpRatio <= 0.66f) {
+                boss.phase = 2
+                state.phaseFlashTimer = 0.60f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+                nevanShout("BASTA!! ACCELERO IL TEMPO!!", 1.8f)
+                // Warp Crash safely back to Left Platform & collapse bridge for Phase 2!
+                state.platforms.clear()
+                state.player.x = 175f
+                state.player.y = state.groundY - state.player.radius - 40f
+                state.player.vx = 0f
+                state.player.vy = 0f
+                boss.stunTimer = 0f
+                internal.nkgState = 0
+                internal.nkgStateTimer = 0.85f
+                internal.nkgHitsToStagger = 0
+            } else if (boss.phase == 2 && boss.hpRatio <= 0.33f) {
+                boss.phase = 3
+                state.phaseFlashTimer = 0.70f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+                nevanShout("IMPOSSIBILE!! MASSIMA POTENZA!!", 1.9f)
+                state.platforms.clear()
+                state.player.x = 175f
+                state.player.y = state.groundY - state.player.radius - 40f
+                state.player.vx = 0f
+                state.player.vy = 0f
+                boss.stunTimer = 0f
+                internal.nkgState = 0
+                internal.nkgStateTimer = 0.85f
+                internal.nkgHitsToStagger = 0
             }
         } else if (level.enableNevan) {
             boss.hitFlashTimer = 0.22f
@@ -10914,9 +10969,232 @@ class BossBattleEngine(
         }
     }
 
+    // =========================================================================
+    // LEVEL 45: DR. N. TROPY (CRASH BANDICOOT 3: WARPED)
+    // Time-Twister Chasm, Homing Chrono-Orbs, Sweeping Tuning-Fork Lasers,
+    // Exhaustion ("PANT... PANT...") + 3 Materializing Golden Stepping Stones!
+    // =========================================================================
+    private fun enterNTropy() {
+        val boss = state.boss
+        val internal = state.internal
+        val w = state.worldWidth
+        boss.phase = 1
+        boss.x = w * 0.83f
+        boss.y = state.groundY - boss.radius
+        boss.facingDir = -1
+        boss.vanishTimer = 0f
+        boss.stunTimer = 0f
+        boss.armor = 0
+        boss.maxArmor = 0
+        state.player.x = 175f
+        state.player.y = state.groundY - state.player.radius
+        state.player.facingDir = 1
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.platforms.clear()
+
+        internal.hitstopTimer = 0f
+        internal.screenShakeTimer = 0f
+        internal.screenShakeIntensity = 0f
+        internal.nkgState = 1 // Opening clockwork pose
+        internal.nkgStateTimer = 0.70f
+        internal.nkgSubStep = 0
+        internal.nkgAttackCount = 0
+        internal.nkgHitsToStagger = 0
+        internal.nkgCloakOpen = 0f
+        internal.nkgSlashArcTimer = 0f
+        internal.nkgAfterimages.clear()
+    }
+
+    private fun spawnNTropyBridgePlatforms() {
+        val w = state.worldWidth
+        state.platforms.clear()
+        // 3 iconic golden clockwork stepping stones spanning the Time-Vortex Chasm!
+        val specs = arrayOf(
+            Triple(w * 0.40f, state.groundY - 46f, 102f),
+            Triple(w * 0.50f, state.groundY - 76f, 102f),
+            Triple(w * 0.60f, state.groundY - 46f, 102f)
+        )
+        for ((px, py, pw) in specs) {
+            state.platforms.add(
+                MovingPlatform(
+                    x = px,
+                    y = py,
+                    width = pw,
+                    height = 20f,
+                    vx = 0f,
+                    minX = px,
+                    maxX = px
+                )
+            )
+        }
+    }
+
+    private fun updateNTropyBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val internal = state.internal
+        val w = state.worldWidth
+        val floorY = state.groundY - boss.radius
+        val phase = boss.phase
+        val speedMult = when (phase) {
+            3 -> 1.25f
+            2 -> 1.12f
+            else -> 1.0f
+        }
+
+        // Keep N. Tropy anchored on the Right Chrono-Platform facing Crash!
+        boss.x = w * 0.83f
+        boss.y = floorY
+        boss.facingDir = -1
+
+        // TIME-VORTEX CHASM HAZARD (x in 335..665 at groundY):
+        // Falling into the chasm between the Left & Right platforms zaps Crash and warps him back!
+        if (player.onGround && player.y >= state.groundY - player.radius - 8f && player.x in (w * 0.34f)..(w * 0.66f)) {
+            if (!player.isInvulnerable) {
+                applyDamageToPlayer(1)
+                if (state.status == GameStatus.PLAYING) {
+                    player.invulnerableTimer = 1.25f
+                    internal.screenShakeTimer = 0.22f
+                    internal.screenShakeIntensity = 14f
+                }
+            }
+            spawnHitParticles(player.x, state.groundY - 12f, color = 0xFF00E5FF.toInt(), count = 18)
+            player.x = 175f
+            player.y = state.groundY - player.radius - 55f
+            player.vx = 0f
+            player.vy = -160f
+        }
+
+        internal.nkgStateTimer -= dt
+
+        when (internal.nkgState) {
+            0 -> {
+                // CHOOSING NEXT ATTACK VOLLEY OR ENTERING EXHAUSTION!
+                val volleysNeeded = when (phase) {
+                    3 -> 5
+                    2 -> 4
+                    else -> 3
+                }
+                if (internal.nkgStateTimer <= 0f) {
+                    if (internal.nkgAttackCount >= volleysNeeded) {
+                        // ICONIC CRASH 3 EXHAUSTION -> 3 GOLDEN STEPPING STONES MATERIALIZE!
+                        internal.nkgAttackCount = 0
+                        internal.nkgState = 12
+                        internal.nkgStateTimer = 5.4f
+                        internal.nkgSubStep = 0
+                        boss.stunTimer = 5.4f
+                        spawnNTropyBridgePlatforms()
+                        nevanShout("PANT... PANT... ORA!!", 2.2f)
+                        emitSound(GameSoundEvent.ARMOR_BREAK)
+                        spawnHitParticles(w * 0.50f, state.groundY - 60f, color = 0xFFFFD54F.toInt(), count = 26)
+                    } else {
+                        val isLaser = (internal.nkgAttackCount % 2 == 1)
+                        internal.nkgAttackCount += 1
+                        internal.nkgSubStep = 0
+                        if (isLaser) {
+                            // TUNING FORK HORIZONTAL LASER BEAM (jump over it!)
+                            nevanShout("NOW YOU'RE ON MY TIME!", 1.3f)
+                            internal.nkgState = 3
+                            internal.nkgStateTimer = 0.22f
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        } else {
+                            // HOMING CHRONO-FIREBALLS!
+                            nevanShout("TIME TO PAY!", 1.2f)
+                            internal.nkgState = 2
+                            internal.nkgStateTimer = 0.25f
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                    }
+                }
+            }
+            1 -> {
+                // Opening Time-Twister Stance
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 0
+                    internal.nkgStateTimer = 0.35f
+                }
+            }
+            2 -> {
+                // HOMING CHRONO-ORBS: fires 2-3 glowing energy orbs across the chasm toward Crash!
+                if (internal.nkgStateTimer <= 0f) {
+                    val aim = atan2((player.y - (boss.y - 18f)).toDouble(), (player.x - (boss.x - 42f)).toDouble()).toFloat()
+                    val spd = 430f * speedMult
+                    state.projectiles.add(
+                        Projectile(
+                            x = boss.x - 46f,
+                            y = boss.y - 18f,
+                            vx = cos(aim) * spd,
+                            vy = sin(aim) * spd,
+                            radius = 18f,
+                            fromPlayer = false,
+                            damage = 1,
+                            kind = ProjectileKind.BOSS_ORB
+                        )
+                    )
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    internal.nkgSubStep += 1
+                    val orbCount = if (phase >= 2) 3 else 2
+                    if (internal.nkgSubStep >= orbCount) {
+                        internal.nkgState = 0
+                        internal.nkgStateTimer = 0.85f / speedMult
+                    } else {
+                        internal.nkgStateTimer = 0.48f / speedMult
+                    }
+                }
+            }
+            3 -> {
+                // HORIZONTAL TUNING FORK LASER BEAM: low beam across Crash's platform -> JUMP OVER IT!
+                if (internal.nkgStateTimer <= 0f) {
+                    val highBeam = (phase == 3 && internal.nkgSubStep == 1)
+                    val beamY = if (highBeam) state.groundY - 135f else state.groundY - 40f
+                    state.lasers.add(
+                        LaserBeam(
+                            isHorizontal = true,
+                            position = beamY,
+                            thickness = 46f,
+                            telegraphTimer = 0.68f / speedMult,
+                            activeTimer = 0.40f
+                        )
+                    )
+                    emitSound(GameSoundEvent.LASER_FIRE)
+                    internal.nkgSubStep += 1
+                    val beamCount = if (phase >= 2) 2 else 1
+                    if (internal.nkgSubStep >= beamCount) {
+                        internal.nkgState = 0
+                        internal.nkgStateTimer = 0.95f / speedMult
+                    } else {
+                        internal.nkgStateTimer = 0.62f / speedMult
+                    }
+                }
+            }
+            12 -> {
+                // EXHAUSTED! Bridge of 3 golden stepping stones is active -> jump across & SPIN ATTACK him!
+                boss.stunTimer = max(0f, internal.nkgStateTimer)
+                if (internal.nkgStateTimer <= 0f) {
+                    boss.stunTimer = 0f
+                    state.platforms.clear()
+                    nevanShout("TEMPO SCADUTO!!", 1.4f)
+                    emitSound(GameSoundEvent.BOSS_CHARGE)
+                    // Safely warp Crash back to the Left Platform before resuming attacks!
+                    if (player.x > w * 0.32f) {
+                        spawnHitParticles(player.x, player.y, color = 0xFF00E5FF.toInt(), count = 16)
+                        player.x = 175f
+                        player.y = state.groundY - player.radius - 40f
+                        player.vx = 0f
+                        player.vy = 0f
+                    }
+                    internal.nkgState = 0
+                    internal.nkgStateTimer = 0.75f
+                }
+            }
+        }
+    }
+
     private fun populateInitialPlatforms() {
         state.platforms.clear()
-        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableNevanDmc3 || level.enableNevan) {
+        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableNevanDmc3 || level.enableNTropy || level.enableNevan) {
             // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase/enterSigridPhase/enterSigridMusePhase/enterAuroraPhase/enterNevanPhase!
             return
         }
