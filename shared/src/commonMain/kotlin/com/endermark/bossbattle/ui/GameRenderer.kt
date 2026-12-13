@@ -548,6 +548,7 @@ class GameRenderer {
             ArenaTheme.VOLCANIC_FORGE -> drawVolcanicForgeBackground(canvas, state)
             ArenaTheme.SIGRID_STAGE -> drawSigridBackground(canvas, state)
             ArenaTheme.SIGRID_MUSE_CONCERT -> drawSigridMuseConcertBackground(canvas, state)
+            ArenaTheme.AURORA_CATHEDRAL -> drawAuroraCathedralBackground(canvas, state)
             ArenaTheme.OPERA_CHAMBER -> drawOperaChamberBackground(canvas, state)
             ArenaTheme.ZURICH -> drawZurichBackground(canvas, state)
             ArenaTheme.STUDIO -> drawStudioBackground(canvas, state)
@@ -596,6 +597,7 @@ class GameRenderer {
                 ArenaTheme.ANCIENT_TEMPLE -> drawGiantStatueBoss(canvas, state)
                 ArenaTheme.VOLCANIC_FORGE -> drawForgeMasterBoss(canvas, state)
                 ArenaTheme.SIGRID_STAGE, ArenaTheme.SIGRID_MUSE_CONCERT -> drawSigridBoss(canvas, state)
+                ArenaTheme.AURORA_CATHEDRAL -> drawAuroraValkyrieBoss(canvas, state)
                 ArenaTheme.OPERA_CHAMBER -> drawNevanBoss(canvas, state)
                 ArenaTheme.HOLLOW_SANCTUM -> if (state.level.enableStaggerBoss) {
                     drawAshenWardenBoss(canvas, state)
@@ -4540,6 +4542,7 @@ class GameRenderer {
         val isEfesto = state.level.enableForgeMaster
         val isSigrid = state.level.enableSigrid
         val isSigridMuse = state.level.enableSigridMuse
+        val isAurora = state.level.enableAuroraValkyrie
         val isNevan = state.level.enableNevan
         val total = 4.8f
         val elapsed = (total - state.introDialogTimer).coerceIn(0f, total)
@@ -4549,6 +4552,11 @@ class GameRenderer {
             else -> 2
         }
         val line1 = when {
+            isAurora -> when (page) {
+                0 -> "\"Sotto le volte dell'Aurora,"
+                1 -> "\"Rifletti i miei globi con la spada"
+                else -> "\"Che la Sinfonia Celeste"
+            }
             isSigridMuse -> when (page) {
                 0 -> "\"HEY!! SIAMO IN PRIMA FILA"
                 1 -> "\"HYSTERIA, PLUG IN BABY"
@@ -4591,6 +4599,11 @@ class GameRenderer {
             }
         }
         val line2 = when {
+            isAurora -> when (page) {
+                0 -> "solo le anime pure sopravvivono.\""
+                1 -> "e spezza i Cristalli del Prisma!\""
+                else -> "abbia finalmente inizio!\""
+            }
             isSigridMuse -> when (page) {
                 0 -> "AL CONCERTO DEI MUSE!!\""
                 1 -> "E KNIGHTS OF CYDONIA A PALLA!!\""
@@ -4633,6 +4646,7 @@ class GameRenderer {
             }
         }
         val accent = when {
+            isAurora -> 0xFF69F0AE.toInt()
             isSigridMuse -> 0xFF00E5FF.toInt()
             isNevan -> 0xFFE040FB.toInt()
             isSigrid -> 0xFFFFD54F.toInt()
@@ -4643,6 +4657,7 @@ class GameRenderer {
             else -> 0xFF80DEEA.toInt()
         }
         val speaker = when {
+            isAurora -> "SERAPHINA • VALCHIRIA DELL'AURORA"
             isSigridMuse -> "SIGRID • CONCERTO DEI MUSE"
             isNevan -> "NEVAN • STREGA DEI FULMINI"
             isSigrid -> "SIGRID • FIAMMINGA INARRESTABILE"
@@ -4667,6 +4682,7 @@ class GameRenderer {
         tempRect.set(boxLeft, boxTop, boxRight, boxBottom)
         canvas.drawRoundRect(tempRect, 22f, 22f, scratchFillPaint)
         scratchStrokePaint.color = when {
+            isAurora -> 0xFFA7FFEB.toInt()
             isSelene -> 0xFFFCE4EC.toInt()
             isEclipse -> 0xFFF3E5F5.toInt()
             isAshen -> 0xFFFFE0B2.toInt()
@@ -4687,7 +4703,20 @@ class GameRenderer {
         scratchStrokePaint.color = accent
         scratchStrokePaint.strokeWidth = 3f
         canvas.drawCircle(px, py, 56f, scratchStrokePaint)
-        if (isSigridMuse) {
+        if (isAurora) {
+            // Miniature Seraphina: golden halo, radiant emerald-cyan wings & winged valkyrie helm
+            scratchStrokePaint.color = 0xFFFFD54F.toInt()
+            scratchStrokePaint.strokeWidth = 3.5f
+            canvas.drawCircle(px, py - 24f, 18f, scratchStrokePaint)
+            scratchFillPaint.color = 0xFF69F0AE.toInt()
+            canvas.drawCircle(px - 22f, py + 4f, 14f, scratchFillPaint)
+            canvas.drawCircle(px + 22f, py + 4f, 14f, scratchFillPaint)
+            scratchFillPaint.color = 0xFFE0F7FA.toInt()
+            canvas.drawCircle(px, py + 2f, 22f, scratchFillPaint)
+            scratchFillPaint.color = 0xFF00E5FF.toInt()
+            canvas.drawCircle(px - 7f, py + 2f, 4.5f, scratchFillPaint)
+            canvas.drawCircle(px + 7f, py + 2f, 4.5f, scratchFillPaint)
+        } else if (isSigridMuse) {
             // Miniature Sigrid: golden blonde hair + energetic blue eyes + loud shouting smile!
             scratchFillPaint.color = 0xFFFFD54F.toInt()
             canvas.drawCircle(px, py - 4f, 34f, scratchFillPaint)
@@ -5370,6 +5399,47 @@ class GameRenderer {
                 canvas.restore()
 
                 drawCenteredBadge(canvas, "VALVOLA", b.x, b.y - 46f, 0xFF00E5FF.toInt())
+                continue
+            }
+            if (state.level.enableAuroraValkyrie) {
+                val pulse = 0.5f + 0.5f * sin(t * 10f + b.x * 0.02f)
+                val isHit = b.hitFlashTimer > 0f
+                // Luminous emerald-cyan energy tether to Seraphina!
+                scratchStrokePaint.color = Color.argb((120 + pulse * 100).toInt(), 105, 240, 174)
+                scratchStrokePaint.strokeWidth = 6f
+                canvas.drawLine(b.x, b.y - 10f, state.boss.x, state.boss.y, scratchStrokePaint)
+                scratchStrokePaint.color = Color.argb(180, 255, 255, 255)
+                scratchStrokePaint.strokeWidth = 2f
+                canvas.drawLine(b.x, b.y - 10f, state.boss.x, state.boss.y, scratchStrokePaint)
+
+                // Soft outer aura
+                scratchFillPaint.color = Color.argb((65 + pulse * 55).toInt(), 0, 229, 255)
+                canvas.drawCircle(b.x, b.y, 44f + pulse * 8f, scratchFillPaint)
+
+                // Faceted diamond crystal
+                tempPath.reset()
+                tempPath.moveTo(b.x, b.y - 44f)
+                tempPath.lineTo(b.x + 28f, b.y)
+                tempPath.lineTo(b.x, b.y + 44f)
+                tempPath.lineTo(b.x - 28f, b.y)
+                tempPath.close()
+                scratchFillPaint.color = if (isHit) Color.WHITE else 0xFF00BFA5.toInt()
+                canvas.drawPath(tempPath, scratchFillPaint)
+                scratchStrokePaint.color = 0xFFA7FFEB.toInt()
+                scratchStrokePaint.strokeWidth = 3.5f
+                canvas.drawPath(tempPath, scratchStrokePaint)
+
+                // Inner bright facet
+                tempPath.reset()
+                tempPath.moveTo(b.x, b.y - 24f)
+                tempPath.lineTo(b.x + 12f, b.y)
+                tempPath.lineTo(b.x, b.y + 24f)
+                tempPath.lineTo(b.x - 12f, b.y)
+                tempPath.close()
+                scratchFillPaint.color = Color.argb(185, 224, 247, 250)
+                canvas.drawPath(tempPath, scratchFillPaint)
+
+                drawCenteredBadge(canvas, "PRISMA", b.x, b.y - 58f, 0xFF69F0AE.toInt())
                 continue
             }
             if (state.level.enableSigrid || state.level.enableSigridMuse) {
@@ -6422,6 +6492,303 @@ class GameRenderer {
                 canvas.drawCircle(cx + sway, groundY - 82f + bob, 5f + glow * 3f, scratchFillPaint)
             }
         }
+    }
+
+    // ==================== LEVEL 40: CATTEDRALE DELL'AURORA (DELUXE VISUALS) ====================
+
+    private fun drawAuroraCathedralBackground(canvas: Canvas, state: GameState) {
+        val w = state.worldWidth
+        val h = state.worldHeight
+        val t = state.elapsedTime
+        val phase = state.boss.phase
+        val groundY = state.groundY
+
+        // 1. Deep Arctic Celestial Sky Gradient evolving across the 3 movements!
+        val skyColors = when (phase) {
+            1 -> intArrayOf(0xFF030714.toInt(), 0xFF071B2E.toInt(), 0xFF0B3242.toInt(), 0xFF091526.toInt())
+            2 -> intArrayOf(0xFF04061A.toInt(), 0xFF0C184A.toInt(), 0xFF1A1E5A.toInt(), 0xFF0A0D28.toInt())
+            else -> intArrayOf(0xFF100314.toInt(), 0xFF2D0A2A.toInt(), 0xFF471235.toInt(), 0xFF14071A.toInt())
+        }
+        skyGradientPaint.shader = LinearGradient(0f, 0f, 0f, h, skyColors, null, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, skyGradientPaint)
+
+        // 2. Multi-Depth Twinkling Starfield (36 stars)
+        for (i in 0 until 36) {
+            val sx = ((i * 197 + 73) % 960 + 20).toFloat()
+            val sy = ((i * 131 + 41) % 720 + 60).toFloat()
+            val twinkle = 0.35f + 0.65f * (0.5f + 0.5f * sin(t * (2.2f + (i % 5) * 0.8f) + i * 1.7f))
+            val r = if (i % 5 == 0) 3.4f else if (i % 2 == 0) 2.2f else 1.4f
+            scratchFillPaint.color = Color.argb((twinkle * 230).toInt(), 220, 245, 255)
+            canvas.drawCircle(sx, sy, r, scratchFillPaint)
+        }
+
+        // 3. Real-Time Flowing 3-Layer Aurora Borealis Ribbons!
+        val auroraColors = when (phase) {
+            1 -> intArrayOf(0xFF00E676.toInt(), 0xFF00E5FF.toInt(), 0xFF7C4DFF.toInt())
+            2 -> intArrayOf(0xFF00E5FF.toInt(), 0xFF69F0AE.toInt(), 0xFFE040FB.toInt())
+            else -> intArrayOf(0xFFFF4081.toInt(), 0xFFFFD54F.toInt(), 0xFFD500F9.toInt())
+        }
+        for (band in 0 until 3) {
+            val baseY = 235f + band * 95f
+            val col = auroraColors[band]
+            val cr = (col ushr 16) and 0xFF
+            val cg = (col ushr 8) and 0xFF
+            val cb = col and 0xFF
+
+            tempPath.reset()
+            tempPath.moveTo(0f, baseY + 120f)
+            val steps = 14
+            for (s in 0..steps) {
+                val px = (w * s) / steps
+                val wave = sin(t * (0.9f + band * 0.25f) + s * 0.55f + band * 1.8f) * 48f +
+                    cos(t * 0.6f + s * 0.9f) * 20f
+                tempPath.lineTo(px, baseY + wave)
+            }
+            for (s in steps downTo 0) {
+                val px = (w * s) / steps
+                val wave = sin(t * (0.9f + band * 0.25f) + s * 0.55f + band * 1.8f) * 48f + 92f
+                tempPath.lineTo(px, baseY + wave)
+            }
+            tempPath.close()
+            scratchFillPaint.color = Color.argb(46 + band * 10, cr, cg, cb)
+            canvas.drawPath(tempPath, scratchFillPaint)
+
+            // Crisp luminous upper edge of each aurora curtain
+            scratchStrokePaint.color = Color.argb(120, cr, cg, cb)
+            scratchStrokePaint.strokeWidth = 3.5f
+            for (s in 0 until steps) {
+                val x0 = (w * s) / steps
+                val x1 = (w * (s + 1)) / steps
+                val y0 = baseY + sin(t * (0.9f + band * 0.25f) + s * 0.55f + band * 1.8f) * 48f + cos(t * 0.6f + s * 0.9f) * 20f
+                val y1 = baseY + sin(t * (0.9f + band * 0.25f) + (s + 1) * 0.55f + band * 1.8f) * 48f + cos(t * 0.6f + (s + 1) * 0.9f) * 20f
+                canvas.drawLine(x0, y0, x1, y1, scratchStrokePaint)
+            }
+        }
+
+        // 4. Monumental Rotating Gothic Rose Window + Volumetric God-Rays!
+        val roseX = w * 0.50f
+        val roseY = 470f
+        val roseR = 205f
+        val rot = t * (if (phase == 3) 0.35f else 0.16f)
+
+        // Diagonal Volumetric God-Rays streaming from the Rose Window to the marble floor
+        for (g in -2..2) {
+            val rayX0 = roseX + g * 55f
+            val rayX1 = roseX + g * 185f + sin(t * 0.7f + g) * 22f
+            val c = auroraColors[(g + 2) % 3]
+            scratchStrokePaint.color = Color.argb(28, (c ushr 16) and 0xFF, (c ushr 8) and 0xFF, c and 0xFF)
+            scratchStrokePaint.strokeWidth = 78f
+            canvas.drawLine(rayX0, roseY, rayX1, groundY, scratchStrokePaint)
+        }
+
+        // Rose Window outer stone frame & stained-glass aura
+        scratchFillPaint.color = Color.argb(115, 10, 16, 36)
+        canvas.drawCircle(roseX, roseY, roseR + 12f, scratchFillPaint)
+        for (i in 0 until 12) {
+            val ang = rot + (i * kotlin.math.PI.toFloat() * 2f) / 12f
+            val px = roseX + cos(ang) * (roseR * 0.62f)
+            val py = roseY + sin(ang) * (roseR * 0.62f)
+            val c = auroraColors[i % 3]
+            scratchFillPaint.color = Color.argb(72, (c ushr 16) and 0xFF, (c ushr 8) and 0xFF, c and 0xFF)
+            canvas.drawCircle(px, py, 44f, scratchFillPaint)
+            scratchStrokePaint.color = Color.argb(165, 255, 232, 160)
+            scratchStrokePaint.strokeWidth = 2.5f
+            canvas.drawLine(roseX, roseY, roseX + cos(ang) * roseR, roseY + sin(ang) * roseR, scratchStrokePaint)
+        }
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 6f
+        canvas.drawCircle(roseX, roseY, roseR, scratchStrokePaint)
+        scratchStrokePaint.color = Color.argb(170, 224, 247, 250)
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawCircle(roseX, roseY, roseR * 0.56f, scratchStrokePaint)
+        scratchFillPaint.color = Color.argb(180, 255, 245, 200)
+        canvas.drawCircle(roseX, roseY, 22f + sin(t * 4f) * 3f, scratchFillPaint)
+
+        // 5. Gothic Cathedral Pillars + Pointed Arch + Animated Sacred Braziers!
+        scratchFillPaint.color = 0xFF0E1426.toInt()
+        canvas.drawRect(0f, 180f, 82f, groundY, scratchFillPaint)
+        canvas.drawRect(w - 82f, 180f, w, groundY, scratchFillPaint)
+        scratchStrokePaint.color = Color.argb(135, 167, 255, 235)
+        scratchStrokePaint.strokeWidth = 3.5f
+        canvas.drawLine(82f, 180f, 82f, groundY, scratchStrokePaint)
+        canvas.drawLine(w - 82f, 180f, w - 82f, groundY, scratchStrokePaint)
+
+        // Animated Sacred Braziers on left and right pillars
+        for (bx in floatArrayOf(118f, w - 118f)) {
+            val by = groundY - 54f
+            scratchFillPaint.color = 0xFF263238.toInt()
+            tempRect.set(bx - 22f, by, bx + 22f, groundY)
+            canvas.drawRoundRect(tempRect, 6f, 6f, scratchFillPaint)
+            val flicker = sin(t * 17f + bx) * 6f
+            val fCol = auroraColors[0]
+            scratchFillPaint.color = Color.argb(130, (fCol ushr 16) and 0xFF, (fCol ushr 8) and 0xFF, fCol and 0xFF)
+            canvas.drawCircle(bx, by - 14f, 24f + flicker * 0.4f, scratchFillPaint)
+            scratchFillPaint.color = Color.argb(215, 255, 245, 180)
+            canvas.drawCircle(bx, by - 10f + flicker * 0.25f, 12f, scratchFillPaint)
+        }
+
+        // 6. Mirrored Marble Floor Reflection Strip (reflects Aurora & Seraphina!)
+        val refCol = auroraColors[0]
+        scratchFillPaint.color = Color.argb(38, (refCol ushr 16) and 0xFF, (refCol ushr 8) and 0xFF, refCol and 0xFF)
+        canvas.drawRect(0f, groundY - 18f, w, groundY, scratchFillPaint)
+        scratchFillPaint.color = Color.argb(65, (refCol ushr 16) and 0xFF, (refCol ushr 8) and 0xFF, refCol and 0xFF)
+        canvas.drawCircle(state.boss.x, groundY - 6f, 68f, scratchFillPaint)
+
+        // 7. Drifting Celestial Light Petals / Starlight Snow (parallax)
+        for (i in 0 until 22) {
+            val px = ((i * 97f + t * (18f + (i % 4) * 11f)) % w)
+            val py = ((i * 149f + t * (26f + (i % 3) * 14f)) % (groundY - 160f)) + 160f
+            val c = auroraColors[i % 3]
+            scratchFillPaint.color = Color.argb(150, (c ushr 16) and 0xFF, (c ushr 8) and 0xFF, c and 0xFF)
+            canvas.drawCircle(px, py, 3.2f + (i % 3) * 1.1f, scratchFillPaint)
+        }
+    }
+
+    private fun drawAuroraValkyrieBoss(canvas: Canvas, state: GameState) {
+        val boss = state.boss
+        val x = boss.x
+        val y = boss.y
+        val r = boss.radius
+        val t = state.elapsedTime
+        val phase = boss.phase
+        val isHit = boss.hitFlashTimer > 0f
+        val isStunned = boss.isStunned
+        val isTired = state.internal.sigridTiredTimer > 0f
+        val hasShield = state.internal.sigridFestivalShield
+        val isDashing = state.internal.sigridSlalomTimer > 0f
+
+        val primaryColor = when (phase) {
+            1 -> 0xFF69F0AE.toInt() // Emerald Aurora
+            2 -> 0xFF00E5FF.toInt() // Electric Prism Cyan
+            else -> 0xFFFF4081.toInt() // Celestial Crimson Apotheosis
+        }
+        val secondaryColor = when (phase) {
+            1 -> 0xFF00E5FF.toInt()
+            2 -> 0xFFE040FB.toInt()
+            else -> 0xFFFFD54F.toInt()
+        }
+
+        // 1. Afterimage Ghost Trails during Valkyrie Comet Dash!
+        if (isDashing) {
+            val dir = if (boss.velocityX >= 0f) 1f else -1f
+            for (g in 1..3) {
+                val gx = x - dir * g * 34f
+                val alpha = 120 - g * 30
+                scratchFillPaint.color = Color.argb(alpha, (primaryColor ushr 16) and 0xFF, (primaryColor ushr 8) and 0xFF, primaryColor and 0xFF)
+                canvas.drawCircle(gx, y, r * (0.95f - g * 0.12f), scratchFillPaint)
+            }
+        }
+
+        // 2. Radiant Backlight Aura
+        val auraPulse = 1f + sin(t * 7f) * 0.08f
+        scratchFillPaint.color = Color.argb(55, (primaryColor ushr 16) and 0xFF, (primaryColor ushr 8) and 0xFF, primaryColor and 0xFF)
+        canvas.drawCircle(x, y, r * 1.65f * auraPulse, scratchFillPaint)
+
+        // 3. Six Articulated Prismatic Angelic Wings (3 left, 3 right)!
+        val wingFlap = sin(t * (if (isDashing) 18f else 6.5f)) * 18f
+        for (side in intArrayOf(-1, 1)) {
+            for (wIdx in 0..2) {
+                val span = r * (1.85f - wIdx * 0.28f)
+                val yOff = -28f + wIdx * 24f
+                val tipX = x + side * span
+                val tipY = y + yOff - 28f + wingFlap * (1f - wIdx * 0.25f)
+                val wCol = if (wIdx % 2 == 0) primaryColor else secondaryColor
+                tempPath.reset()
+                tempPath.moveTo(x + side * 14f, y + yOff)
+                tempPath.lineTo(tipX, tipY)
+                tempPath.lineTo(x + side * (span * 0.65f), tipY + 34f)
+                tempPath.close()
+                scratchFillPaint.color = if (isHit) Color.WHITE else Color.argb(175, (wCol ushr 16) and 0xFF, (wCol ushr 8) and 0xFF, wCol and 0xFF)
+                canvas.drawPath(tempPath, scratchFillPaint)
+                scratchStrokePaint.color = Color.argb(220, 255, 255, 255)
+                scratchStrokePaint.strokeWidth = 2.5f
+                canvas.drawPath(tempPath, scratchStrokePaint)
+            }
+        }
+
+        // 4. Rotating Runic Celestial Halo above head
+        val haloY = y - r - 18f
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 4f
+        canvas.drawCircle(x, haloY, 26f, scratchStrokePaint)
+        for (k in 0 until 6) {
+            val a = t * 2.4f + (k * kotlin.math.PI.toFloat() * 2f) / 6f
+            scratchFillPaint.color = secondaryColor
+            canvas.drawCircle(x + cos(a) * 26f, haloY + sin(a) * 10f, 4.5f, scratchFillPaint)
+        }
+
+        // 5. Flowing Cloak, Silver-Gold Valkyrie Armor & Winged Helm
+        tempPath.reset()
+        tempPath.moveTo(x - 24f, y - 10f)
+        tempPath.lineTo(x + 24f, y - 10f)
+        tempPath.lineTo(x + 38f, y + r * 0.95f)
+        tempPath.lineTo(x - 38f, y + r * 0.95f)
+        tempPath.close()
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFF1A237E.toInt()
+        canvas.drawPath(tempPath, scratchFillPaint)
+        scratchStrokePaint.color = primaryColor
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawPath(tempPath, scratchStrokePaint)
+
+        // Silver-gold torso plate
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFFE0F7FA.toInt()
+        tempRect.set(x - 22f, y - 16f, x + 22f, y + 36f)
+        canvas.drawRoundRect(tempRect, 10f, 10f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawRoundRect(tempRect, 10f, 10f, scratchStrokePaint)
+
+        // Head & Valkyrie Helm
+        val headY = y - 34f
+        scratchFillPaint.color = if (isHit) Color.WHITE else 0xFFF5F7FA.toInt()
+        canvas.drawCircle(x, headY, 22f, scratchFillPaint)
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 3f
+        canvas.drawCircle(x, headY, 22f, scratchStrokePaint)
+        // Radiant eyes
+        scratchFillPaint.color = primaryColor
+        canvas.drawCircle(x - 7f, headY, 4.5f, scratchFillPaint)
+        canvas.drawCircle(x + 7f, headY, 4.5f, scratchFillPaint)
+
+        // 6. Gungnir — Radiant Aurora Lance!
+        val dir = boss.facingDir.toFloat()
+        val lx0 = x - dir * 28f
+        val ly0 = y + 18f
+        val lx1 = x + dir * 94f
+        val ly1 = y - 14f
+        scratchStrokePaint.color = 0xFFFFD54F.toInt()
+        scratchStrokePaint.strokeWidth = 6f
+        canvas.drawLine(lx0, ly0, lx1, ly1, scratchStrokePaint)
+        scratchFillPaint.color = primaryColor
+        canvas.drawCircle(lx1, ly1, 13f + sin(t * 14f) * 2.5f, scratchFillPaint)
+        scratchFillPaint.color = Color.WHITE
+        canvas.drawCircle(lx1, ly1, 6f, scratchFillPaint)
+
+        // 7. Hexagonal Prismatic Shield in Phase 2 when Aurora Crystals are active!
+        if (hasShield) {
+            scratchStrokePaint.color = Color.argb(190, 105, 240, 174)
+            scratchStrokePaint.strokeWidth = 5f
+            canvas.drawCircle(x, y, r * 1.38f, scratchStrokePaint)
+        }
+
+        // Speech & Status Badges
+        if (state.internal.sigridShoutTimer > 0f && state.internal.sigridShoutText.isNotEmpty()) {
+            drawCenteredBadge(canvas, "\"${state.internal.sigridShoutText}\"", x, y - r - 66f, 0xFFFFD54F.toInt())
+        }
+        when {
+            isStunned -> drawCenteredBadge(canvas, "STORDITA! (x1.5)", x, y - r - 30f, 0xFF00E5FF.toInt())
+            isTired -> drawCenteredBadge(canvas, "VULNERABILE! (x1.5)", x, y - r - 30f, 0xFF69F0AE.toInt())
+            hasShield -> drawCenteredBadge(canvas, "SPEZZA I ${state.internal.sigridSpeakersRemaining} PRISMI!", x, y - r - 30f, 0xFF69F0AE.toInt())
+        }
+
+        val statusLabel = when (phase) {
+            1 -> "FASE 1/3 • ALBA DELL'AURORA"
+            2 -> if (hasShield) "FASE 2/3 • SINFONIA PRISMATICA (${state.internal.sigridSpeakersRemaining}/2)" else "FASE 2/3 • PRISMA SPEZZATO!"
+            else -> "FASE 3/3 • APOTEOSI CELESTE"
+        }
+        phaseBadgePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(statusLabel, state.worldWidth - 52f, 162f, phaseBadgePaint)
+        phaseBadgePaint.textAlign = Paint.Align.LEFT
     }
 
     private fun drawOperaChamberBackground(canvas: Canvas, state: GameState) {

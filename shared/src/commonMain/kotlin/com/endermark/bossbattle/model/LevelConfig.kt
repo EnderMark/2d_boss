@@ -32,7 +32,8 @@ enum class ArenaTheme {
     QIX_NEON,
     MRDO_GARDEN,
     AMIDAR_CIRCUIT,
-    SIGRID_MUSE_CONCERT
+    SIGRID_MUSE_CONCERT,
+    AURORA_CATHEDRAL
 }
 
 class BossLevel(
@@ -73,6 +74,7 @@ class BossLevel(
     val enableMrDo: Boolean = false,
     val enableAmidar: Boolean = false,
     val enableSigridMuse: Boolean = false,
+    val enableAuroraValkyrie: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -835,6 +837,27 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_40 = BossLevel(
+        id = 40,
+        title = "LIVELLO 40 • CATTEDRALE DELL'AURORA",
+        bossName = "SERAPHINA",
+        subtitle = "Edizione Deluxe • Aurora Boreale live, Rosone Gotico 3D, Sinfonia Polifonica con riverbero e SFX cinematografici!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.AURORA_CATHEDRAL,
+        hasShield = true,
+        bossMaxHp = 360,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableLasers = true,
+        enableAuroraValkyrie = true,
+        bossBaseSpeed = 250f,
+        bossAttackInterval = 1.55f,
+        bossEnragedAttackInterval = 1.10f,
+        bossProjectileSpeed = 490f,
+        bossEnragedProjectileSpeed = 610f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -874,7 +897,8 @@ object LevelCatalog {
         LEVEL_36,
         LEVEL_37,
         LEVEL_38,
-        LEVEL_39
+        LEVEL_39,
+        LEVEL_40
     )
 
     fun findById(id: Int): BossLevel {

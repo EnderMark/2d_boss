@@ -320,7 +320,7 @@ class BossBattleEngine(
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
-        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse)) 4.8f else 0f
+        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie)) 4.8f else 0f
         state.cameraX = 0f
         state.cameraY = 0f
         pendingSoundEvents.clear()
@@ -484,6 +484,9 @@ class BossBattleEngine(
             }
             if (level.enableSigridMuse) {
                 enterSigridMusePhase1()
+            }
+            if (level.enableAuroraValkyrie) {
+                enterAuroraPhase1()
             }
             if (level.enableNevan) {
                 enterNevanPhase1()
@@ -1468,7 +1471,7 @@ class BossBattleEngine(
         player.x = player.x.coerceIn(margin, maxWorldX - margin)
 
         // Strictly impassable collision against active CrystalBarriers (skip for Efesto Cooling Valves & Sigrid DJ Speakers!)
-        if (state.barriers.isNotEmpty() && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse) {
+        if (state.barriers.isNotEmpty() && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableAuroraValkyrie) {
             for (b in state.barriers) {
                 if (b.isDestroyed) continue
                 val halfW = b.width * 0.5f + player.radius * 0.85f
@@ -1922,6 +1925,10 @@ class BossBattleEngine(
             updateSigridMuseBoss(dt)
             return
         }
+        if (level.enableAuroraValkyrie) {
+            updateAuroraValkyrieBoss(dt)
+            return
+        }
         if (level.enableNevan) {
             updateNevanBoss(dt)
             return
@@ -2217,7 +2224,7 @@ class BossBattleEngine(
                 }
                 val strikeX = player.x + player.facingDir * reach
                 val strikeY = player.y
-                if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse) {
+                if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie) {
                     // Melee swing reflects special glowing REFLECTABLE_ORB shots back at the boss!
                     for (pr in state.projectiles) {
                         if (pr.fromPlayer || pr.kind != ProjectileKind.REFLECTABLE_ORB) continue
@@ -2252,6 +2259,8 @@ class BossBattleEngine(
                                 handleSigridSpeakerDestroyed(barrier.x, barrier.y)
                             } else if (level.enableSigridMuse) {
                                 handleSigridMuseAmpDestroyed(barrier.x, barrier.y)
+                            } else if (level.enableAuroraValkyrie) {
+                                handleAuroraCrystalDestroyed(barrier.x, barrier.y)
                             }
                         } else {
                             emitSound(GameSoundEvent.SHIELD_BLOCK)
@@ -2277,8 +2286,8 @@ class BossBattleEngine(
                 }
             }
 
-            // Boss body contact vs Player (skip if boss is stunned, Selene, Efesto, Sigrid, or Nevan!)
-            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
+            // Boss body contact vs Player (skip if boss is stunned, Selene, Efesto, Sigrid, Nevan, or Seraphina!)
+            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableAuroraValkyrie && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
                     player.x, player.y, player.radius * 0.9f,
                     boss.x, boss.y, boss.radius * 0.85f
                 )
@@ -2472,7 +2481,7 @@ class BossBattleEngine(
                         if (state.status != GameStatus.PLAYING) {
                             return
                         }
-                    } else if (level.enableSigrid || level.enableSigridMuse) {
+                    } else if (level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie) {
                         handleSigridReflectedHit(projectile.x, projectile.y)
                         if (state.status != GameStatus.PLAYING) {
                             return
@@ -4302,7 +4311,7 @@ class BossBattleEngine(
 
         val isStaggerType = level.enableStaggerBoss || level.enableEclipseBoss
         val isForgeVulnerable = level.enableForgeMaster && (boss.isStunned || state.internal.forgeHammerStuckTimer > 0f || state.internal.forgeOverheatTimer > 0f)
-        val isSigridAny = level.enableSigrid || level.enableSigridMuse
+        val isSigridAny = level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie
         val isSigridVulnerable = isSigridAny && (boss.isStunned || state.internal.sigridTiredTimer > 0f)
         val effectiveDamage = when {
             level.enableForgeMaster && state.internal.forgeArmorActive -> max(2, (damage * 7) / 20) // 35% chip while Magma Armor is active -> slash Cyan Valves!
@@ -4498,6 +4507,30 @@ class BossBattleEngine(
                     state.internal.sigridHitsWhileStunned = 0
                     sigridShout("PLUG IT BACK IN!!", 1.5f)
                     spawnSigridMuseAmps()
+                    startSigridLeapTo(state.worldWidth * 0.50f, 650f)
+                }
+            }
+        } else if (level.enableAuroraValkyrie) {
+            boss.hitFlashTimer = 0.22f
+            state.internal.sigridHurtTimer = 0.26f
+            spawnHitParticles(hitX, hitY, color = if (isSigridVulnerable) COLOR_VICTORY_SPARK else 0xFF69F0AE.toInt(), count = 16)
+            when {
+                boss.phase == 1 && boss.hpRatio <= 0.66f -> {
+                    enterAuroraPhase2()
+                    return
+                }
+                boss.phase == 2 && boss.hpRatio <= 0.33f -> {
+                    enterAuroraPhase3()
+                    return
+                }
+            }
+            if (boss.isStunned) {
+                state.internal.sigridHitsWhileStunned += 1
+                if (boss.phase == 2 && state.internal.sigridHitsWhileStunned >= 5) {
+                    boss.stunTimer = 0f
+                    state.internal.sigridHitsWhileStunned = 0
+                    sigridShout("I CRISTALLI RISORGONO!", 1.5f)
+                    spawnAuroraCrystals()
                     startSigridLeapTo(state.worldWidth * 0.50f, 650f)
                 }
             }
@@ -6019,7 +6052,7 @@ class BossBattleEngine(
         if (boss.phase == 1) {
             boss.stunTimer = 2.5f
             boss.y = state.groundY - boss.radius
-            sigridShout("OH NO, MY WAFFLES!!", 2.4f)
+            sigridShout(if (level.enableAuroraValkyrie) "IMPOSSIBILE!! LA MIA LUCE!!" else "OH NO, MY WAFFLES!!", 2.4f)
         } else {
             boss.stunTimer = 3.0f
             boss.x = state.worldWidth * 0.50f
@@ -9035,10 +9068,403 @@ class BossBattleEngine(
         }
     }
 
+    // ==================== LEVEL 40: SERAPHINA • CATTEDRALE DELL'AURORA ====================
+
+    private fun enterAuroraPhase1() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 1
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.05f
+        boss.x = w * 0.76f
+        boss.y = 860f
+        boss.facingDir = -1
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.internal.sigridAttackIndex = 0
+        state.internal.sigridHurtTimer = 0f
+        state.internal.sigridTransitionTimer = 0f
+        state.internal.sigridLeapTimer = 0f
+        state.internal.sigridSlalomTimer = 0f
+        state.internal.sigridFestivalShield = false
+        state.internal.sigridSpeakersRemaining = 0
+        state.internal.sigridTiredTimer = 0f
+        state.internal.sigridHitsWhileStunned = 0
+        sigridShout("ALBA DELL'AURORA!", 2.0f)
+
+        state.platforms.clear()
+        // 3 Marble Sanctuary platforms
+        state.platforms.add(MovingPlatform(x = w * 0.22f, y = 1055f, width = 215f, vx = 0f, minX = w * 0.22f, maxX = w * 0.22f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.50f, y = 875f, width = 230f, vx = 0f, minX = w * 0.50f, maxX = w * 0.50f, spawnTimer = 0.55f))
+        state.platforms.add(MovingPlatform(x = w * 0.78f, y = 1055f, width = 215f, vx = 0f, minX = w * 0.78f, maxX = w * 0.78f, spawnTimer = 0.45f))
+    }
+
+    private fun spawnAuroraCrystals() {
+        val w = state.worldWidth
+        state.barriers.clear()
+        state.internal.sigridFestivalShield = true
+        state.internal.sigridSpeakersRemaining = 2
+        state.barriers.add(CrystalBarrier(x = w * 0.20f, y = 768f, width = 58f, height = 88f, hp = 1, maxHp = 1, spawnTimer = 0.45f))
+        state.barriers.add(CrystalBarrier(x = w * 0.80f, y = 768f, width = 58f, height = 88f, hp = 1, maxHp = 1, spawnTimer = 0.45f))
+    }
+
+    private fun handleAuroraCrystalDestroyed(cx: Float, cy: Float) {
+        val boss = state.boss
+        state.internal.sigridSpeakersRemaining = state.barriers.count { !it.isDestroyed }
+        spawnHitParticles(cx, cy, color = 0xFF69F0AE.toInt(), count = 26)
+        if (state.internal.sigridSpeakersRemaining <= 0) {
+            state.internal.sigridFestivalShield = false
+            state.internal.sigridHitsWhileStunned = 0
+            state.lasers.clear()
+            state.projectiles.clear()
+            boss.stunTimer = 3.8f
+            boss.action = BossAction.PATROL
+            boss.x = state.worldWidth * 0.50f
+            boss.y = state.groundY - boss.radius
+            state.phaseFlashTimer = 0.50f
+            sigridShout("LUCE SPEZZATA!", 2.2f)
+            emitSound(GameSoundEvent.ARMOR_BREAK)
+            spawnHitParticles(boss.x, boss.y, color = 0xFF00E5FF.toInt(), count = 30)
+            spawnHitParticles(boss.x, boss.y, color = COLOR_VICTORY_SPARK, count = 22)
+        } else {
+            boss.hitFlashTimer = 0.20f
+            sigridShout("IL PRISMA VACILLA...", 1.3f)
+            spawnHitParticles(boss.x, boss.y, color = 0xFF69F0AE.toInt(), count = 16)
+        }
+    }
+
+    private fun enterAuroraPhase2() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 2
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.15f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.phaseFlashTimer = 0.70f
+        state.internal.sigridTransitionTimer = 1.15f
+        state.internal.sigridAttackIndex = 0
+        state.internal.sigridLeapTimer = 0f
+        state.internal.sigridSlalomTimer = 0f
+        state.internal.sigridTiredTimer = 0f
+        state.internal.sigridHitsWhileStunned = 0
+        sigridShout("SINFONIA PRISMATICA!", 2.1f)
+
+        state.platforms.clear()
+        state.platforms.add(MovingPlatform(x = w * 0.28f, y = 1080f, width = 200f, vx = 115f, minX = 150f, maxX = 415f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.72f, y = 1080f, width = 200f, vx = -115f, minX = 585f, maxX = 850f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.20f, y = 832f, width = 195f, vx = 0f, minX = w * 0.20f, maxX = w * 0.20f, spawnTimer = 0.55f))
+        state.platforms.add(MovingPlatform(x = w * 0.80f, y = 832f, width = 195f, vx = 0f, minX = w * 0.80f, maxX = w * 0.80f, spawnTimer = 0.55f))
+
+        boss.x = w * 0.50f
+        boss.y = 650f
+        state.player.invulnerableTimer = max(state.player.invulnerableTimer, 1.3f)
+        spawnAuroraCrystals()
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+        spawnHitParticles(boss.x, boss.y, color = 0xFF00E5FF.toInt(), count = 30)
+    }
+
+    private fun enterAuroraPhase3() {
+        val boss = state.boss
+        val w = state.worldWidth
+        boss.phase = 3
+        boss.stunTimer = 0f
+        boss.action = BossAction.PATROL
+        boss.actionTimer = 0f
+        boss.attackCooldown = 1.05f
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        state.phaseFlashTimer = 0.75f
+        state.internal.sigridTransitionTimer = 1.15f
+        state.internal.sigridFestivalShield = false
+        state.internal.sigridSpeakersRemaining = 0
+        state.internal.sigridAttackIndex = 0
+        state.internal.sigridLeapTimer = 0f
+        state.internal.sigridSlalomTimer = 0f
+        state.internal.sigridTiredTimer = 0f
+        sigridShout("APOTEOSI CELESTE!", 2.2f)
+
+        state.platforms.clear()
+        state.platforms.add(MovingPlatform(x = w * 0.24f, y = 1060f, width = 205f, vx = 145f, minX = 140f, maxX = 425f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.76f, y = 1060f, width = 205f, vx = -145f, minX = 575f, maxX = 860f, spawnTimer = 0.45f))
+        state.platforms.add(MovingPlatform(x = w * 0.50f, y = 845f, width = 230f, vx = 130f, minX = 270f, maxX = 730f, spawnTimer = 0.55f))
+
+        boss.x = w * 0.50f
+        boss.y = 700f
+        state.player.invulnerableTimer = max(state.player.invulnerableTimer, 1.3f)
+        emitSound(GameSoundEvent.BOSS_CHARGE)
+        spawnHitParticles(boss.x, boss.y, color = 0xFFFF4081.toInt(), count = 34)
+    }
+
+    private fun updateAuroraValkyrieBoss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val w = state.worldWidth
+        val internal = state.internal
+
+        if (internal.sigridHurtTimer > 0f) internal.sigridHurtTimer = max(0f, internal.sigridHurtTimer - dt)
+        if (internal.sigridShoutTimer > 0f) internal.sigridShoutTimer = max(0f, internal.sigridShoutTimer - dt)
+
+        if (internal.sigridTransitionTimer > 0f) {
+            internal.sigridTransitionTimer = max(0f, internal.sigridTransitionTimer - dt)
+            return
+        }
+
+        if (boss.isStunned) {
+            boss.stunTimer = max(0f, boss.stunTimer - dt)
+            boss.y = min(state.groundY - boss.radius, boss.y + 420f * dt)
+            if (!boss.isStunned && boss.phase == 2) {
+                sigridShout("I CRISTALLI RISORGONO!", 1.5f)
+                spawnAuroraCrystals()
+                startSigridLeapTo(w * 0.50f, 650f)
+            }
+            return
+        }
+
+        if (internal.sigridLeapTimer > 0f) {
+            internal.sigridLeapTimer = max(0f, internal.sigridLeapTimer - dt)
+            val progress = (1f - (internal.sigridLeapTimer / 0.48f)).coerceIn(0f, 1f)
+            boss.x = internal.sigridLeapStartX + (internal.sigridLeapEndX - internal.sigridLeapStartX) * progress
+            val baseY = internal.sigridLeapStartY + (internal.sigridLeapEndY - internal.sigridLeapStartY) * progress
+            boss.y = baseY - sin(progress * PI.toFloat()) * 165f
+            boss.facingDir = if (player.x >= boss.x) 1 else -1
+            if (internal.sigridLeapTimer <= 0f) {
+                boss.x = internal.sigridLeapEndX
+                boss.y = internal.sigridLeapEndY
+                emitSound(GameSoundEvent.BOSS_ATTACK)
+                spawnHitParticles(boss.x, boss.y, color = 0xFF69F0AE.toInt(), count = 18)
+                for (dir in intArrayOf(-1, 1)) {
+                    state.projectiles.add(
+                        Projectile(
+                            x = boss.x + dir * 24f,
+                            y = boss.y + 18f,
+                            vx = dir * 450f,
+                            vy = 0f,
+                            radius = 15f,
+                            fromPlayer = false,
+                            damage = 1
+                        )
+                    )
+                }
+            }
+            return
+        }
+
+        if (internal.sigridTiredTimer > 0f) {
+            internal.sigridTiredTimer = max(0f, internal.sigridTiredTimer - dt)
+            boss.y = min(state.groundY - boss.radius, boss.y + 380f * dt)
+            boss.facingDir = if (player.x >= boss.x) 1 else -1
+            return
+        }
+
+        // Valkyrie Lance Comet Dash with glowing feather trail!
+        if (internal.sigridSlalomTimer > 0f) {
+            internal.sigridSlalomTimer = max(0f, internal.sigridSlalomTimer - dt)
+            boss.x = (boss.x + boss.velocityX * dt).coerceIn(boss.radius + ARENA_PADDING, w - boss.radius - ARENA_PADDING)
+            if (boss.x <= boss.radius + ARENA_PADDING + 2f || boss.x >= w - boss.radius - ARENA_PADDING - 2f) {
+                boss.velocityX = -boss.velocityX
+            }
+            boss.facingDir = if (boss.velocityX >= 0f) 1 else -1
+            if (((state.elapsedTime * 20f).toInt() % 3) == 0 && state.projectiles.size < 18) {
+                state.projectiles.add(
+                    Projectile(
+                        x = boss.x,
+                        y = boss.y,
+                        vx = -boss.facingDir * 70f,
+                        vy = 220f,
+                        radius = 12f,
+                        fromPlayer = false,
+                        damage = 1
+                    )
+                )
+            }
+            if (!player.isInvulnerable && circlesCollide(player.x, player.y, player.radius * 0.85f, boss.x, boss.y, boss.radius * 0.85f)) {
+                applyDamageToPlayer(1)
+                if (state.status != GameStatus.PLAYING) return
+                player.invulnerableTimer = 1.2f
+            }
+            return
+        }
+
+        boss.facingDir = if (player.x >= boss.x) 1 else -1
+        boss.attackCooldown -= dt
+
+        when (boss.phase) {
+            1 -> {
+                // PHASE 1: DAWN OF THE AURORA — graceful hover, feather fan + reflectable prism orb + lance dash!
+                val targetX = if (player.x < w * 0.5f) w * 0.76f else w * 0.24f
+                boss.x += (targetX - boss.x).coerceIn(-215f * dt, 215f * dt)
+                boss.y = (state.groundY - boss.radius - 60f) + sin(state.elapsedTime * 2.8f) * 24f
+                if (boss.attackCooldown <= 0f) {
+                    val idx = internal.sigridAttackIndex++ % 3
+                    when (idx) {
+                        0 -> {
+                            // Aurora Feather Fan + Reflectable Prism Orb!
+                            sigridShout("PIUME DELL'AURORA!", 1.4f)
+                            emitSound(GameSoundEvent.BOSS_ATTACK)
+                            val baseAng = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                            for (k in -1..1) {
+                                val a = baseAng + k * 0.30
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x,
+                                        y = boss.y,
+                                        vx = (cos(a) * 440.0).toFloat(),
+                                        vy = (sin(a) * 440.0).toFloat(),
+                                        radius = if (k == 0) 18f else 13f,
+                                        fromPlayer = false,
+                                        damage = 1,
+                                        kind = if (k == 0) ProjectileKind.REFLECTABLE_ORB else ProjectileKind.BOSS_ORB
+                                    )
+                                )
+                            }
+                            boss.attackCooldown = 1.50f
+                        }
+                        1 -> {
+                            // Valkyrie Lance Dash across the marble floor!
+                            sigridShout("LANCIA PRISMATICA!", 1.4f)
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                            boss.y = state.groundY - boss.radius
+                            boss.velocityX = (if (player.x >= boss.x) 1f else -1f) * 580f
+                            internal.sigridSlalomTimer = 0.95f
+                            boss.attackCooldown = 1.35f
+                        }
+                        else -> {
+                            // Graceful leap to opposite sanctuary platform with shockwave!
+                            val destX = if (boss.x > w * 0.5f) w * 0.22f else w * 0.78f
+                            startSigridLeapTo(destX, 1055f - boss.radius)
+                            boss.attackCooldown = 1.35f
+                        }
+                    }
+                }
+            }
+            2 -> {
+                // PHASE 2: PRISMATIC SYMPHONY — 2 Aurora Crystals shield her while Rose-Window Lasers sweep!
+                boss.x = w * 0.50f + sin(state.elapsedTime * 1.85f) * 150f
+                boss.y = 645f + sin(state.elapsedTime * 3.0f) * 20f
+                if (boss.attackCooldown <= 0f) {
+                    val idx = internal.sigridAttackIndex++ % 3
+                    when (idx) {
+                        0 -> {
+                            // Twin Cathedral Rose-Window Vertical Lasers
+                            sigridShout("RAGGI DEL ROSONE!", 1.5f)
+                            emitSound(GameSoundEvent.LASER_FIRE)
+                            val x1 = player.x.coerceIn(130f, w - 130f)
+                            val x2 = (if (x1 > w * 0.5f) x1 - 300f else x1 + 300f).coerceIn(120f, w - 120f)
+                            state.lasers.add(LaserBeam(isHorizontal = false, position = x1, thickness = 46f, telegraphTimer = 0.85f, activeTimer = 0.55f))
+                            state.lasers.add(LaserBeam(isHorizontal = false, position = x2, thickness = 46f, telegraphTimer = 0.85f, activeTimer = 0.55f))
+                            boss.attackCooldown = 1.80f
+                        }
+                        1 -> {
+                            // Prismatic Volley + Reflectable Orb
+                            emitSound(GameSoundEvent.BOSS_ATTACK)
+                            val baseAng = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                            for (k in -1..1) {
+                                val a = baseAng + k * 0.28
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = boss.x,
+                                        y = boss.y + 16f,
+                                        vx = (cos(a) * 465.0).toFloat(),
+                                        vy = (sin(a) * 465.0).toFloat(),
+                                        radius = 15f,
+                                        fromPlayer = false,
+                                        damage = 1,
+                                        kind = if (k == 0) ProjectileKind.REFLECTABLE_ORB else ProjectileKind.BOSS_ORB
+                                    )
+                                )
+                            }
+                            boss.attackCooldown = 1.50f
+                        }
+                        else -> {
+                            // Horizontal Sweeping Cathedral Beam (jump onto platforms!)
+                            sigridShout("LUCE ETERNA!", 1.4f)
+                            emitSound(GameSoundEvent.LASER_FIRE)
+                            state.lasers.add(LaserBeam(isHorizontal = true, position = state.groundY - 58f, thickness = 44f, telegraphTimer = 0.90f, activeTimer = 0.55f))
+                            boss.attackCooldown = 1.85f
+                        }
+                    }
+                }
+            }
+            else -> {
+                // PHASE 3: CELESTIAL APOTHEOSIS — Cross of Aurora lasers, Double Valkyrie Dash & Judgment Window!
+                if (boss.attackCooldown <= 0f) {
+                    val idx = internal.sigridAttackIndex++ % 4
+                    when (idx) {
+                        0 -> {
+                            // Cross of the Aurora (vertical + horizontal telegraphed beams!)
+                            sigridShout("CROCE DELL'AURORA!", 1.6f)
+                            emitSound(GameSoundEvent.LASER_FIRE)
+                            state.lasers.add(LaserBeam(isHorizontal = false, position = player.x.coerceIn(130f, w - 130f), thickness = 46f, telegraphTimer = 0.85f, activeTimer = 0.52f))
+                            state.lasers.add(LaserBeam(isHorizontal = true, position = state.groundY - 62f, thickness = 42f, telegraphTimer = 0.95f, activeTimer = 0.52f))
+                            boss.attackCooldown = 1.80f
+                        }
+                        1 -> {
+                            // High-speed Valkyrie Comet Dash!
+                            sigridShout("VOLO DELLA VALCHIRIA!", 1.5f)
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                            boss.y = state.groundY - boss.radius
+                            boss.velocityX = (if (player.x >= boss.x) 1f else -1f) * 650f
+                            internal.sigridSlalomTimer = 1.10f
+                            boss.attackCooldown = 1.25f
+                        }
+                        2 -> {
+                            // Starlight Rain + Reflectable Prism Orb!
+                            emitSound(GameSoundEvent.BOSS_ATTACK)
+                            for (i in 0..3) {
+                                state.projectiles.add(
+                                    Projectile(
+                                        x = 135f + i * 240f,
+                                        y = 250f,
+                                        vx = sin((i + state.elapsedTime).toDouble()).toFloat() * 65f,
+                                        vy = 435f,
+                                        radius = 14f,
+                                        fromPlayer = false,
+                                        damage = 1
+                                    )
+                                )
+                            }
+                            val ang = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble())
+                            state.projectiles.add(
+                                Projectile(
+                                    x = boss.x,
+                                    y = boss.y,
+                                    vx = (cos(ang) * 440.0).toFloat(),
+                                    vy = (sin(ang) * 440.0).toFloat(),
+                                    radius = 18f,
+                                    fromPlayer = false,
+                                    damage = 1,
+                                    kind = ProjectileKind.REFLECTABLE_ORB
+                                )
+                            )
+                            boss.attackCooldown = 1.45f
+                        }
+                        else -> {
+                            // Exhausted landing after Apotheosis flurry (1.5x crit window!)
+                            sigridShout("RESPIRO CELESTE...", 2.0f)
+                            internal.sigridTiredTimer = 2.25f
+                            boss.attackCooldown = 1.25f
+                        }
+                    }
+                } else {
+                    boss.x += ((if (player.x < w * 0.5f) w * 0.74f else w * 0.26f) - boss.x).coerceIn(-250f * dt, 250f * dt)
+                    boss.y = (760f + sin(state.elapsedTime * 3.5f) * 26f)
+                }
+            }
+        }
+    }
+
     private fun populateInitialPlatforms() {
         state.platforms.clear()
-        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableNevan) {
-            // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase/enterSigridPhase/enterSigridMusePhase/enterNevanPhase!
+        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNevan) {
+            // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase/enterSigridPhase/enterSigridMusePhase/enterAuroraPhase/enterNevanPhase!
             return
         }
         if (level.enableGiantStatue) {

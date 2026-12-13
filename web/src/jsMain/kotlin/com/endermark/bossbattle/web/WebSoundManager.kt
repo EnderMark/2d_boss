@@ -16,6 +16,9 @@ class WebSoundManager {
     var sfxEnabled: Boolean = true
 
     private var ctx: dynamic = null
+    private var masterGain: dynamic = null
+    private var reverbInput: dynamic = null
+    private var noiseBuffer: dynamic = null
     private var musicTimerId: Int? = null
     private var musicStep: Int = 0
     private var isPlayingLevel: Boolean = false
@@ -33,9 +36,55 @@ class WebSoundManager {
     fun unlock() {
         if (ctx == null) {
             ctx = js("new (window.AudioContext || window.webkitAudioContext)()")
+            setupAudioGraph()
         }
         if (ctx != null && ctx.state == "suspended") {
             ctx.resume()
+        }
+    }
+
+    private fun setupAudioGraph() {
+        val c = ctx ?: return
+        try {
+            val master = c.createGain()
+            master.gain.value = 1.0
+            master.connect(c.destination)
+            masterGain = master
+
+            // Warm Cathedral Echo / Reverb bus (dual-tap filtered feedback delay)
+            val revIn = c.createGain()
+            revIn.gain.value = 0.42
+            val delay1 = c.createDelay(1.0)
+            delay1.delayTime.value = 0.23
+            val delay2 = c.createDelay(1.0)
+            delay2.delayTime.value = 0.37
+            val lp = c.createBiquadFilter()
+            lp.type = "lowpass"
+            lp.frequency.value = 2400.0
+            val fb = c.createGain()
+            fb.gain.value = 0.36
+
+            revIn.connect(delay1)
+            revIn.connect(delay2)
+            delay1.connect(lp)
+            delay2.connect(lp)
+            lp.connect(master)
+            lp.connect(fb)
+            fb.connect(delay1)
+            reverbInput = revIn
+
+            // Pre-generate 0.5s white-noise buffer for cinematic snares, hi-hats, sword whooshes & blasts
+            val sr = (c.sampleRate as Double).toInt().coerceAtLeast(22050)
+            val len = sr / 2
+            val buf = c.createBuffer(1, len, sr)
+            val data = buf.getChannelData(0)
+            var seed = 1337
+            for (i in 0 until len) {
+                seed = (seed * 16807) % 2147483647
+                data[i] = (seed.toDouble() / 1073741823.5) - 1.0
+            }
+            noiseBuffer = buf
+        } catch (_: Throwable) {
         }
     }
 
@@ -53,6 +102,10 @@ class WebSoundManager {
         isPlayingLevel = true
         if (!musicEnabled) return
         unlock()
+        if (levelId == 40) {
+            startAuroraSymphony(phase)
+            return
+        }
         val track = currentTrack
         val leadType = waveName(track.leadWave)
         val bassType = waveName(track.bassWave)
@@ -80,6 +133,84 @@ class WebSoundManager {
         }, track.stepMs)
     }
 
+    private fun startAuroraSymphony(phase: Int) {
+        val track = currentTrack
+        val stepMs = track.stepMs
+        val durSec = (stepMs / 1000.0) * 0.95
+        // Symphonic chord progressions per movement (Hz triads: root, 3rd, 5th)
+        val chords: Array<DoubleArray> = when (phase) {
+            1 -> arrayOf( // Movement I: Dm -> Bb -> Gm -> A (Celestial Cathedral)
+                doubleArrayOf(293.66, 349.23, 440.00),
+                doubleArrayOf(233.08, 293.66, 349.23),
+                doubleArrayOf(196.00, 233.08, 293.66),
+                doubleArrayOf(220.00, 277.18, 329.63)
+            )
+            2 -> arrayOf( // Movement II: Em -> C -> Am -> B (Prismatic Storm)
+                doubleArrayOf(329.63, 392.00, 493.88),
+                doubleArrayOf(261.63, 329.63, 392.00),
+                doubleArrayOf(220.00, 261.63, 329.63),
+                doubleArrayOf(246.94, 311.13, 369.99)
+            )
+            else -> arrayOf( // Movement III: F#m -> D -> Bm -> C# (Celestial Apotheosis)
+                doubleArrayOf(369.99, 440.00, 554.37),
+                doubleArrayOf(293.66, 369.99, 440.00),
+                doubleArrayOf(246.94, 293.66, 369.99),
+                doubleArrayOf(277.18, 349.23, 415.30)
+            )
+        }
+        musicTimerId = window.setInterval({
+            if (!musicEnabled || volume <= 0.01) return@setInterval
+            val step = musicStep
+            val idx = step % track.leadHz.size
+            val leadFreq = track.leadHz[idx]
+            val bassFreq = track.bassHz[idx]
+            val arpFreq = track.arpHz[idx]
+            val drum = track.drumMask[idx % track.drumMask.size]
+            musicStep += 1
+
+            // 1. Lush Polyphonic Cathedral Pad every 8 steps!
+            if (step % 8 == 0) {
+                val chord = chords[(step / 8) % chords.size]
+                val padDur = durSec * 7.8
+                for (hz in chord) {
+                    playRichTone(hz, padDur, "sawtooth", 0.026 * volume, filterHz = 1350.0, detuneCents = -6.0, sendReverb = true, attackSec = 0.08)
+                    playRichTone(hz, padDur, "triangle", 0.022 * volume, filterHz = 1600.0, detuneCents = 6.0, sendReverb = true, attackSec = 0.08)
+                }
+            }
+
+            // 2. Crystalline Detuned Lead + Cathedral Reverb!
+            if (leadFreq > 0.0) {
+                val leadWave = if (phase >= 2) "sawtooth" else "triangle"
+                playRichTone(leadFreq, durSec * 1.15, leadWave, 0.062 * volume, filterHz = if (phase == 3) 3400.0 else 2500.0, detuneCents = 4.0, sendReverb = true)
+                if (phase >= 2 && step % 2 == 0) {
+                    playRichTone(leadFreq * 2.0, durSec * 0.6, "sine", 0.022 * volume, filterHz = 4200.0, sendReverb = true)
+                }
+            }
+
+            // 3. Deep Sub-Bass + Warm Mid Bass
+            if (bassFreq > 0.0) {
+                playRichTone(bassFreq, durSec * 1.2, "triangle", 0.090 * volume, filterHz = 650.0, sendReverb = false)
+                playTone(bassFreq * 0.5, durSec * 1.1, "sine", 0.075 * volume)
+            }
+
+            // 4. Shimmering Celestial Harp Arpeggio
+            if (arpFreq > 0.0) {
+                playRichTone(arpFreq * 2.0, durSec * 0.85, "sine", 0.032 * volume, filterHz = 4000.0, sendReverb = true)
+            }
+
+            // 5. Full Drum Kit (Punchy Kick + Noise Snare + Crisp Hi-Hat!)
+            if (drum == 1 || drum == 3) {
+                playSweep(155.0, 38.0, 0.09, "sine", 0.11 * volume)
+            }
+            if (drum == 2 || drum == 3 || (phase >= 2 && step % 4 == 2)) {
+                playNoiseBurst(0.085, 1900.0, "bandpass", 0.065 * volume, sendReverb = true)
+            }
+            if (step % 2 == 1 || phase == 3) {
+                playNoiseBurst(0.032, 7800.0, "highpass", 0.026 * volume, sendReverb = false)
+            }
+        }, stepMs)
+    }
+
     fun stopMusic() {
         isPlayingLevel = false
         val id = musicTimerId
@@ -93,31 +224,153 @@ class WebSoundManager {
         if (!sfxEnabled || volume <= 0.01) return
         unlock()
         val gain = 0.22 * volume
+        val deluxe = (currentLevelId == 40)
         when (event) {
-            GameSoundEvent.PLAYER_SHOT -> playSweep(780.0, 320.0, 0.08, "square", gain)
-            GameSoundEvent.ATTACK -> playSweep(420.0, 180.0, 0.10, "sawtooth", gain)
-            GameSoundEvent.JUMP -> playSweep(260.0, 520.0, 0.11, "square", gain)
-            GameSoundEvent.DOUBLE_JUMP -> playSweep(420.0, 820.0, 0.12, "square", gain)
-            GameSoundEvent.BOSS_HIT -> playSweep(220.0, 110.0, 0.09, "sawtooth", gain * 1.1)
-            GameSoundEvent.PLAYER_HIT -> playSweep(180.0, 65.0, 0.20, "sawtooth", gain * 1.2)
-            GameSoundEvent.SHIELD_BLOCK -> playSweep(620.0, 920.0, 0.09, "triangle", gain)
-            GameSoundEvent.BOSS_ATTACK -> playSweep(340.0, 170.0, 0.12, "square", gain * 0.85)
-            GameSoundEvent.BOSS_CHARGE -> playSweep(180.0, 620.0, 0.25, "sawtooth", gain)
-            GameSoundEvent.BOSS_VANISH -> playSweep(700.0, 220.0, 0.18, "sine", gain)
+            GameSoundEvent.PLAYER_SHOT -> {
+                playSweep(780.0, 320.0, 0.08, "square", gain)
+            }
+            GameSoundEvent.ATTACK -> {
+                // Multi-layer sword slash: filtered air whoosh + metallic shimmer!
+                playNoiseBurst(0.09, 1700.0, "bandpass", gain * 0.55, sendReverb = deluxe)
+                playSweep(580.0, 190.0, 0.10, "sawtooth", gain * 0.70)
+                if (deluxe) playRichTone(1180.0, 0.09, "triangle", gain * 0.28, filterHz = 3600.0, sendReverb = true)
+            }
+            GameSoundEvent.JUMP -> {
+                playSweep(260.0, 560.0, 0.11, if (deluxe) "triangle" else "square", gain * 0.85)
+            }
+            GameSoundEvent.DOUBLE_JUMP -> {
+                playSweep(440.0, 880.0, 0.12, "triangle", gain * 0.85)
+                if (deluxe) playRichTone(1046.5, 0.14, "sine", gain * 0.30, filterHz = 4000.0, sendReverb = true)
+            }
+            GameSoundEvent.BOSS_HIT -> {
+                // Heavy sub-punch + crisp crystalline impact!
+                playSweep(190.0, 55.0, 0.11, "sine", gain * 1.15)
+                playSweep(320.0, 130.0, 0.09, "sawtooth", gain * 0.75)
+                if (deluxe) playRichTone(880.0, 0.14, "triangle", gain * 0.32, filterHz = 3200.0, sendReverb = true)
+            }
+            GameSoundEvent.PLAYER_HIT -> {
+                playNoiseBurst(0.16, 650.0, "lowpass", gain * 0.75, sendReverb = deluxe)
+                playSweep(180.0, 58.0, 0.22, "sawtooth", gain * 1.15)
+            }
+            GameSoundEvent.SHIELD_BLOCK -> {
+                // Resonant celestial bell parry!
+                playRichTone(880.0, 0.22, "triangle", gain * 0.65, filterHz = 4000.0, sendReverb = true)
+                playRichTone(1318.5, 0.26, "sine", gain * 0.48, filterHz = 4500.0, sendReverb = true)
+            }
+            GameSoundEvent.BOSS_ATTACK -> {
+                playSweep(380.0, 165.0, 0.13, if (deluxe) "triangle" else "square", gain * 0.85)
+                if (deluxe) playNoiseBurst(0.08, 2200.0, "bandpass", gain * 0.35, sendReverb = true)
+            }
+            GameSoundEvent.BOSS_CHARGE -> {
+                playSweep(180.0, 680.0, 0.28, "sawtooth", gain * 0.85)
+                if (deluxe) {
+                    playRichTone(440.0, 0.36, "triangle", gain * 0.38, filterHz = 2800.0, sendReverb = true)
+                    playRichTone(659.25, 0.36, "sine", gain * 0.30, filterHz = 3200.0, sendReverb = true)
+                }
+            }
+            GameSoundEvent.BOSS_VANISH -> {
+                playSweep(760.0, 220.0, 0.20, "sine", gain)
+                if (deluxe) playNoiseBurst(0.14, 3400.0, "highpass", gain * 0.28, sendReverb = true)
+            }
             GameSoundEvent.CAMERA_SHUTTER -> playSweep(1200.0, 300.0, 0.06, "square", gain)
-            GameSoundEvent.PICKUP -> playSweep(523.0, 1046.0, 0.16, "triangle", gain)
-            GameSoundEvent.ARMOR_BREAK -> playSweep(480.0, 90.0, 0.28, "sawtooth", gain * 1.25)
-            GameSoundEvent.LASER_FIRE -> playSweep(960.0, 240.0, 0.26, "sawtooth", gain * 1.1)
+            GameSoundEvent.PICKUP -> {
+                playRichTone(587.33, 0.14, "triangle", gain * 0.65, filterHz = 3600.0, sendReverb = true)
+                playRichTone(1174.66, 0.22, "sine", gain * 0.45, filterHz = 4200.0, sendReverb = true)
+            }
+            GameSoundEvent.ARMOR_BREAK -> {
+                playNoiseBurst(0.26, 950.0, "lowpass", gain * 0.90, sendReverb = true)
+                playSweep(520.0, 82.0, 0.30, "sawtooth", gain * 1.15)
+                playRichTone(1046.5, 0.35, "triangle", gain * 0.45, filterHz = 4000.0, sendReverb = true)
+            }
+            GameSoundEvent.LASER_FIRE -> {
+                playSweep(1040.0, 210.0, 0.28, "sawtooth", gain * 0.95)
+                playSweep(520.0, 110.0, 0.26, "triangle", gain * 0.70)
+                if (deluxe) playNoiseBurst(0.22, 2600.0, "bandpass", gain * 0.45, sendReverb = true)
+            }
             GameSoundEvent.VICTORY -> {
-                playTone(523.25, 0.14, "square", gain)
-                window.setTimeout({ playTone(659.25, 0.14, "square", gain) }, 140)
-                window.setTimeout({ playTone(783.99, 0.28, "square", gain) }, 280)
+                // Harmonized orchestral fanfare!
+                playRichTone(523.25, 0.22, "triangle", gain * 0.75, filterHz = 3600.0, sendReverb = true)
+                window.setTimeout({
+                    playRichTone(659.25, 0.22, "triangle", gain * 0.75, filterHz = 3800.0, sendReverb = true)
+                    playRichTone(523.25, 0.22, "sine", gain * 0.45, filterHz = 3200.0, sendReverb = true)
+                }, 140)
+                window.setTimeout({
+                    playRichTone(783.99, 0.55, "triangle", gain * 0.85, filterHz = 4200.0, sendReverb = true)
+                    playRichTone(1046.50, 0.55, "sine", gain * 0.55, filterHz = 4600.0, sendReverb = true)
+                }, 280)
             }
             GameSoundEvent.DEFEAT -> {
                 playTone(329.63, 0.16, "sawtooth", gain)
                 window.setTimeout({ playTone(261.63, 0.16, "sawtooth", gain) }, 160)
                 window.setTimeout({ playTone(196.00, 0.32, "sawtooth", gain) }, 320)
             }
+        }
+    }
+
+    private fun playRichTone(
+        freq: Double,
+        duration: Double,
+        type: String,
+        gainVal: Double,
+        filterHz: Double = 2400.0,
+        detuneCents: Double = 0.0,
+        sendReverb: Boolean = false,
+        attackSec: Double = 0.008
+    ) {
+        val c = ctx ?: return
+        try {
+            val now = c.currentTime as Double
+            val osc = c.createOscillator()
+            val filter = c.createBiquadFilter()
+            val g = c.createGain()
+            osc.type = type
+            osc.frequency.setValueAtTime(freq, now)
+            if (detuneCents != 0.0) osc.detune.setValueAtTime(detuneCents, now)
+            filter.type = "lowpass"
+            filter.frequency.setValueAtTime(filterHz, now)
+            g.gain.setValueAtTime(0.0008, now)
+            g.gain.linearRampToValueAtTime(gainVal, now + attackSec)
+            g.gain.exponentialRampToValueAtTime(0.0008, now + duration)
+            osc.connect(filter)
+            filter.connect(g)
+            g.connect(masterGain ?: c.destination)
+            if (sendReverb && reverbInput != null) {
+                g.connect(reverbInput)
+            }
+            osc.start(now)
+            osc.stop(now + duration + 0.02)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun playNoiseBurst(
+        duration: Double,
+        filterHz: Double,
+        filterType: String,
+        gainVal: Double,
+        sendReverb: Boolean = false
+    ) {
+        val c = ctx ?: return
+        val buf = noiseBuffer ?: return
+        try {
+            val now = c.currentTime as Double
+            val src = c.createBufferSource()
+            src.buffer = buf
+            val filter = c.createBiquadFilter()
+            filter.type = filterType
+            filter.frequency.setValueAtTime(filterHz, now)
+            val g = c.createGain()
+            g.gain.setValueAtTime(gainVal, now)
+            g.gain.exponentialRampToValueAtTime(0.0008, now + duration)
+            src.connect(filter)
+            filter.connect(g)
+            g.connect(masterGain ?: c.destination)
+            if (sendReverb && reverbInput != null) {
+                g.connect(reverbInput)
+            }
+            src.start(now)
+            src.stop(now + duration + 0.02)
+        } catch (_: Throwable) {
         }
     }
 
@@ -132,7 +385,7 @@ class WebSoundManager {
             g.gain.setValueAtTime(gainVal, now)
             g.gain.exponentialRampToValueAtTime(0.001, now + duration)
             osc.connect(g)
-            g.connect(c.destination)
+            g.connect(masterGain ?: c.destination)
             osc.start(now)
             osc.stop(now + duration)
         } catch (_: Throwable) {
@@ -151,7 +404,7 @@ class WebSoundManager {
             g.gain.setValueAtTime(gainVal, now)
             g.gain.exponentialRampToValueAtTime(0.001, now + duration)
             osc.connect(g)
-            g.connect(c.destination)
+            g.connect(masterGain ?: c.destination)
             osc.start(now)
             osc.stop(now + duration)
         } catch (_: Throwable) {

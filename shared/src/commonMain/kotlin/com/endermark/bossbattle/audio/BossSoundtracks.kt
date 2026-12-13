@@ -98,6 +98,7 @@ object BossSoundtracks {
             31 -> 310 + effectivePhase
             32 -> 320 + effectivePhase
             39 -> 390 + effectivePhase
+            40 -> 400 + effectivePhase
             else -> id
         }
 
@@ -184,6 +185,19 @@ object BossSoundtracks {
                     }
                     else -> { // Phase 4: Encore Sprint — "OK, I GO TO BED!"
                         rootMidi = 62; scaleIdx = 1; stepMs = 104; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                }
+            }
+            40 -> { // Seraphina — Aurora Cathedral Symphony (3 escalating movements!)
+                when (effectivePhase) {
+                    1 -> { // Movement I: Dawn of the Aurora (celestial Lydian-minor cathedral)
+                        rootMidi = 62; scaleIdx = 2; stepMs = 138; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE
+                    }
+                    2 -> { // Movement II: Prismatic Storm (electric crystal arpeggios)
+                        rootMidi = 64; scaleIdx = 5; stepMs = 120; leadWave = WaveKind.SAW; bassWave = WaveKind.TRIANGLE
+                    }
+                    else -> { // Movement III: Celestial Apotheosis (epic final tempo!)
+                        rootMidi = 66; scaleIdx = 1; stepMs = 108; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
                     }
                 }
             }

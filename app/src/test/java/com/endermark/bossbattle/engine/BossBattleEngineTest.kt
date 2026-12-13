@@ -20,7 +20,7 @@ class BossBattleEngineTest {
 
     @Test
     fun levelCatalogContainsAllThirtyFiveLevels() {
-        assertEquals(39, LevelCatalog.levels.size)
+        assertEquals(40, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -1276,5 +1276,40 @@ class BossBattleEngineTest {
         engine.update(0.016f)
         assertEquals(4, engine.state.boss.phase)
         assertTrue(engine.state.internal.sigridShoutText.contains("GO TO BED"))
+    }
+
+    @Test
+    fun auroraValkyrieLevel40ThreePhasesWork() {
+        val engine = BossBattleEngine(level = LevelCatalog.LEVEL_40)
+        engine.startGame()
+        engine.state.introDialogTimer = 0f
+        assertTrue(LevelCatalog.LEVEL_40.enableAuroraValkyrie)
+        assertEquals(1, engine.state.boss.phase)
+        assertEquals(3, engine.state.platforms.size)
+
+        // Phase 2: Prismatic Symphony (2 Aurora Crystals + Shield!)
+        engine.update(0.016f)
+        engine.state.boss.hp = (engine.state.boss.maxHp * 0.64f).toInt()
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.vy = 0f
+        engine.state.player.facingDir = 1
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(2, engine.state.boss.phase)
+        assertTrue(engine.state.internal.sigridFestivalShield)
+        assertEquals(2, engine.state.barriers.size)
+
+        // Phase 3: Celestial Apotheosis
+        engine.state.boss.hp = (engine.state.boss.maxHp * 0.30f).toInt()
+        engine.state.internal.sigridTransitionTimer = 0f
+        engine.update(0.016f)
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.vy = 0f
+        engine.state.player.meleeCooldown = 0f
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals(3, engine.state.boss.phase)
     }
 }
