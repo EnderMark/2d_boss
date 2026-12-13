@@ -20,7 +20,7 @@ class BossBattleEngineTest {
 
     @Test
     fun levelCatalogContainsAllThirtyFiveLevels() {
-        assertEquals(43, LevelCatalog.levels.size)
+        assertEquals(44, LevelCatalog.levels.size)
         assertFalse(LevelCatalog.levels.any { it.bossName.contains("ALESSIO") || it.bossName.contains("DAISY") || it.bossName.contains("ANDREA") })
 
         val level15 = LevelCatalog.findById(15)
@@ -1403,6 +1403,34 @@ class BossBattleEngineTest {
         assertEquals(2, engine.state.boss.phase)
         assertEquals(2, engine.state.turrets.size)
     }
+
+    @Test
+    fun nevanDmc3Level44ZeroDamageShieldAndMovesWork() {
+        assertFalse("Level 41 Grimm must NOT have shield", LevelCatalog.LEVEL_41.hasShield)
+        val engine = BossBattleEngine(level = LevelCatalog.LEVEL_44)
+        engine.startGame()
+        engine.state.introDialogTimer = 0f
+        assertTrue(LevelCatalog.LEVEL_44.enableNevanDmc3)
+        assertFalse("Level 44 Nevan DMC3 must NOT have shield", LevelCatalog.LEVEL_44.hasShield)
+        assertEquals(ArenaTheme.DMC3_OPERA, LevelCatalog.LEVEL_44.arenaTheme)
+        assertEquals(2, engine.state.platforms.size)
+        assertTrue(engine.state.boss.armor > 0)
+
+        // While Bat Cloak is up, Nevan takes ZERO HP damage and armor decreases!
+        val hpBefore = engine.state.boss.hp
+        val armorBefore = engine.state.boss.armor
+        engine.state.player.x = engine.state.boss.x - 45f
+        engine.state.player.y = engine.state.boss.y
+        engine.state.player.vy = 0f
+        engine.state.player.facingDir = 1
+        engine.triggerMeleeAttack()
+        engine.update(0.016f)
+        assertEquals("Nevan must take 0 HP damage while bat cloak is up", hpBefore, engine.state.boss.hp)
+        assertTrue("Bat cloak armor must decrease on hit", engine.state.boss.armor < armorBefore)
+        assertTrue("Hitstop should trigger on bat cloak hit", engine.state.internal.hitstopTimer > 0f)
+        assertTrue("Style rank points should increase", engine.state.internal.nkgHitsToStagger > 0)
+    }
 }
+
 
 

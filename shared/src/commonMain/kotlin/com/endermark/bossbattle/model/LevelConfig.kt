@@ -36,7 +36,8 @@ enum class ArenaTheme {
     AURORA_CATHEDRAL,
     NIGHTMARE_SANCTUM,
     CRIMSON_TORII,
-    EVENT_HORIZON
+    EVENT_HORIZON,
+    DMC3_OPERA
 }
 
 class BossLevel(
@@ -81,6 +82,7 @@ class BossLevel(
     val enableNightmareKing: Boolean = false,
     val enableSamuraiDuel: Boolean = false,
     val enableEventHorizon: Boolean = false,
+    val enableNevanDmc3: Boolean = false,
     val bossBaseSpeed: Float,
     val bossAttackInterval: Float,
     val bossEnragedAttackInterval: Float,
@@ -868,10 +870,10 @@ object LevelCatalog {
         id = 41,
         title = "LIVELLO 41 • CUORE DELL'INCUBO",
         bossName = "GRIMM",
-        subtitle = "Stile Hollow Knight (NKG) • Hitstop, Screen Shake, 5 mosse coreografate, Organo Gotico 6/8 e Cavaliere illustrato!",
+        subtitle = "Stile Hollow Knight (NKG • NO SCUDO!) • Hitstop, Screen Shake, 5 mosse coreografate, Organo Gotico 6/8 e Cavaliere illustrato!",
         mode = BattleMode.MELEE_PLATFORMER,
         arenaTheme = ArenaTheme.NIGHTMARE_SANCTUM,
-        hasShield = true,
+        hasShield = false,
         bossMaxHp = 420,
         multiPhase = true,
         enablePlatforms = false,
@@ -926,6 +928,27 @@ object LevelCatalog {
         isUnlocked = true
     )
 
+    val LEVEL_44 = BossLevel(
+        id = 44,
+        title = "LIVELLO 44 • NEVAN (DMC3)",
+        bossName = "NEVAN",
+        subtitle = "Devil May Cry 3 Remake • Dante & Rebellion, Scudo Pipistrelli (0 danni), Pavimento Elettrificato, Bacio Vampirico, Rank SSS e Metal Gotico!",
+        mode = BattleMode.MELEE_PLATFORMER,
+        arenaTheme = ArenaTheme.DMC3_OPERA,
+        hasShield = false,
+        bossMaxHp = 420,
+        multiPhase = true,
+        enablePlatforms = true,
+        enableLasers = true,
+        enableNevanDmc3 = true,
+        bossBaseSpeed = 290f,
+        bossAttackInterval = 1.15f,
+        bossEnragedAttackInterval = 0.84f,
+        bossProjectileSpeed = 520f,
+        bossEnragedProjectileSpeed = 640f,
+        isUnlocked = true
+    )
+
     val levels: List<BossLevel> = listOf(
         LEVEL_1,
         LEVEL_2,
@@ -969,7 +992,8 @@ object LevelCatalog {
         LEVEL_40,
         LEVEL_41,
         LEVEL_42,
-        LEVEL_43
+        LEVEL_43,
+        LEVEL_44
     )
 
     fun findById(id: Int): BossLevel {

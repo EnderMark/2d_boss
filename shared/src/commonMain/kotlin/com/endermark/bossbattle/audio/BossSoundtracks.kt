@@ -241,6 +241,19 @@ object BossSoundtracks {
                     }
                 }
             }
+            44 -> { // Nevan DMC3 — Gothic Opera Harpsichord meets Industrial Metal!
+                when (effectivePhase) {
+                    1 -> {
+                        rootMidi = 64; scaleIdx = 5; stepMs = 118; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                    2 -> {
+                        rootMidi = 64; scaleIdx = 5; stepMs = 110; leadWave = WaveKind.SAW; bassWave = WaveKind.SQUARE
+                    }
+                    else -> {
+                        rootMidi = 64; scaleIdx = 4; stepMs = 102; leadWave = WaveKind.SAW; bassWave = WaveKind.SAW
+                    }
+                }
+            }
             3, 14 -> { // Hanoi / Spa (pentatonic Eastern)
                 rootMidi = 64 - (id % 3); scaleIdx = 3; stepMs = 165; leadWave = WaveKind.TRIANGLE; bassWave = WaveKind.SINE
             }

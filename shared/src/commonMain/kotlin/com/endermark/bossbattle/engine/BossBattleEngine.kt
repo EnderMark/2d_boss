@@ -320,7 +320,7 @@ class BossBattleEngine(
         state.lolloTvHit = false
         state.lolloSofaHit = false
         state.lolloIngolfatoTimer = 0f
-        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon)) 4.8f else 0f
+        state.introDialogTimer = if (!level.startInFinalPhase && (level.enableHollowKnight || level.enableStaggerBoss || level.enableEclipseBoss || level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableNevan || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon || level.enableNevanDmc3)) 4.8f else 0f
         state.cameraX = 0f
         state.cameraY = 0f
         pendingSoundEvents.clear()
@@ -494,6 +494,9 @@ class BossBattleEngine(
             if (level.enableSamuraiDuel) {
                 enterSamuraiDuel()
             }
+            if (level.enableNevanDmc3) {
+                enterNevanDmc3()
+            }
             if (level.enableNevan) {
                 enterNevanPhase1()
             }
@@ -628,7 +631,7 @@ class BossBattleEngine(
             return
         }
 
-        if (level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon) {
+        if (level.enableNightmareKing || level.enableSamuraiDuel || level.enableEventHorizon || level.enableNevanDmc3) {
             if (state.internal.screenShakeTimer > 0f) {
                 state.internal.screenShakeTimer = max(0f, state.internal.screenShakeTimer - dt)
             }
@@ -1980,6 +1983,10 @@ class BossBattleEngine(
             updateSamuraiDuelBoss(dt)
             return
         }
+        if (level.enableNevanDmc3) {
+            updateNevanDmc3Boss(dt)
+            return
+        }
         if (level.enableNevan) {
             updateNevanBoss(dt)
             return
@@ -2338,7 +2345,7 @@ class BossBattleEngine(
             }
 
             // Boss body contact vs Player (skip if boss is stunned, Selene, Efesto, Sigrid, Nevan, Seraphina, or Nightmare King!)
-            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableAuroraValkyrie && !level.enableNightmareKing && !level.enableSamuraiDuel && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
+            if (!level.enableGlassCannon && !level.enableForgeMaster && !level.enableSigrid && !level.enableSigridMuse && !level.enableAuroraValkyrie && !level.enableNightmareKing && !level.enableSamuraiDuel && !level.enableNevanDmc3 && !level.enableNevan && !boss.isVanished && !boss.isStunned && !player.isInvulnerable && circlesCollide(
                     player.x, player.y, player.radius * 0.9f,
                     boss.x, boss.y, boss.radius * 0.85f
                 )
@@ -4308,9 +4315,28 @@ class BossBattleEngine(
         if (boss.armor > 0) {
             val armorDamage = damage * armorMultiplier
             boss.armor = max(0, boss.armor - armorDamage)
-            spawnHitParticles(hitX, hitY, color = if (level.enableNevan) 0xFFE040FB.toInt() else COLOR_ARMOR_SPARK, count = 10)
+            spawnHitParticles(hitX, hitY, color = if (level.enableNevan || level.enableNevanDmc3) 0xFFE040FB.toInt() else COLOR_ARMOR_SPARK, count = if (level.enableNevanDmc3) 12 else 10)
+            if (level.enableNevanDmc3) {
+                val internal = state.internal
+                internal.hitstopTimer = 0.036f
+                internal.screenShakeTimer = 0.11f
+                internal.screenShakeIntensity = 8f
+                internal.nkgHitsToStagger = (internal.nkgHitsToStagger + 1).coerceAtMost(21) // DMC Style Rank climbs!
+            }
             if (boss.armor == 0) {
-                if (level.enableNevan) {
+                if (level.enableNevanDmc3) {
+                    // Bat Cloak shattered -> Nevan falls exposed to the opera stage for 3.5s!
+                    val internal = state.internal
+                    boss.stunTimer = 3.5f
+                    internal.nkgState = 12
+                    internal.nkgStateTimer = 3.5f
+                    internal.hitstopTimer = 0.068f
+                    internal.screenShakeTimer = 0.28f
+                    internal.screenShakeIntensity = 18f
+                    state.lasers.clear()
+                    boss.y = state.groundY - boss.radius
+                    nevanShout("AAAH!! MY BATS!!", 1.9f)
+                } else if (level.enableNevan) {
                     // Bat Cloak shattered -> Nevan drops exposed for 3.6s (full damage window)!
                     boss.stunTimer = 3.6f
                     state.internal.nevanExposedTimer = 3.6f
@@ -4323,7 +4349,7 @@ class BossBattleEngine(
                 }
                 boss.action = BossAction.PATROL
                 emitSound(GameSoundEvent.ARMOR_BREAK)
-                spawnHitParticles(boss.x, boss.y, color = if (level.enableNevan) 0xFFE040FB.toInt() else COLOR_SHIELD_BLOCK_SPARK, count = 24)
+                spawnHitParticles(boss.x, boss.y, color = if (level.enableNevan || level.enableNevanDmc3) 0xFFE040FB.toInt() else COLOR_SHIELD_BLOCK_SPARK, count = if (level.enableNevanDmc3) 26 else 24)
             } else {
                 emitSound(GameSoundEvent.SHIELD_BLOCK)
             }
@@ -4690,6 +4716,32 @@ class BossBattleEngine(
                 internal.screenShakeIntensity = 20f
                 emitSound(GameSoundEvent.BOSS_CHARGE)
                 spawnEventHorizonSatellites()
+            }
+        } else if (level.enableNevanDmc3) {
+            // Exposed Nevan DMC3 hit: heavy Rebellion hitstop + crimson/violet sparks + Style Rank!
+            val internal = state.internal
+            boss.hitFlashTimer = 0.16f
+            internal.hitstopTimer = 0.052f
+            internal.screenShakeTimer = 0.14f
+            internal.screenShakeIntensity = 12f
+            internal.nkgHitsToStagger = (internal.nkgHitsToStagger + 2).coerceAtMost(21)
+            spawnHitParticles(hitX, hitY, color = 0xFFFF1744.toInt(), count = 14)
+            spawnHitParticles(hitX, hitY, color = 0xFFE040FB.toInt(), count = 10)
+
+            if (boss.phase == 1 && boss.hpRatio <= 0.66f) {
+                boss.phase = 2
+                state.phaseFlashTimer = 0.60f
+                internal.screenShakeTimer = 0.28f
+                internal.screenShakeIntensity = 16f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+                nevanShout("GET READY, SUGAR!!", 1.8f)
+            } else if (boss.phase == 2 && boss.hpRatio <= 0.33f) {
+                boss.phase = 3
+                state.phaseFlashTimer = 0.70f
+                internal.screenShakeTimer = 0.34f
+                internal.screenShakeIntensity = 20f
+                emitSound(GameSoundEvent.BOSS_CHARGE)
+                nevanShout("LET'S ROCK, BABY!!", 1.9f)
             }
         } else if (level.enableNevan) {
             boss.hitFlashTimer = 0.22f
@@ -10521,9 +10573,350 @@ class BossBattleEngine(
         }
     }
 
+    // =========================================================================
+    // LEVEL 44: NEVAN (DEVIL MAY CRY 3 REMAKE)
+    // Authentic Bat Cloak (0 HP dmg), Electrified Opera Floor, Bat Volleys,
+    // Lightning Pillars, Scythe Spin Dash & Phase 3 Vampire Kiss Drain/Heal!
+    // =========================================================================
+    private fun enterNevanDmc3() {
+        val boss = state.boss
+        val internal = state.internal
+        val w = state.worldWidth
+        boss.phase = 1
+        boss.x = w * 0.72f
+        boss.y = state.groundY - 145f
+        boss.facingDir = -1
+        boss.vanishTimer = 0f
+        boss.stunTimer = 0f
+        boss.maxArmor = 48
+        boss.armor = 48
+        state.projectiles.clear()
+        state.lasers.clear()
+        state.barriers.clear()
+        // Two floating ornate opera chandelier ledges to evade her Electrified Stage Floor!
+        state.platforms.clear()
+        state.platforms.add(
+            MovingPlatform(
+                x = w * 0.22f,
+                y = state.groundY - 195f,
+                width = 185f,
+                height = 22f,
+                vx = 0f,
+                minX = w * 0.22f,
+                maxX = w * 0.22f
+            )
+        )
+        state.platforms.add(
+            MovingPlatform(
+                x = w * 0.78f,
+                y = state.groundY - 195f,
+                width = 185f,
+                height = 22f,
+                vx = 0f,
+                minX = w * 0.78f,
+                maxX = w * 0.78f
+            )
+        )
+
+        internal.hitstopTimer = 0f
+        internal.screenShakeTimer = 0f
+        internal.screenShakeIntensity = 0f
+        internal.nkgState = 1 // Opening opera bow / float
+        internal.nkgStateTimer = 0.65f
+        internal.nkgSubStep = 0
+        internal.nkgAttackCount = 0
+        internal.nkgHitsToStagger = 0 // Used as DMC Style Rank points (0..21: D..SSS)
+        internal.nkgCloakOpen = 0f // > 0 when Stage Floor is electrified!
+        internal.nkgSlashArcTimer = 0f
+        internal.nkgAfterimages.clear()
+    }
+
+    private fun updateNevanDmc3Boss(dt: Float) {
+        val boss = state.boss
+        val player = state.player
+        val internal = state.internal
+        val w = state.worldWidth
+        val t = state.elapsedTime
+        val floorY = state.groundY - boss.radius
+        val hoverY = state.groundY - 150f + sin(t * 2.8f) * 18f
+        val phase = boss.phase
+        val speedMult = when (phase) {
+            3 -> 1.24f
+            2 -> 1.12f
+            else -> 1.0f
+        }
+
+        // Fade violet lightning afterimages
+        var i = 0
+        while (i + 2 < internal.nkgAfterimages.size) {
+            internal.nkgAfterimages[i + 2] -= dt * 3.6f
+            if (internal.nkgAfterimages[i + 2] <= 0f) {
+                internal.nkgAfterimages.removeAt(i)
+                internal.nkgAfterimages.removeAt(i)
+                internal.nkgAfterimages.removeAt(i)
+            } else {
+                i += 3
+            }
+        }
+        if (internal.nkgSlashArcTimer > 0f) {
+            internal.nkgSlashArcTimer = max(0f, internal.nkgSlashArcTimer - dt)
+        }
+
+        fun returnToOperaFloat(delay: Float = 0.65f) {
+            internal.nkgState = 0
+            internal.nkgStateTimer = delay / speedMult
+            internal.nkgSubStep = 0
+            internal.nkgCloakOpen = 0f
+        }
+
+        internal.nkgStateTimer -= dt
+
+        when (internal.nkgState) {
+            0 -> {
+                // OPERA FLOAT: gracefully glides across the stage, then selects next DMC3 move!
+                val targetX = if (player.x < w * 0.5f) w * 0.74f else w * 0.26f
+                boss.x += (targetX - boss.x) * min(1f, dt * 2.2f)
+                boss.y += (hoverY - boss.y) * min(1f, dt * 4.5f)
+                boss.facingDir = if (player.x < boss.x) -1 else 1
+
+                if (internal.nkgStateTimer <= 0f) {
+                    val moveCount = when (phase) {
+                        3 -> 5
+                        2 -> 4
+                        else -> 3
+                    }
+                    val pick = internal.nkgAttackCount % moveCount
+                    internal.nkgAttackCount += 1
+                    internal.nkgSubStep = 0
+                    when (pick) {
+                        0 -> {
+                            // "HOW'S THIS?!" — Electric Bat Volley!
+                            nevanShout("HOW'S THIS?!", 1.3f)
+                            internal.nkgState = 2
+                            internal.nkgStateTimer = 0.35f / speedMult
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                        1 -> {
+                            // "SUGAR!" — Vertical Lightning Pillars tracking Dante!
+                            nevanShout("SUGAR!", 1.3f)
+                            internal.nkgState = 3
+                            internal.nkgStateTimer = 0.25f
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                        2 -> {
+                            // "NOW YOU'VE BECOME MINE!" — Electrified Opera Stage Floor!
+                            nevanShout("NOW YOU'VE BECOME MINE!", 1.7f)
+                            internal.nkgState = 4
+                            internal.nkgStateTimer = 0.85f / speedMult // Telegraph before shock!
+                            internal.nkgCloakOpen = 0.45f
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                        3 -> {
+                            // "GET READY!" — Spinning Scythe-Blade Dash!
+                            nevanShout("GET READY!", 1.3f)
+                            boss.facingDir = if (player.x < boss.x) -1 else 1
+                            internal.nkgState = 6
+                            internal.nkgStateTimer = 0.44f / speedMult
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                        else -> {
+                            // PHASE 3: "LET'S ROCK!" — VAMPIRE KISS GRAB (drains Dante & heals Nevan!)
+                            nevanShout("BACIO VAMPIRESCO! SCHIVA!", 1.7f)
+                            boss.facingDir = if (player.x < boss.x) -1 else 1
+                            internal.nkgState = 8
+                            internal.nkgStateTimer = 0.48f / speedMult
+                            emitSound(GameSoundEvent.BOSS_CHARGE)
+                        }
+                    }
+                }
+            }
+            1 -> {
+                // Opening Opera Float
+                boss.y += (hoverY - boss.y) * min(1f, dt * 4f)
+                if (internal.nkgStateTimer <= 0f) {
+                    returnToOperaFloat(0.35f)
+                }
+            }
+            2 -> {
+                // BAT VOLLEY ("HOW'S THIS?!"): 3–4 bursts of angled electric bats!
+                boss.y += (hoverY - boss.y) * min(1f, dt * 4f)
+                boss.facingDir = if (player.x < boss.x) -1 else 1
+                if (internal.nkgStateTimer <= 0f) {
+                    val aim = atan2((player.y - boss.y).toDouble(), (player.x - boss.x).toDouble()).toFloat()
+                    for (offset in floatArrayOf(-0.20f, 0f, 0.20f)) {
+                        val ang = aim + offset
+                        state.projectiles.add(
+                            Projectile(
+                                x = boss.x + cos(ang) * 44f,
+                                y = boss.y + sin(ang) * 44f,
+                                vx = cos(ang) * (460f * speedMult),
+                                vy = sin(ang) * (460f * speedMult),
+                                radius = 16f,
+                                fromPlayer = false,
+                                damage = 1,
+                                kind = ProjectileKind.NEVAN_BAT
+                            )
+                        )
+                    }
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                    internal.nkgSubStep += 1
+                    if (internal.nkgSubStep >= (if (phase == 3) 4 else 3)) {
+                        returnToOperaFloat(0.75f)
+                    } else {
+                        internal.nkgStateTimer = 0.42f / speedMult
+                    }
+                }
+            }
+            3 -> {
+                // LIGHTNING PILLARS ("SUGAR!"): 3–4 vertical crackling lightning strikes!
+                boss.y += ((state.groundY - 240f) - boss.y) * min(1f, dt * 5f)
+                if (internal.nkgStateTimer <= 0f) {
+                    val strikeX = player.x.coerceIn(95f, w - 95f)
+                    state.lasers.add(
+                        LaserBeam(
+                            isHorizontal = false,
+                            position = strikeX,
+                            thickness = 60f,
+                            telegraphTimer = 0.62f / speedMult,
+                            activeTimer = 0.34f
+                        )
+                    )
+                    emitSound(GameSoundEvent.LASER_FIRE)
+                    internal.nkgSubStep += 1
+                    if (internal.nkgSubStep >= (if (phase >= 2) 4 else 3)) {
+                        returnToOperaFloat(0.80f)
+                    } else {
+                        internal.nkgStateTimer = 0.48f / speedMult
+                    }
+                }
+            }
+            4 -> {
+                // ELECTRIFIED FLOOR TELEGRAPH ("NOW YOU'VE BECOME MINE!"): floats high center!
+                boss.x += (w * 0.5f - boss.x) * min(1f, dt * 5f)
+                boss.y += ((state.groundY - 310f) - boss.y) * min(1f, dt * 5f)
+                internal.nkgCloakOpen = 0.5f // telegraph shimmer
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 5
+                    internal.nkgStateTimer = 1.65f
+                    internal.nkgCloakOpen = 1.0f // ACTIVE ELECTRIFIED FLOOR!
+                    internal.screenShakeTimer = 0.25f
+                    internal.screenShakeIntensity = 12f
+                    emitSound(GameSoundEvent.LASER_FIRE)
+                }
+            }
+            5 -> {
+                // ELECTRIFIED FLOOR ACTIVE: stay on the chandelier ledges or jump!
+                boss.x += (w * 0.5f - boss.x) * min(1f, dt * 4f)
+                boss.y += ((state.groundY - 310f) - boss.y) * min(1f, dt * 4f)
+                internal.nkgCloakOpen = 1.0f
+                if (player.onGround && player.y >= state.groundY - player.radius - 10f && !player.isInvulnerable) {
+                    applyDamageToPlayer(1)
+                    if (state.status == GameStatus.PLAYING) {
+                        player.invulnerableTimer = 1.25f
+                        internal.nkgHitsToStagger = max(0, internal.nkgHitsToStagger - 4)
+                        internal.screenShakeTimer = 0.20f
+                        internal.screenShakeIntensity = 14f
+                    }
+                }
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgCloakOpen = 0f
+                    returnToOperaFloat(0.75f)
+                }
+            }
+            6 -> {
+                // SCYTHE SPIN PREP ("GET READY!"): drops to stage height & winds up!
+                boss.y += (floorY - boss.y) * min(1f, dt * 7f)
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 7
+                    internal.nkgStateTimer = 0.36f
+                    internal.nkgSlashArcTimer = 0.40f
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                }
+            }
+            7 -> {
+                // SCYTHE SPIN DASH: blazing electric scythe spin across the opera stage!
+                nkgPushAfterimage(boss.x, boss.y)
+                boss.x = (boss.x + boss.facingDir * 1240f * speedMult * dt).coerceIn(90f, w - 90f)
+                boss.y = floorY
+                if (!player.isInvulnerable && circlesCollide(player.x, player.y, player.radius * 0.85f, boss.x, boss.y, boss.radius * 0.92f)) {
+                    applyDamageToPlayer(1)
+                    if (state.status == GameStatus.PLAYING) {
+                        player.invulnerableTimer = 1.25f
+                        internal.nkgHitsToStagger = max(0, internal.nkgHitsToStagger - 4)
+                        internal.hitstopTimer = 0.055f
+                        internal.screenShakeTimer = 0.22f
+                        internal.screenShakeIntensity = 15f
+                    }
+                }
+                if (internal.nkgStateTimer <= 0f) {
+                    returnToOperaFloat(0.70f)
+                }
+            }
+            8 -> {
+                // VAMPIRE KISS PREP (Phase 3): glowing magenta heart aura, locks onto Dante!
+                boss.y += (floorY - boss.y) * min(1f, dt * 7f)
+                boss.facingDir = if (player.x < boss.x) -1 else 1
+                if (internal.nkgStateTimer <= 0f) {
+                    internal.nkgState = 9
+                    internal.nkgStateTimer = 0.62f
+                    emitSound(GameSoundEvent.BOSS_ATTACK)
+                }
+            }
+            9 -> {
+                // VAMPIRE KISS GLIDE: if she catches Dante, drains 1 HP and HEALS +24 HP!
+                nkgPushAfterimage(boss.x, boss.y)
+                val dir = if (player.x < boss.x) -1f else 1f
+                boss.x = (boss.x + dir * 720f * dt).coerceIn(90f, w - 90f)
+                boss.y = floorY
+                if (!player.isInvulnerable && circlesCollide(player.x, player.y, player.radius * 0.85f, boss.x, boss.y, boss.radius * 0.88f)) {
+                    applyDamageToPlayer(1)
+                    boss.hp = min(boss.maxHp, boss.hp + 24)
+                    nevanShout("DELICIOUS, SUGAR!! (+24 HP)", 1.8f)
+                    spawnHitParticles(boss.x, boss.y, color = 0xFFFF1744.toInt(), count = 28)
+                    if (state.status == GameStatus.PLAYING) {
+                        player.invulnerableTimer = 1.4f
+                        internal.nkgHitsToStagger = max(0, internal.nkgHitsToStagger - 6)
+                        internal.hitstopTimer = 0.065f
+                        internal.screenShakeTimer = 0.26f
+                        internal.screenShakeIntensity = 16f
+                    }
+                    returnToOperaFloat(0.85f)
+                } else if (internal.nkgStateTimer <= 0f) {
+                    returnToOperaFloat(0.85f)
+                }
+            }
+            12 -> {
+                // EXPOSED / CLOAK SHATTERED: falls on stage vulnerable for 3.5s, then reforms Bat Cloak!
+                boss.y = floorY
+                boss.stunTimer = max(0f, internal.nkgStateTimer)
+                if (internal.nkgStateTimer <= 0f) {
+                    boss.stunTimer = 0f
+                    // Reform Bat Cloak with dramatic DMC3 shockwave!
+                    val newArmor = when (phase) {
+                        3 -> 64
+                        2 -> 56
+                        else -> 48
+                    }
+                    boss.maxArmor = newArmor
+                    boss.armor = newArmor
+                    nevanShout("GET READY!!", 1.4f)
+                    emitSound(GameSoundEvent.BOSS_CHARGE)
+                    spawnHitParticles(boss.x, boss.y, color = 0xFFE040FB.toInt(), count = 26)
+                    // Phase 3 signature: reforming cloak immediately threatens Vampire Kiss!
+                    if (phase == 3) {
+                        internal.nkgState = 8
+                        internal.nkgStateTimer = 0.55f
+                    } else {
+                        returnToOperaFloat(0.50f)
+                    }
+                }
+            }
+        }
+    }
+
     private fun populateInitialPlatforms() {
         state.platforms.clear()
-        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableNevan) {
+        if (level.enableGlassCannon || level.enableForgeMaster || level.enableSigrid || level.enableSigridMuse || level.enableAuroraValkyrie || level.enableNightmareKing || level.enableSamuraiDuel || level.enableNevanDmc3 || level.enableNevan) {
             // Dynamic platforms are managed per-phase by enterSelenePhase/enterForgePhase/enterSigridPhase/enterSigridMusePhase/enterAuroraPhase/enterNevanPhase!
             return
         }

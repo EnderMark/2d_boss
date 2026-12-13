@@ -118,6 +118,10 @@ class WebSoundManager {
             startEventHorizonSymphony(phase)
             return
         }
+        if (levelId == 44) {
+            startNevanDmc3Symphony(phase)
+            return
+        }
         val track = currentTrack
         val leadType = waveName(track.leadWave)
         val bassType = waveName(track.bassWave)
@@ -143,6 +147,102 @@ class WebSoundManager {
                 playSweep(135.0, 42.0, 0.07, "sine", 0.08 * volume)
             }
         }, track.stepMs)
+    }
+
+    private fun startNevanDmc3Symphony(phase: Int) {
+        val stepMs = when (phase) {
+            1 -> 118
+            2 -> 110
+            else -> 102
+        }
+        val durSec = (stepMs / 1000.0) * 0.94
+        // DMC3 Nevan Battle OST: E Phrygian / Harmonic Minor Industrial Gothic Metal!
+        // Heavy syncopated palm-muted Drop-E metal guitar chug riff (Hz)
+        val E2 = 82.41; val F2 = 87.31; val G2 = 98.00; val A2 = 110.00; val Bb2 = 116.54; val B2 = 123.47; val C3 = 130.81
+        val metalRiff = doubleArrayOf(
+            E2, E2, 0.0, E2, G2, 0.0, F2, E2,
+            E2, E2, 0.0, Bb2, A2, 0.0, G2, F2,
+            E2, E2, 0.0, E2, C3, 0.0, B2, A2,
+            G2, 0.0, F2, E2, B2, 0.0, F2, E2
+        )
+        // Baroque Gothic Harpsichord / Opera Organ arpeggios dancing over the metal guitars!
+        val E4 = 329.63; val Fs4 = 369.99; val G4 = 392.00; val A4 = 440.00; val B4 = 493.88; val C5 = 523.25; val Ds5 = 622.25; val E5 = 659.25; val G5 = 783.99
+        val harpsichord = doubleArrayOf(
+            E4, G4, B4, E5, B4, G4, E4, B4,
+            C5, E5, G5, E5, C5, G4, E4, C5,
+            A4, C5, E5, C5, A4, E4, C5, A4,
+            B4, Ds5, Fs4 * 2.0, Ds5, B4, Fs4 * 2.0, Ds5, B4
+        )
+        // Screaming DMC3 Electric Guitar Lead (sustained demonic bends & harmonic minor runs)
+        val guitarLead = doubleArrayOf(
+            E5, 0.0, 0.0, G5, 0.0, Fs4 * 2.0, E5, 0.0,
+            C5, 0.0, B4, 0.0, A4, 0.0, G4, 0.0,
+            A4, 0.0, C5, 0.0, E5, 0.0, Ds5, 0.0,
+            B4, 0.0, Ds5, E5, Fs4 * 2.0, 0.0, E5, 0.0
+        )
+        val organChords: Array<DoubleArray> = arrayOf(
+            doubleArrayOf(164.81, 196.00, 246.94), // Em
+            doubleArrayOf(130.81, 164.81, 196.00), // C
+            doubleArrayOf(110.00, 130.81, 164.81), // Am
+            doubleArrayOf(123.47, 155.56, 185.00)  // B (Harmonic Minor V!)
+        )
+
+        musicTimerId = window.setInterval({
+            if (!musicEnabled || volume <= 0.01) return@setInterval
+            val step = musicStep
+            val idx = step % 32
+            val bar = (idx / 8) % 4
+            musicStep += 1
+
+            // 1. Gothic Cathedral Pipe Organ Chords every 8 steps (Opera Hall atmosphere!)
+            if (step % 8 == 0) {
+                val chord = organChords[bar]
+                val padDur = durSec * 7.8
+                for (hz in chord) {
+                    playRichTone(hz, padDur, "sawtooth", 0.024 * volume, filterHz = 1400.0, detuneCents = -6.0, sendReverb = true, attackSec = 0.04)
+                    playRichTone(hz * 2.0, padDur, "triangle", 0.016 * volume, filterHz = 2200.0, detuneCents = 6.0, sendReverb = true, attackSec = 0.05)
+                }
+            }
+
+            // 2. Heavy Industrial Drop-E Distorted Power-Chord Guitar Chug (Root + Perfect 5th!)
+            val rHz = metalRiff[idx]
+            if (rHz > 0.0) {
+                playRichTone(rHz, durSec * 0.78, "sawtooth", 0.095 * volume, filterHz = 1650.0, sendReverb = false, attackSec = 0.003)
+                playRichTone(rHz * 1.498, durSec * 0.72, "square", 0.048 * volume, filterHz = 1900.0, detuneCents = 5.0, sendReverb = false, attackSec = 0.003)
+                playTone(rHz * 0.5, durSec * 0.85, "sine", 0.070 * volume)
+            }
+
+            // 3. Baroque Gothic Harpsichord Arpeggio (bright metallic pluck contrasting the heavy metal!)
+            val hHz = harpsichord[idx]
+            if (idx % 2 == 0 || phase >= 2) {
+                playRichTone(hHz, durSec * 0.62, "sawtooth", 0.032 * volume, filterHz = 4600.0, sendReverb = true, attackSec = 0.002)
+                playRichTone(hHz * 2.0, durSec * 0.30, "triangle", 0.014 * volume, filterHz = 5200.0, sendReverb = true, attackSec = 0.002)
+            }
+
+            // 4. Screaming Electric Guitar Lead (joins strongly in Phase 2 & 3!)
+            val lHz = guitarLead[idx]
+            if (lHz > 0.0 && (phase >= 2 || (step / 32) % 2 == 1)) {
+                playRichTone(lHz, durSec * 1.85, "sawtooth", 0.058 * volume, filterHz = 3600.0, detuneCents = 7.0, sendReverb = true, attackSec = 0.010)
+                playRichTone(lHz, durSec * 1.85, "square", 0.030 * volume, filterHz = 2800.0, detuneCents = -7.0, sendReverb = true, attackSec = 0.010)
+                if (phase == 3) {
+                    // Harmonic fifth screaming shred in Phase 3!
+                    playRichTone(lHz * 1.498, durSec * 1.5, "sawtooth", 0.026 * volume, filterHz = 3800.0, sendReverb = true, attackSec = 0.012)
+                }
+            }
+
+            // 5. Driving Metal Double-Kick & Industrial Snare!
+            val beat = idx % 8
+            if (beat == 0 || beat == 3 || (phase >= 2 && (beat == 1 || beat == 6))) {
+                playSweep(165.0, 44.0, 0.095, "sine", 0.140 * volume)
+            }
+            if (beat == 2 || beat == 6) {
+                playNoiseBurst(0.080, 2100.0, "highpass", 0.070 * volume, sendReverb = true)
+            }
+            if (idx % 2 == 1) {
+                // Crisp metal ride/hi-hat
+                playNoiseBurst(0.022, 6500.0, "highpass", 0.022 * volume, sendReverb = false)
+            }
+        }, stepMs)
     }
 
     private fun startSamuraiDuelSymphony(phase: Int) {
